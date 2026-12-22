@@ -14,7 +14,7 @@ use super::protocol::{
 use super::relay::Relay;
 use super::route::{BrowserMeetingRoute, Peer};
 
-pub const ENDPOINT_DIR_NAME: &str = "anarlog-browser-meeting";
+pub const ENDPOINT_DIR_NAME: &str = "wavesync-browser-meeting";
 const HELLO_TIMEOUT: Duration = Duration::from_secs(5);
 pub const POLL_INTERVAL: Duration = Duration::from_secs(1);
 const MAX_SOCKET_PATH: usize = 103;

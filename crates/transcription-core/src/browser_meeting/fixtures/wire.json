@@ -30,7 +30,7 @@
     "protocol": 1,
     "app": "app.wavesync.dev",
     "pid": 4242,
-    "socket": "/tmp/anarlog-browser-meeting/s-0123abcd.sock",
+    "socket": "/tmp/wavesync-browser-meeting/s-0123abcd.sock",
     "secret": "0123456789abcdef",
     "allowed_origins": ["chrome-extension://abcdefghijklmnopabcdefghijklmnop/"]
   }
