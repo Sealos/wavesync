@@ -199,6 +199,41 @@ fn escape_field_colons(query: &str) -> String {
     out
 }
 
+/// Quotes words that start with `/`, which tantivy would otherwise read as a regex and reject or drop.
+fn quote_slash_words(query: &str) -> String {
+    let mut out = String::with_capacity(query.len() + 4);
+    let mut in_quotes = false;
+    let mut in_slash_word = false;
+    let mut escaped = false;
+    let mut previous = None;
+    for ch in query.chars() {
+        let starts_word =
+            previous.is_none_or(|p: char| p.is_whitespace() || matches!(p, '(' | '+' | '-'));
+        if escaped {
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if in_slash_word {
+            if ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"') {
+                out.push('"');
+                in_slash_word = false;
+                in_quotes = ch == '"';
+            }
+        } else if ch == '"' {
+            in_quotes = !in_quotes;
+        } else if ch == '/' && !in_quotes && starts_word {
+            out.push('"');
+            in_slash_word = true;
+        }
+        out.push(ch);
+        previous = Some(ch);
+    }
+    if in_slash_word {
+        out.push('"');
+    }
+    out
+}
+
 fn build_text_query(
     index: &Index,
     fields: &SchemaFields,
@@ -290,10 +325,10 @@ fn build_text_query(
         Ok(Box::new(BooleanQuery::new(term_queries)))
     } else if include_content {
         let query_parser = QueryParser::for_index(index, vec![fields.title, fields.content]);
-        Ok(query_parser.parse_query(query)?)
+        Ok(query_parser.parse_query(&quote_slash_words(query))?)
     } else {
         let query_parser = QueryParser::for_index(index, vec![fields.title]);
-        let sanitized = escape_field_colons(query);
+        let sanitized = escape_field_colons(&quote_slash_words(query));
         Ok(query_parser.parse_query_lenient(&sanitized).0)
     }
 }
@@ -1181,6 +1216,63 @@ mod tests {
             .map(|hit| hit.document.id.as_str())
             .collect();
         assert_eq!(ids, vec!["newest-top", "tie-a", "tie-b"]);
+    }
+
+    #[test]
+    fn quote_slash_words_leaves_other_syntax_alone() {
+        for (query, expected) in [
+            ("/api/", r#""/api/""#),
+            ("a /b:c/ d", r#"a "/b:c/" d"#),
+            ("(/api/)^2 -/x", r#"("/api/")^2 -"/x""#),
+            ("and/or title:x", "and/or title:x"),
+            (r#""say /api/ now""#, r#""say /api/ now""#),
+        ] {
+            assert_eq!(quote_slash_words(query), expected);
+        }
+    }
+
+    #[tokio::test]
+    async fn slash_delimited_text_is_searched_as_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = IndexState::new();
+        state
+            .register_collection_in(dir.path(), CollectionConfig::default_collection())
+            .await
+            .unwrap();
+        state
+            .add_document(
+                None,
+                sample_doc("s1", "the /api/ input / output / errors", "", 1_000),
+            )
+            .await
+            .unwrap();
+
+        for query in [
+            "/api/",
+            "/api",
+            "the /api/ input",
+            "(/api/)",
+            "+/api/",
+            "/api/^2",
+            "input / output / errors",
+            "\"/api/\"",
+        ] {
+            // A locked session is matched by its title through the lenient parser.
+            for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
+                let request = SearchRequest {
+                    query: query.to_string(),
+                    collection: None,
+                    filters: SearchFilters::default(),
+                    limit: 10,
+                    options: SearchOptions::default(),
+                };
+                let result = state
+                    .search_with_locked_sessions(request, &locked)
+                    .await
+                    .unwrap_or_else(|error| panic!("{query:?} failed: {error}"));
+                assert_eq!(result.count, 1, "{query:?}, locked: {locked:?}");
+            }
+        }
     }
 
     #[tokio::test]
