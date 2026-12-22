@@ -894,14 +894,6 @@ pub fn render_row(
                 move |_, (), window, app| {
                     if current {
                         let editor = find_entity.read(app);
-                        if !editor.comment_anchors.is_empty() {
-                            paint_comment_anchors(
-                                &find_layout,
-                                &editor.comment_anchors,
-                                editor.active_comment_id.as_deref(),
-                                window,
-                            );
-                        }
                         if let Some(find) = &editor.find {
                             paint_found(&find_layout, &find.matches, window);
                         }
@@ -1210,51 +1202,6 @@ pub(crate) fn apply_marked_underline(
         }
     }
     out
-}
-
-fn paint_comment_anchors(
-    layout: &VisibleLayout,
-    anchors: &[super::comment_anchors::ResolvedCommentAnchor],
-    active_comment_id: Option<&str>,
-    window: &mut Window,
-) {
-    let row_start = layout.block_start + layout.row.start;
-    let row_end = layout.block_start + layout.row.position(layout.row.text.len());
-    let dark = crate::ui::theme::is_dark(window);
-    let inactive_fill = gpui::hsla(43. / 360., 0.96, 0.56, if dark { 0.20 } else { 0.22 });
-    let active_fill = gpui::hsla(43. / 360., 0.96, 0.56, if dark { 0.38 } else { 0.42 });
-    let inactive_bar = gpui::hsla(
-        38. / 360.,
-        0.92,
-        if dark { 0.62 } else { 0.45 },
-        if dark { 0.50 } else { 0.55 },
-    );
-    let active_bar = gpui::hsla(38. / 360., 0.92, if dark { 0.68 } else { 0.42 }, 0.90);
-
-    for anchor in anchors {
-        if anchor.to <= row_start || anchor.from >= row_end {
-            continue;
-        }
-        let is_active = active_comment_id.is_some_and(|id| id == anchor.comment_id.as_ref());
-        let bg = if is_active {
-            active_fill
-        } else {
-            inactive_fill
-        };
-        let bar = if is_active { active_bar } else { inactive_bar };
-        for rect in layout.line_rects(anchor.from.max(row_start), anchor.to.min(row_end)) {
-            if rect.size.width > px(0.) {
-                window.paint_quad(fill(rect, bg));
-                window.paint_quad(fill(
-                    Bounds::new(
-                        point(rect.left(), (rect.bottom() - px(1.5)).max(rect.top())),
-                        size(rect.size.width, px(1.5)),
-                    ),
-                    bar,
-                ));
-            }
-        }
-    }
 }
 
 fn paint_found(layout: &VisibleLayout, matches: &[Range<usize>], window: &mut Window) {

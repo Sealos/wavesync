@@ -15,7 +15,6 @@ pub mod product;
 pub mod recording_shortcut;
 pub mod runtime_bridge;
 pub mod shipping_store;
-mod shipping_webview;
 mod shortcut_failures;
 pub mod startup_timing;
 pub mod telemetry;

@@ -702,33 +702,6 @@ pub fn dialog_button(
     }
 }
 
-pub fn share_button(id: &'static str, colors: Theme, cx: &gpui::App) -> Stateful<gpui::Div> {
-    let share = crate::i18n::t_resolved("Share", cx);
-    div()
-        .id(id)
-        .a11y_button(share.text)
-        .a11y_language(share.locale)
-        .group(id)
-        .h(px(28.))
-        .px_3()
-        .rounded(radius::FULL)
-        .flex_shrink_0()
-        .flex()
-        .items_center()
-        .gap(px(6.))
-        .text_xs()
-        .line_height(px(16.))
-        .font_weight(crate::ui::theme::MEDIUM)
-        .text_color(colors.muted_foreground)
-        .cursor_pointer()
-        .hover(|style| style.bg(colors.accent).text_color(colors.foreground))
-        .child(
-            icon("Share08Icon", 16., colors.muted_foreground)
-                .group_hover(id, |style| style.text_color(colors.foreground)),
-        )
-        .child(share.text)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

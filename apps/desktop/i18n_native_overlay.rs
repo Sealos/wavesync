@@ -2885,7 +2885,10 @@ pub const NATIVE_MENU_OVERLAY: &[(&str, &[(&str, &str)])] = &[
                 "It installs the next time you open Wavesync.",
                 "Wavesync'u bir sonraki açışınızda yüklenecek.",
             ),
-            ("Updated to Wavesync {0}", "Wavesync {0} sürümüne güncellendi"),
+            (
+                "Updated to Wavesync {0}",
+                "Wavesync {0} sürümüne güncellendi",
+            ),
             ("What's new", "Yenilikler"),
             ("Later", "Daha sonra"),
             ("Restart", "Yeniden başlat"),
@@ -3980,7 +3983,10 @@ pub const NATIVE_MENU_OVERLAY: &[(&str, &[(&str, &str)])] = &[
                 "When an update is ready, Wavesync restarts after a 30-second countdown you can cancel. It waits for meetings to end.",
                 "เมื่ออัปเดตพร้อมแล้ว Wavesync จะรีสตาร์ทหลังนับถอยหลัง 30 วินาทีซึ่งคุณยกเลิกได้ และจะรอให้การประชุมจบก่อน",
             ),
-            ("Wavesync {0} is ready to install", "Wavesync {0} พร้อมติดตั้งแล้ว"),
+            (
+                "Wavesync {0} is ready to install",
+                "Wavesync {0} พร้อมติดตั้งแล้ว",
+            ),
             (
                 "It installs the next time you open Wavesync.",
                 "จะติดตั้งเมื่อคุณเปิด Wavesync ครั้งถัดไป",

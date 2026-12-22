@@ -529,9 +529,6 @@ impl ApplicationView {
                                     choice(&snapshot, "week_start"),
                                     crate::product::locale::system_time_locale().as_deref(),
                                 );
-                                this.device_approval.update(cx, |approval, _| {
-                                    approval.set_clock(use_24_hour_time, timezone)
-                                });
                                 this.workspace.update(cx, |workspace, cx| {
                                     workspace.set_timeline_clock(use_24_hour_time, timezone, cx);
                                     workspace.set_timeline_metadata(
@@ -549,8 +546,6 @@ impl ApplicationView {
                                         cx,
                                     );
                                 });
-                                crate::telemetry::apply_consent(&snapshot);
-                                crate::telemetry::sync_settings_properties(&snapshot);
                                 this.automation.update(cx, |automation, _| {
                                     automation.set_preferences(snapshot.clone())
                                 });
@@ -603,10 +598,7 @@ impl ApplicationView {
         if self.closing || self.writers_paused {
             return None;
         }
-        if super::startup::is_active(cx)
-            || super::lock::is_gated(cx)
-            || self.instruction.read(cx).is_active()
-        {
+        if super::startup::is_active(cx) || super::lock::is_gated(cx) {
             return None;
         }
         let snapshot = self.notifications.preferences.clone()?;
@@ -642,10 +634,7 @@ impl ApplicationView {
             registry(&Inputs {
                 stt: (
                     choice(&snapshot, "current_stt_provider"),
-                    crate::product::provider_catalog::stt_model(
-                        choice(&snapshot, "current_stt_provider"),
-                        choice(&snapshot, "current_stt_model"),
-                    ),
+                    choice(&snapshot, "current_stt_model"),
                 ),
                 llm: (
                     choice(&snapshot, "current_llm_provider"),

@@ -1620,12 +1620,9 @@ fn the_blank_folder_header_is_title_bar_space_and_leaves_rename_to_the_name() {
         let name = folder_name(&tree);
         assert_eq!(name.value(), Some("Research"));
         let name = name.raw().bounds().unwrap();
-        let share = tree.find(Role::Button, "Share").raw().bounds().unwrap();
-        assert!(name.x1 + 24. < share.x0, "{width}: {name:?} {share:?}");
-        let blank = gpui::point(
-            gpui::px(((name.x1 + share.x0) / 2.) as f32),
-            center(share).y,
-        );
+        let more = tree.find(Role::Button, "More").raw().bounds().unwrap();
+        assert!(name.x1 + 24. < more.x0, "{width}: {name:?} {more:?}");
+        let blank = gpui::point(gpui::px(((name.x1 + more.x0) / 2.) as f32), center(more).y);
         app.click(blank);
         let tree = app.tree();
         assert_ne!(tree.focus, folder_name(&tree).id);
@@ -1637,19 +1634,21 @@ fn the_blank_folder_header_is_title_bar_space_and_leaves_rename_to_the_name() {
         {
             let moves = window.borrow().moves;
             assert_eq!(drag(center(name)), moves, "{width}");
-            assert_eq!(drag(center(share)), moves, "{width}");
+            assert_eq!(drag(center(more)), moves, "{width}");
             assert_eq!(drag(blank), moves + 1, "{width}");
         }
     }
 }
 
 #[test]
-fn folder_header_actions_line_up_with_the_note_toolbar() {
+fn folder_header_menu_lines_up_with_the_note_toolbar() {
     let app = Harness::start();
-    let actions = |app: &Harness| {
-        let tree = app.tree();
-        let bounds = |name| tree.find(Role::Button, name).raw().bounds().unwrap();
-        (bounds("Share"), bounds("More"))
+    let menu = |app: &Harness| {
+        app.tree()
+            .find(Role::Button, "More")
+            .raw()
+            .bounds()
+            .unwrap()
     };
     let long = "Quarterly research interviews with enterprise customers across regions";
     for width in [560., 820., 1408.] {
@@ -1663,20 +1662,13 @@ fn folder_header_actions_line_up_with_the_note_toolbar() {
         });
         app.open(Route::Session(SessionId("s-critique".into())));
         app.settle();
-        let (note_share, note_more) = actions(&app);
+        let note_more = menu(&app);
         app.open(Route::Folders);
         open_research_settings(&app);
-        let (share, more) = actions(&app);
-        assert_eq!(
-            (share.size(), more.size()),
-            (note_share.size(), note_more.size()),
-            "{width}"
-        );
-        assert_eq!(
-            (center(share), center(more)),
-            (center(note_share), center(note_more)),
-            "{width}"
-        );
+        app.settle();
+        let more = menu(&app);
+        assert_eq!(more.size(), note_more.size(), "{width}");
+        assert_eq!(center(more), center(note_more), "{width}");
         let name = folder_name(&app.tree()).id;
         app.focus(name);
         app.set_value(name, long);
@@ -1684,8 +1676,8 @@ fn folder_header_actions_line_up_with_the_note_toolbar() {
         let tree = app.tree();
         let name = folder_name(&tree);
         assert_eq!(name.value(), Some(long));
-        assert!(name.raw().bounds().unwrap().x1 <= share.x0, "{width}");
-        assert_eq!(actions(&app), (share, more), "{width}");
+        assert!(name.raw().bounds().unwrap().x1 <= more.x0, "{width}");
+        assert_eq!(menu(&app), more, "{width}");
         app.key_press("escape");
     }
 }
@@ -2031,13 +2023,12 @@ fn note_actions_stay_in_the_home_row_and_out_of_docked_chat() {
         let bounds = |role, name| tree.find(role, name).raw().bounds().unwrap();
         let home = bounds(Role::Button, "Home");
         let tabs = bounds(Role::TabList, "Session note views");
-        let share = bounds(Role::Button, "Share");
         let more = bounds(Role::Button, "More");
         assert!(
-            home.x1 < tabs.x0 && tabs.x1 <= share.x0 && share.x1 <= more.x0,
-            "{home:?} {tabs:?} {share:?} {more:?}"
+            home.x1 < tabs.x0 && tabs.x1 <= more.x0,
+            "{home:?} {tabs:?} {more:?}"
         );
-        for control in [tabs, share, more] {
+        for control in [tabs, more] {
             assert!(
                 (center(home).y - center(control).y).abs() <= gpui::px(1.),
                 "{width}: {home:?} {control:?}"
@@ -2434,18 +2425,14 @@ fn settings_navigation_and_controls_are_named() {
     assert_eq!(
         rows.iter().map(|row| row.label()).collect::<Vec<_>>(),
         [
-            "Alex Rivera, Sign in to Wavesync",
-            "Plan and billing",
-            "Team, Requires Wavesync Pro",
             "General",
             "Notifications",
             "Shortcuts",
             "Meetings",
-            "Dictation, Requires Wavesync Pro",
+            "Dictation",
             "Voice",
             "Intelligence",
             "Privacy and data",
-            "Sync, Requires Wavesync Pro",
             "Integrations",
             "Folders",
             "Calendar",
@@ -2463,13 +2450,6 @@ fn settings_navigation_and_controls_are_named() {
     );
     tree.find(Role::TextInput, "Search settings");
     tree.find(Role::Heading, "General");
-    tree.find(Role::Button, "What's new");
-    assert!(
-        tree.root()
-            .items(Role::Button)
-            .iter()
-            .all(|button| button.label() != "Show release notes")
-    );
     let switches = tree.root().items(Role::Switch);
     assert!(!switches.is_empty(), "{}", tree.outline());
     for switch in &switches {
@@ -2570,87 +2550,7 @@ fn assert_named(tree: &crate::tree::Tree, place: &str) {
 }
 
 #[test]
-fn scheduled_recording_row_toggles_only_for_plans_that_include_it() {
-    use desktop_gpui::product::account::{self, Account, Claims, User};
-
-    let app = Harness::start();
-    let set_pro = |pro: bool| {
-        app.app.update(|cx| {
-            account::set(
-                Account {
-                    user: Some(User {
-                        id: "user-pro".into(),
-                        email: None,
-                        created_at: None,
-                    }),
-                    claims: Some(Claims {
-                        entitlements: if pro {
-                            vec!["hyprnote_pro".into()]
-                        } else {
-                            vec![]
-                        },
-                        ..Claims::default()
-                    }),
-                    ..Account::default()
-                },
-                cx,
-            )
-        });
-        app.settle();
-    };
-    let label = "Record scheduled meetings automatically";
-    let row = || {
-        let tree = app.tree();
-        let bounds = tree.find(Role::Group, label).raw().bounds().unwrap();
-        let toggled = tree.find(Role::Switch, label).toggled();
-        (
-            gpui::point(gpui::px(bounds.x0 as f32 - 8.), center(bounds).y),
-            toggled,
-        )
-    };
-    app.open(Route::Settings("meetings".into()));
-    set_pro(true);
-    let (_, saved) = row();
-
-    set_pro(false);
-    app.click(row().0);
-    app.settle();
-    set_pro(true);
-    assert_eq!(row().1, saved, "a free account can't toggle from the row");
-
-    app.click(row().0);
-    app.settle();
-    assert_ne!(row().1, saved, "a Pro row click flips its switch");
-}
-
-#[test]
-fn privacy_consent_rows_change_only_from_their_own_switch() {
-    let app = Harness::start();
-    app.open(Route::Settings("privacy".into()));
-    for label in ["Share usage data", "Share error reports"] {
-        let tree = app.tree();
-        let row = tree.find(Role::Group, label).raw().bounds().unwrap();
-        let switch = tree.find(Role::Switch, label);
-        let (saved, target) = (switch.toggled(), center(switch.raw().bounds().unwrap()));
-
-        app.click(gpui::point(gpui::px(row.x0 as f32 - 8.), center(row).y));
-        app.settle();
-        assert_eq!(
-            app.tree().find(Role::Switch, label).toggled(),
-            saved,
-            "{label} must not change from a row click"
-        );
-
-        app.click(target);
-        app.settle();
-        assert_ne!(app.tree().find(Role::Switch, label).toggled(), saved);
-    }
-}
-
-#[test]
 fn dictation_shortcut_capture_starts_only_from_its_own_button() {
-    use desktop_gpui::product::account::{self, Account, Claims, User};
-
     let app = Harness::start();
     let button = |prefix: &str| {
         app.tree()
@@ -2667,33 +2567,6 @@ fn dictation_shortcut_capture_starts_only_from_its_own_button() {
             .is_some()
     };
     app.open(Route::Settings("shortcuts".into()));
-    app.focus(button("Dictation shortcut, "));
-    app.key_press("enter");
-    assert!(!capturing(), "a plan-gated button ignores Enter");
-    app.focus(button("Recording shortcut, "));
-    app.key_press("shift-tab");
-    assert!(
-        !focused().starts_with("Dictation shortcut, "),
-        "Tab skips a plan-gated button"
-    );
-
-    app.app.update(|cx| {
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "user-pro".into(),
-                    email: None,
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    entitlements: vec!["hyprnote_pro".into()],
-                    ..Claims::default()
-                }),
-                ..Account::default()
-            },
-            cx,
-        )
-    });
     app.app.update(|cx| {
         app.window
             .update(cx, |_, window, cx| {
@@ -2816,14 +2689,7 @@ fn every_page_names_its_controls() {
     }
     for page in [
         "app",
-        "profile",
-        "plan",
-        "account",
-        "billing",
-        "referrals",
         "insights",
-        "team",
-        "sync",
         "appearance",
         "notifications",
         "shortcuts",
@@ -2831,7 +2697,6 @@ fn every_page_names_its_controls() {
         "dictation",
         "meetings",
         "imports",
-        "crm",
         "privacy",
         "permissions",
         "developers",
@@ -2839,8 +2704,6 @@ fn every_page_names_its_controls() {
         app.open(Route::Settings(page.into()));
         assert_named(&app.tree(), page);
     }
-    app.open(Route::Settings("account".into()));
-    app.tree().find(Role::Button, "Your insights, Open");
 }
 
 #[test]
@@ -2898,7 +2761,7 @@ fn onboarding_steps_have_headings_and_named_actions() {
         preview(Step::Login, granted.clone());
         app.open(Route::Onboarding);
     }
-    for step in [Step::Login, Step::Calendar, Step::Imports, Step::Final] {
+    for step in [Step::Login, Step::Calendar, Step::Final] {
         preview(step, granted.clone());
         app.settle();
         let tree = app.tree();
@@ -2915,31 +2778,22 @@ fn onboarding_steps_have_headings_and_named_actions() {
     );
     app.settle();
     let done = app.tree();
-    for claim in ["Calendar connected", "Meeting history imported"] {
-        assert!(
-            done.try_find(Role::Heading, claim).is_none(),
-            "{}",
-            done.outline()
-        );
-    }
+    assert!(
+        done.try_find(Role::Heading, "Calendar connected").is_none(),
+        "{}",
+        done.outline()
+    );
     let skipped = done
         .root()
         .items(Role::Heading)
         .into_iter()
         .filter(|heading| heading.label() == "Skipped")
         .count();
-    assert_eq!(skipped, 3, "{}", done.outline());
-    preview(
-        Step::Final,
-        State {
-            imported: Some("Meetings imported".into()),
-            ..granted.clone()
-        },
-    );
+    assert_eq!(skipped, 2, "{}", done.outline());
+    preview(Step::Final, granted.clone());
     app.settle();
     let done = app.tree();
     done.find(Role::Heading, "Calendar connected");
-    done.find(Role::Heading, "Meeting history imported");
     preview(
         Step::Calendar,
         State {
@@ -2948,12 +2802,11 @@ fn onboarding_steps_have_headings_and_named_actions() {
                 id: "work".into(),
                 name: "Work".into(),
                 enabled: false,
-                provider: "google".into(),
-                source: "ada@example.com".into(),
+                provider: "apple".into(),
+                source: "iCloud".into(),
                 color: "".into(),
-                connection: "google-1".into(),
+                connection: "".into(),
             }],
-            google_connected: true,
             ..granted
         },
     );
@@ -3329,16 +3182,12 @@ fn an_unfinished_storage_move_keeps_the_library_closed_and_closing_quits() {
 }
 
 #[test]
-fn refused_startup_exposes_support_links_copy_details_and_quit() {
+fn refused_startup_exposes_copy_details_and_quit() {
     let app = Harness::refused();
     let tree = app.tree();
     tree.find(Role::Heading, "Wavesync can't open your notes yet");
     assert_named(&tree, "startup-refused");
 
-    app.keys(&["tab"]);
-    assert_eq!(app.tree().focused().label(), "Email team@fastrepl.com");
-    app.keys(&["tab"]);
-    assert_eq!(app.tree().focused().label(), "Discord (anarlog.so/discord)");
     app.keys(&["tab"]);
     assert_eq!(app.tree().focused().label(), "Copy details");
     app.keys(&["tab"]);
@@ -3346,27 +3195,7 @@ fn refused_startup_exposes_support_links_copy_details_and_quit() {
     app.keys(&["shift-tab"]);
     assert_eq!(app.tree().focused().label(), "Copy details");
 
-    let tree = app.tree();
-    let email = tree.find(Role::Link, "Email team@fastrepl.com");
-    assert!(email.clickable(), "{}", tree.outline());
-    app.press(email.id);
-    assert_eq!(app.tree().focused().label(), "Email team@fastrepl.com");
-
-    let tree = app.tree();
-    let discord = tree.find(Role::Link, "Discord (anarlog.so/discord)");
-    assert!(discord.clickable(), "{}", tree.outline());
-    app.press(discord.id);
-    assert_eq!(app.tree().focused().label(), "Discord (anarlog.so/discord)");
-
-    assert_eq!(
-        app.platform.opened_urls.borrow().as_slice(),
-        [
-            "mailto:team@fastrepl.com?subject=Wavesync%20storage%20move%20help",
-            "https://anarlog.so/discord",
-        ]
-    );
-
-    app.keys(&["tab", "tab"]);
+    app.keys(&["tab"]);
     let tree = app.tree();
     assert_eq!(tree.focused().label(), "Quit", "{}", tree.outline());
 
@@ -3533,7 +3362,6 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
     let main_language_group = tree.find(Role::Group, "Language");
     let autostart_switch = tree.find(Role::Switch, "로그인 시 Wavesync 시작");
     let general_heading = tree.find(Role::Heading, "General");
-    let updates_switch = tree.find(Role::Switch, "업데이트 자동 다운로드");
     let go_home = tree.find(Role::Button, "Go home");
     let nav = tree.find(Role::Navigation, "설정");
     assert_eq!(nav.effective_language(), Some("ko"));
@@ -3554,25 +3382,7 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
     );
     assert_eq!(autostart_switch.effective_language(), Some("ko"));
     assert_eq!(general_heading.effective_language(), Some("en"));
-    assert_eq!(updates_switch.effective_language(), Some("ko"));
     assert_eq!(go_home.effective_language(), Some("en"));
-
-    app.open(Route::Settings("plan".into()));
-    assert_eq!(
-        app.tree()
-            .find(Role::Button, "Invite friends, Open")
-            .effective_language(),
-        Some("en")
-    );
-
-    app.open(Route::Settings("referrals".into()));
-    let referrals_tree = app.tree();
-    assert_eq!(
-        referrals_tree
-            .find(Role::Heading, "친구 초대")
-            .effective_language(),
-        Some("ko")
-    );
 
     app.open(Route::Settings("notifications".into()));
     let notifications_tree = app.tree();
@@ -3616,18 +3426,13 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
         locale: "ko",
     };
     let ko_menus = app_menus(&ko_menu_state);
-    assert_eq!(ko_menus.len(), 6);
+    assert_eq!(ko_menus.len(), 5);
     assert_eq!(ko_menus[1].name, "파일");
     assert_ne!(ko_menus[1].name, "File");
     let ko_tray = TrayModel::new_for_locale(&TrayState::default(), 0., "ko");
     assert!(ko_tray.items.iter().any(|item| matches!(
         item,
         TrayItem::Item { id, label, .. } if id == "anlg_tray_settings" && label == "설정"
-    )));
-    assert!(ko_tray.items.iter().any(|item| matches!(
-        item,
-        TrayItem::Item { id, label, .. }
-            if id == "anlg_tray_check_update" && label == "업데이트 확인"
     )));
 
     pin_language(&app, "en");
@@ -3840,117 +3645,14 @@ fn a11y_disabled_language_and_onboarding_localized_root() {
         tree.outline()
     );
     assert_eq!(
-        tree.find(Role::Button, "Wavesync 열기").effective_language(),
+        tree.find(Role::Button, "Wavesync 열기")
+            .effective_language(),
         Some("ko")
     );
     assert_eq!(
         tree.find(Role::Heading, "Ready to go").effective_language(),
         Some("en")
     );
-}
-
-fn developers_view_tree(
-    locale: &str,
-    account: desktop_gpui::product::account::Account,
-) -> (gpui::ApplicationHandle, crate::tree::Tree) {
-    use desktop_gpui::{i18n, product::local::developers_view::DevelopersView, ui::theme::UiFonts};
-    use gpui::{AppContext as _, Bounds, WindowBounds, WindowOptions, point, px, size};
-
-    let platform = crate::platform::A11yPlatform::new();
-    platform.dispatcher.allow_parking();
-    let app = gpui::Application::with_platform(platform.clone())
-        .with_assets(desktop_gpui::workspace::assets::Assets)
-        .run_embedded(|_| {});
-    app.update(|cx| {
-        UiFonts::init(cx);
-        cx.set_global(i18n::LocaleState::new(locale));
-        cx.set_global(account);
-    });
-    let window = app.update(|cx| {
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    point(px(0.), px(0.)),
-                    size(px(800.), px(600.)),
-                ))),
-                focus: false,
-                show: false,
-                ..Default::default()
-            },
-            |_, cx| {
-                let view = cx.new(DevelopersView::new);
-                cx.new(|cx| i18n::LocalizedRoot::new(view, cx))
-            },
-        )
-        .unwrap()
-    });
-    let handle: gpui::AnyWindowHandle = window.into();
-    for _ in 0..2 {
-        app.update(|cx| {
-            cx.update_window(handle, |_, window, cx| window.draw(cx).clear(cx))
-                .unwrap()
-        });
-        platform.dispatcher.run_until_parked();
-    }
-    let tree = {
-        let state = platform.window(handle);
-        let state = state.borrow();
-        crate::tree::Tree::new(state.tree.as_ref().expect("an accessibility tree update"))
-    };
-    (app, tree)
-}
-
-#[test]
-fn disabled_cloud_api_switch_preserves_disabled_state_and_language() {
-    use desktop_gpui::{
-        i18n,
-        product::account::{Account, Claims, User},
-    };
-    use gpui::accesskit;
-
-    let (app, tree) = developers_view_tree(
-        "ko",
-        Account {
-            user: Some(User {
-                id: "user-pro".into(),
-                email: Some("pro@example.com".into()),
-                created_at: None,
-            }),
-            claims: Some(Claims {
-                entitlements: vec!["hyprnote_pro".into()],
-                ..Claims::default()
-            }),
-            ..Account::default()
-        },
-    );
-
-    let expected = app.update(|cx| i18n::t_resolved("Enable Cloud API & Connectors", cx));
-    let switch = tree.find(Role::Switch, expected.text);
-    assert!(
-        switch.raw().is_disabled(),
-        "pending Cloud API switch must preserve AccessKit disabled state:\n{}",
-        tree.outline()
-    );
-    assert_eq!(switch.raw().language(), Some(expected.locale));
-    assert_eq!(switch.effective_language(), Some(expected.locale));
-    assert_eq!(
-        switch.raw().text_direction(),
-        Some(accesskit::TextDirection::LeftToRight)
-    );
-}
-
-#[test]
-fn signed_out_cloud_api_offers_sign_in_instead_of_loading_forever() {
-    let (_app, tree) =
-        developers_view_tree("en", desktop_gpui::product::account::Account::default());
-
-    let sign_in = tree.try_find(Role::Button, "Sign in").unwrap_or_else(|| {
-        panic!(
-            "signed-out Cloud API must offer Sign in, not a spinner:\n{}",
-            tree.outline()
-        )
-    });
-    assert!(!sign_in.raw().is_disabled());
 }
 
 #[test]

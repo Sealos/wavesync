@@ -2,7 +2,6 @@ pub mod accessibility;
 mod app_link;
 mod attachments;
 mod clipboard;
-pub mod comment_anchors;
 pub mod document;
 pub mod drop;
 pub mod find;
@@ -22,11 +21,8 @@ pub mod title;
 pub mod transcript;
 mod transform;
 
-pub use attachments::{
-    AttachmentBackupStatus, AttachmentCloudBackup, AttachmentPreview, AttachmentPreviewError,
-    AttachmentService,
-};
-pub use pane::{EditorPane, EditorReadOnlyLocks, EditorReadOnlyReason};
+pub use attachments::{AttachmentPreview, AttachmentService};
+pub use pane::{EditorExternalEvent, EditorPane, EditorReadOnlyLocks, EditorReadOnlyReason};
 
 #[cfg(test)]
 mod pane_tests;

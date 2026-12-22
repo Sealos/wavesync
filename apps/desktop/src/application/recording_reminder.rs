@@ -215,7 +215,6 @@ impl ApplicationView {
             || self.product.is_some()
             || startup::is_active(cx)
             || lock::is_gated(cx)
-            || self.instruction.read(cx).is_active()
         {
             return None;
         }

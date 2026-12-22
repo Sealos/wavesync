@@ -38,16 +38,6 @@ impl Fixture {
         let url = url.to_owned();
         super::config::ProviderServices {
             runtime: self.runtime.clone(),
-            api_url: url.clone(),
-            cloud: Arc::new(|| {
-                Box::pin(async {
-                    Ok(super::config::CloudAccess {
-                        access_token: "fixture-token".into(),
-                        user_id: "fixture-owner".into(),
-                        is_paid: true,
-                    })
-                })
-            }),
             local: Arc::new(move |_| {
                 let url = url.clone();
                 Box::pin(async move { Ok(url) })
@@ -213,7 +203,7 @@ async fn canonical_provider_settings_cloud_admission_and_local_paths() {
         )
         .await;
     fixture.setting("audio_retention", json!("none")).await;
-    let mut services = fixture.providers("http://127.0.0.1:4321");
+    let services = fixture.providers("http://127.0.0.1:4321");
     let capture = services.capture(fixture.session.clone()).await.unwrap();
     assert_eq!(capture.params.api_key, "fixture-key");
     assert_eq!(capture.params.base_url, "http://127.0.0.1:4321");
@@ -223,15 +213,6 @@ async fn canonical_provider_settings_cloud_admission_and_local_paths() {
         .setting("current_stt_provider", json!("anarlog"))
         .await;
     fixture.setting("current_stt_model", json!("cloud")).await;
-    services.cloud = Arc::new(|| {
-        Box::pin(async {
-            Ok(super::config::CloudAccess {
-                access_token: "fixture".into(),
-                user_id: "owner".into(),
-                is_paid: false,
-            })
-        })
-    });
     assert!(services.capture(fixture.session.clone()).await.is_err());
     fixture
         .setting("current_stt_provider", json!("local_file"))
@@ -265,7 +246,7 @@ async fn canonical_provider_settings_cloud_admission_and_local_paths() {
 
 #[tokio::test]
 async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only() {
-    use super::config::{CloudAccess, OnDeviceStatus, SIGN_IN_FOR_AI, Setup};
+    use super::config::{OnDeviceStatus, Setup};
 
     let fixture = Fixture::new().await;
     let mut services = fixture.providers("http://127.0.0.1:4321");
@@ -283,13 +264,10 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
         audio_only(services.capture(fixture.session.clone()).await.unwrap()),
         Some(Setup::Provider)
     );
-    let mut without_cloud = services.clone();
-    without_cloud.cloud =
-        Arc::new(|| Box::pin(async { panic!("cloud resolver must not be called") }));
     let request = crate::dictation::transcribe::Request {
         preferences: super::config::preferences(&fixture.runtime).await.unwrap(),
     };
-    let error = crate::dictation::transcribe::target(&without_cloud, &request)
+    let error = crate::dictation::transcribe::target(&services, &request)
         .await
         .err()
         .unwrap();
@@ -388,15 +366,6 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
         .setting("current_stt_provider", json!("anarlog"))
         .await;
     fixture.setting("current_stt_model", json!("cloud")).await;
-    services.cloud = Arc::new(|| {
-        Box::pin(async {
-            Ok(CloudAccess {
-                access_token: "fixture".into(),
-                user_id: "owner".into(),
-                is_paid: false,
-            })
-        })
-    });
     assert_eq!(
         services
             .capture(fixture.session.clone())
@@ -406,21 +375,6 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
         "soniqo"
     );
     services.on_device = Arc::new(|| Box::pin(async { Default::default() }));
-    services.cloud =
-        Arc::new(|| Box::pin(async { Err(ServiceError::Failed(SIGN_IN_FOR_AI.into())) }));
-    assert_eq!(
-        audio_only(services.capture(fixture.session.clone()).await.unwrap()),
-        Some(Setup::Provider)
-    );
-    services.cloud = Arc::new(|| {
-        Box::pin(async {
-            Ok(CloudAccess {
-                access_token: "fixture".into(),
-                user_id: "owner".into(),
-                is_paid: false,
-            })
-        })
-    });
     assert_eq!(
         audio_only(services.capture(fixture.session.clone()).await.unwrap()),
         Some(Setup::Provider)
@@ -447,6 +401,20 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
         Some(Setup::Provider),
         "without saved audio, a batch-only engine can't record"
     );
+    services.on_device = Arc::new(|| Box::pin(async { Default::default() }));
+    for retired in ["anarlog", "hyprnote"] {
+        fixture
+            .setting("current_stt_provider", json!(retired))
+            .await;
+        let request = crate::dictation::transcribe::Request {
+            preferences: super::config::preferences(&fixture.runtime).await.unwrap(),
+        };
+        let error = crate::dictation::transcribe::target(&services, &request)
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(Setup::of(&error), Some(Setup::Provider), "{retired}");
+    }
     fixture.close().await;
 }
 
@@ -627,34 +595,6 @@ async fn canonical_context_http_stream_and_tool_approval_persist() {
         .unwrap();
     drop(chat);
     drop(views);
-    fixture.close().await;
-}
-
-#[tokio::test]
-async fn a_saved_summary_completes_the_meeting_note_or_the_welcome_demo() {
-    let fixture = Fixture::new().await;
-    assert_eq!(
-        super::ai::meeting_note_completion_event(&fixture.runtime, fixture.session.clone()).await,
-        Some("meeting_note_completed")
-    );
-    fixture
-        .sql(
-            "UPDATE sessions SET event_json = ? WHERE id = ?",
-            vec![
-                json!(json!({ "tracking_id": "anarlog-onboarding-demo-v1" }).to_string()),
-                json!(fixture.session),
-            ],
-        )
-        .await;
-    assert_eq!(
-        super::ai::meeting_note_completion_event(&fixture.runtime, fixture.session.clone()).await,
-        Some("welcome_meeting_note_completed")
-    );
-    assert_eq!(
-        super::ai::meeting_note_completion_event(&fixture.runtime, SessionId("missing".into()))
-            .await,
-        None
-    );
     fixture.close().await;
 }
 
@@ -4134,7 +4074,6 @@ async fn transcription_falling_back_from_zoom_sends_the_app_languages() {
         .await;
     let mut services = fixture.providers("http://cloud.invalid");
     services.secret = Arc::new(|_, _| Box::pin(async { Ok(None) }));
-    services.cloud = Arc::new(|| Box::pin(async { panic!("unexpected cloud fallback") }));
     let request = crate::dictation::transcribe::Request {
         preferences: super::config::preferences(&fixture.runtime).await.unwrap(),
     };
@@ -4217,7 +4156,6 @@ async fn dictation_falls_back_on_device_only_to_a_downloaded_model() {
     fixture.setting("current_stt_model", json!("nova-3")).await;
     let mut services = fixture.providers("http://cloud.invalid");
     services.secret = Arc::new(|_, _| Box::pin(async { Ok(None) }));
-    services.cloud = Arc::new(|| Box::pin(async { Err(ServiceError::Failed("offline".into())) }));
     services.local = Arc::new(|_| Box::pin(async { Ok("soniqo://local".into()) }));
     let request = crate::dictation::transcribe::Request {
         preferences: super::config::preferences(&fixture.runtime).await.unwrap(),
@@ -8474,15 +8412,9 @@ async fn scaleway_requires_its_own_key_and_keeps_requests_on_the_project_endpoin
         assert_eq!(connection.base_url, "https://api.scaleway.ai/v1");
         assert_eq!(connection.api_key, "fixture-key");
         if kind == ProviderKind::Stt {
-            let mut offline = services.clone();
-            offline.cloud = Arc::new(|| Box::pin(std::future::pending()));
-            let target = tokio::time::timeout(
-                std::time::Duration::from_secs(2),
-                crate::dictation::transcribe::target(&offline, &request),
-            )
-            .await
-            .expect("ready dictation must not wait for cloud access")
-            .unwrap();
+            let target = crate::dictation::transcribe::target(&services, &request)
+                .await
+                .unwrap();
             assert!(matches!(
                 target.provider,
                 anlg_listener2_core::BatchProvider::Scaleway
@@ -8513,28 +8445,14 @@ async fn scaleway_requires_its_own_key_and_keeps_requests_on_the_project_endpoin
 }
 
 #[tokio::test]
-async fn on_device_and_cloud_stt_and_llm_providers_resolve_across_modes() {
+async fn on_device_and_keyed_stt_and_llm_providers_resolve_across_modes() {
     let fixture = Fixture::new().await;
     let server = provider_fixture().await;
     fixture.setting("ai_language", json!("en")).await;
-    let paid = Arc::new(AtomicBool::new(true));
     let has_secret = Arc::new(AtomicBool::new(true));
     let local_calls: Arc<std::sync::Mutex<Vec<(String, bool)>>> = Arc::default();
 
     let mut services = fixture.providers(&server.url);
-    {
-        let paid = paid.clone();
-        services.cloud = Arc::new(move || {
-            let is_paid = paid.load(Ordering::SeqCst);
-            Box::pin(async move {
-                Ok(super::config::CloudAccess {
-                    access_token: "paid-token".into(),
-                    user_id: "owner".into(),
-                    is_paid,
-                })
-            })
-        });
-    }
     {
         let local_calls = local_calls.clone();
         services.local = Arc::new(move |request| {
@@ -8561,25 +8479,14 @@ async fn on_device_and_cloud_stt_and_llm_providers_resolve_across_modes() {
     fixture
         .setting("current_stt_provider", json!("anarlog"))
         .await;
-    fixture.setting("current_stt_model", json!("")).await;
-    let capture = services.capture(fixture.session.clone()).await.unwrap();
-    assert_eq!(capture.params.base_url, format!("{}/stt", server.url));
     fixture.setting("current_stt_model", json!("cloud")).await;
-    let capture = services.capture(fixture.session.clone()).await.unwrap();
-    assert_eq!(capture.params.base_url, format!("{}/stt", server.url));
-    assert_eq!(capture.params.api_key, "paid-token");
-    assert_eq!(
-        capture.params.effective_transcription_mode(),
-        anlg_listener_core::TranscriptionMode::Live
-    );
-    let batch = services
+    let retired = services
         .batch(fixture.session.clone(), PathBuf::from("meeting.wav"))
-        .await
-        .unwrap();
-    assert!(matches!(
-        batch.provider,
-        anlg_listener2_core::BatchProvider::Wavesync
-    ));
+        .await;
+    assert_eq!(
+        super::config::Setup::of(&retired.expect_err("the hosted service is gone")),
+        Some(super::config::Setup::Provider)
+    );
 
     fixture
         .setting("current_stt_provider", json!("openai"))
@@ -8778,15 +8685,20 @@ async fn on_device_and_cloud_stt_and_llm_providers_resolve_across_modes() {
     }
 
     fixture
-        .setting("current_llm_provider", json!("anarlog"))
+        .setting("current_llm_provider", json!("custom"))
         .await;
-    fixture.setting("current_llm_model", json!("Auto")).await;
+    fixture.setting("current_llm_model", json!("fixture")).await;
+    fixture
+        .setting("ai_provider:llm:custom", json!({"base_url": server.url}))
+        .await;
     let resolver = services.ai_resolver();
     assert_eq!(
         read_completion(&resolver, &fixture.session).await,
         "fixture résumé"
     );
-    paid.store(false, Ordering::SeqCst);
+    fixture
+        .setting("current_llm_provider", json!("anarlog"))
+        .await;
     assert!(resolver(fixture.session.clone()).await.is_err());
 
     has_secret.store(false, Ordering::SeqCst);
@@ -9025,7 +8937,7 @@ async fn on_device_and_cloud_stt_and_llm_providers_resolve_across_modes() {
         match started {
             Ok(_) => assert_eq!(batch.unwrap().base_url, expected_url),
             Err(error) => assert_eq!(
-                batch.err().expect("uninstalled batch model").to_string(),
+                batch.expect_err("uninstalled batch model").to_string(),
                 expected_message(error)
             ),
         }

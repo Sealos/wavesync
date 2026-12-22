@@ -16,7 +16,6 @@ use super::{
 use crate::ui::a11y::Accessible;
 use crate::{
     meeting::capture::CaptureService,
-    product::{cloud::resources::ResourceKind, sharing::shared_library::SharedLibrary},
     ui::{
         components::floating,
         input::{InputEvent, TextInput},
@@ -76,8 +75,6 @@ pub struct FoldersView {
     picker: Option<(Entity<IconPicker>, Subscription)>,
     icon_overrides: std::collections::HashMap<Arc<str>, Glyph>,
     actions_open: bool,
-    signed_in: bool,
-    shared_library: Entity<SharedLibrary>,
     busy: bool,
     message: String,
     cancel: CancellationToken,
@@ -116,9 +113,6 @@ impl FoldersView {
             }
             cx.notify();
         });
-        let shared_library = cx.new(|cx| {
-            SharedLibrary::new(runtime.clone(), ResourceKind::Folder, search.clone(), cx)
-        });
         Self {
             runtime,
             library: Arc::default(),
@@ -138,8 +132,6 @@ impl FoldersView {
             picker: None,
             icon_overrides: std::collections::HashMap::new(),
             actions_open: false,
-            signed_in: false,
-            shared_library,
             busy: false,
             message: String::new(),
             cancel: CancellationToken::new(),
@@ -156,11 +148,6 @@ impl FoldersView {
 
     pub(super) fn in_title_bar(&self) -> bool {
         self.title_bar.is_some() && self.route.is_some()
-    }
-
-    pub fn set_signed_in(&mut self, signed_in: bool, cx: &mut Context<Self>) {
-        self.signed_in = signed_in;
-        cx.notify();
     }
 
     pub fn watch(&mut self, cx: &mut Context<Self>) {
@@ -1237,25 +1224,21 @@ impl FoldersView {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .child(
-                        list::list_rows()
-                            .map(|view| {
-                                if rows.is_empty() {
-                                    view.child(list::empty_list(
-                                        "Folder01Icon",
-                                        if search.is_empty() {
-                                            crate::i18n::t("No folders yet", cx)
-                                        } else {
-                                            crate::i18n::t("No folders found", cx)
-                                        },
-                                        colors,
-                                    ))
+                    .child(list::list_rows().map(|view| {
+                        if rows.is_empty() {
+                            view.child(list::empty_list(
+                                "Folder01Icon",
+                                if search.is_empty() {
+                                    crate::i18n::t("No folders yet", cx)
                                 } else {
-                                    view.children(rows)
-                                }
-                            })
-                            .child(self.shared_library.clone()),
-                    )
+                                    crate::i18n::t("No folders found", cx)
+                                },
+                                colors,
+                            ))
+                        } else {
+                            view.children(rows)
+                        }
+                    }))
             })
             .into_any_element()
     }

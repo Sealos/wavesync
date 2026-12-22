@@ -1393,7 +1393,7 @@ impl LibraryView {
                 }
             }));
         let (heading, opacity) = self.sticky_heading(height, colors);
-        let band = div()
+        div()
             .absolute()
             .top_0()
             .left_0()
@@ -1416,8 +1416,7 @@ impl LibraryView {
             )
             .when(opacity > 0., |band| {
                 band.child(fade(colors.card, true).opacity(opacity))
-            });
-        band
+            })
     }
 
     fn tab_to_header(

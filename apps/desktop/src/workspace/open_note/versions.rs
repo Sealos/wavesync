@@ -750,7 +750,7 @@ impl NoteView {
                             .gap(px(10.))
                             .child(
                                 icon(
-                                    "sharing/TriangleAlertIcon.svg",
+                                    "product/TriangleAlertIcon.svg",
                                     16.,
                                     rgb(if dark { 0xfbbf24 } else { 0xd97706 }).into(),
                                 )

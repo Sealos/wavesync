@@ -159,7 +159,7 @@ INSERT INTO
 VALUES
   (
     's-welcome',
-    'Welcome to Anarlog',
+    'Welcome to Wavesync',
     strftime(
       '%Y-%m-%dT%H:%M:%SZ',
       'now',

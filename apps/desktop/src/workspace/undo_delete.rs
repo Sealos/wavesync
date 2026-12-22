@@ -17,7 +17,6 @@ use crate::{
     editor::{holds::NoteHolds, persistence::Flush},
     meeting::capture::Phase,
     note_window::NoteWindow,
-    product::sharing::SharingCloud,
 };
 
 pub const UNDO_TIMEOUT: Duration = Duration::from_secs(5);
@@ -560,29 +559,11 @@ impl WorkspaceView {
                 finalize(&self.runtime, id.clone(), !capture_active)
             })
             .collect::<Vec<_>>();
-        let revoked = cx
-            .try_global::<SharingCloud>()
-            .map(|cloud| cloud.0.revoke_deleted_shares(ids));
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |_, _| {
             for reply in finalized {
                 if let Err(error) = async { reply?.receive().await }.await {
                     tracing::warn!(%error, "deleted note folder was not removed");
                 }
-            }
-            if let Some(revoked) = revoked
-                && let Err(error) = async { revoked?.receive().await }.await
-            {
-                tracing::warn!(%error, "deleted note's shared link was not removed");
-                cx.update(|cx| {
-                    toasts::show(
-                        toasts::Toast::warning(
-                            "Note deleted, but its shared link could not be removed.",
-                        )
-                        .id("shared-link-removal-failed")
-                        .sticky(),
-                        cx,
-                    )
-                });
             }
         })
         .detach();
@@ -1676,7 +1657,7 @@ mod tests {
             meeting::{
                 MeetingServices,
                 capture::{CAPTURE_TEST_LOCK, CaptureConfig, CaptureService, Phase, StartResolver},
-                config::{CloudAccess, ProviderServices},
+                config::ProviderServices,
                 model::Retention,
                 playback::Playback,
                 retention::session_directory,
@@ -1910,16 +1891,6 @@ mod tests {
 
         let providers = ProviderServices {
             runtime: runtime.clone(),
-            api_url: "http://127.0.0.1:1".into(),
-            cloud: Arc::new(|| {
-                Box::pin(async {
-                    Ok(CloudAccess {
-                        access_token: "fixture-token".into(),
-                        user_id: "fixture-owner".into(),
-                        is_paid: true,
-                    })
-                })
-            }),
             local: Arc::new(|_| Box::pin(async { Ok("http://127.0.0.1:1".into()) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: Arc::new(|_, _| Box::pin(async { Ok(Some("fixture-key".into())) })),

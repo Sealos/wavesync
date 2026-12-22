@@ -231,7 +231,7 @@ mod tests {
                     "--updater2-skip-startup-migration=1",
                     "-psn_0_12345",
                     "--unknown",
-                    "anarlog://auth/callback?code=1",
+                    "wavesync://auth/callback?code=1",
                     "C:\\Users\\me",
                     "mailto:me@example.com",
                 ],
@@ -241,7 +241,7 @@ mod tests {
             .unwrap(),
             Launch::Run {
                 mode: Mode::Channel(Channel::Stable),
-                urls: vec!["anarlog://auth/callback?code=1".into()],
+                urls: vec!["wavesync://auth/callback?code=1".into()],
             }
         );
         assert_eq!(
@@ -256,7 +256,7 @@ mod tests {
             relaunch_args(args(&[
                 "--profile",
                 "/tmp/p",
-                "anarlog://auth/callback?code=1",
+                "wavesync://auth/callback?code=1",
                 "--background",
             ])),
             args(&["--profile", "/tmp/p", "--background"])
@@ -302,12 +302,9 @@ mod tests {
             Channel::Nightly,
             Channel::Stable,
         ] {
-            let shipping = anlg_storage::global::compute_default_base_in(
-                data.path(),
-                channel.identifier(),
-            );
-            let locations =
-                Locations::resolve_in(data.path(), local.path(), channel.identifier());
+            let shipping =
+                anlg_storage::global::compute_default_base_in(data.path(), channel.identifier());
+            let locations = Locations::resolve_in(data.path(), local.path(), channel.identifier());
             let storage = Storage::channel(channel, &locations);
             assert_eq!(storage.root, shipping, "{channel:?}");
             assert_eq!(storage.database_dir, locations.database_dir, "{channel:?}");

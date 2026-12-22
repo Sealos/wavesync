@@ -780,7 +780,7 @@ impl ChatView {
         self._poll = None;
         self.session = None;
         self.drain_pending();
-        self.drain_tools(cx);
+        self.drain_tools();
         match result {
             Ok(reply) => {
                 self.phase = Phase::Ready;
@@ -907,7 +907,7 @@ impl ChatView {
         })
     }
 
-    fn drain_tools(&mut self, cx: &mut gpui::App) -> bool {
+    fn drain_tools(&mut self) -> bool {
         let updates = std::mem::take(
             &mut *self
                 .pending_tools
@@ -916,9 +916,6 @@ impl ChatView {
         );
         let changed = !updates.is_empty();
         for part in updates.iter().filter_map(ToolPart::from_part) {
-            if part.failed() && part.error.as_deref() == Some(crate::meeting::tools::PRO_REQUIRED) {
-                crate::product::account::notify_plan_required(cx);
-            }
             match self.stream_tools.iter_mut().find(|tool| tool.id == part.id) {
                 Some(tool) => *tool = part,
                 None => self.stream_tools.push(part),
@@ -943,7 +940,7 @@ impl ChatView {
                             .lock()
                             .unwrap_or_else(|poison| poison.into_inner()),
                     );
-                    let tools = this.drain_tools(cx);
+                    let tools = this.drain_tools();
                     if !text.is_empty() || !reasoning.is_empty() || tools {
                         this.stream_text.push_str(&text);
                         this.stream_reasoning.push_str(&reasoning);

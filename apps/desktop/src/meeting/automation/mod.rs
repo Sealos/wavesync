@@ -3,7 +3,6 @@ pub mod detect;
 pub mod notify;
 
 use std::{
-    path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -31,7 +30,6 @@ use crate::{
 };
 
 const REMINDER_INTERVAL: Duration = Duration::from_secs(30);
-const SYNC_POLL: Duration = Duration::from_secs(2);
 
 #[derive(Clone, Debug)]
 pub enum Signal {
@@ -117,9 +115,6 @@ pub struct MeetingAutomation {
     triggers_for: Option<SessionId>,
     live: Option<SessionId>,
     window_active: bool,
-    viewer: Option<Arc<str>>,
-    cloudsync: Option<(Arc<str>, Task<()>)>,
-    profile: Option<PathBuf>,
     installed: Option<Arc<[MicApp]>>,
     on_mic: Vec<MicApp>,
     _tasks: Vec<Task<()>>,
@@ -130,12 +125,7 @@ impl EventEmitter<Observed> for MeetingAutomation {}
 impl EventEmitter<Request> for MeetingAutomation {}
 
 impl MeetingAutomation {
-    pub fn new(
-        runtime: RuntimeHandle,
-        profile: Option<PathBuf>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Self {
+    pub fn new(runtime: RuntimeHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let platform = cx
             .try_global::<Installed>()
             .map(|installed| installed.0.clone());
@@ -224,9 +214,6 @@ impl MeetingAutomation {
             triggers_for: None,
             live: None,
             window_active: window.is_window_active(),
-            viewer: None,
-            cloudsync: None,
-            profile,
             installed: None,
             on_mic: Vec::new(),
             _tasks: tasks,
@@ -625,7 +612,6 @@ impl MeetingAutomation {
                 session,
                 listen: false,
             }),
-            Step::TeamSettings => cx.emit(Request::OpenSettings("team")),
             Step::Ignore(ids) => self.ignore_apps(ids, cx),
             Step::OpenMeeting(event) => self.open_meeting(event, cx),
             Step::JoinAndRecord(event) => {
@@ -652,16 +638,12 @@ impl MeetingAutomation {
             return;
         };
         let runtime = self.runtime.clone();
-        let viewer = self.viewer.clone();
         cx.spawn(async move |this, cx| {
             let result = async {
-                let session = crate::workspace::calendar::open_event(
-                    &runtime,
-                    event.as_str().into(),
-                    viewer,
-                )?
-                .receive()
-                .await?;
+                let session =
+                    crate::workspace::calendar::open_event(&runtime, event.as_str().into(), None)?
+                        .receive()
+                        .await?;
                 let listen = match listen {
                     Some(listen) => listen,
                     None => event_started(&runtime, event.clone())?.receive().await?,
@@ -767,57 +749,6 @@ impl MeetingAutomation {
             platform.request_attention();
         }
     }
-
-    pub fn team_invitation(&mut self, id: &str, workspace: &str, invited_by: Option<&str>) {
-        if self.window_active || self.prefs().flag("notification_disabled") {
-            return;
-        }
-        self.post(notify::team_invitation(id, workspace, invited_by));
-    }
-
-    pub fn set_account(
-        &mut self,
-        account: Option<Arc<str>>,
-        status: Option<Arc<dyn Fn() -> Option<u64> + Send + Sync>>,
-        cx: &mut Context<Self>,
-    ) {
-        self.viewer = account.clone();
-        let (Some(account), Some(status), Some(profile), Some(_)) =
-            (account, status, self.profile.clone(), &self.platform)
-        else {
-            self.cloudsync = None;
-            return;
-        };
-        if self
-            .cloudsync
-            .as_ref()
-            .is_some_and(|(user, _)| *user == account)
-            || cloudsync_announced(&profile, &account)
-        {
-            return;
-        }
-        let user = account.clone();
-        let task = cx.spawn(async move |this, cx| {
-            loop {
-                if status().is_some() {
-                    let _ = this.update(cx, |this, _| this.cloudsync_complete(&profile, &user));
-                    break;
-                }
-                cx.background_executor().timer(SYNC_POLL).await;
-            }
-        });
-        self.cloudsync = Some((account, task));
-    }
-
-    fn cloudsync_complete(&mut self, profile: &std::path::Path, user: &str) {
-        if let Err(error) = mark_cloudsync_announced(profile, user) {
-            tracing::warn!(%error, "initial cloud sync completion not recorded");
-        }
-        self.play_completion_sound();
-        if self.prefs().allows("notification_cloudsync_complete") {
-            self.post(notify::cloudsync_complete(user));
-        }
-    }
 }
 
 pub fn summary_ready(session: &SessionId, title: &str, cx: &mut App) {
@@ -861,32 +792,6 @@ pub fn capture_completed(cx: &mut App) {
     if let Some(automation) = MeetingAutomation::global(cx) {
         automation.read(cx).play_completion_sound();
     }
-}
-
-fn cloudsync_marker(profile: &std::path::Path) -> PathBuf {
-    profile.join("cloudsync-initial-sync-completed.json")
-}
-
-pub(crate) fn cloudsync_announced(profile: &std::path::Path, user: &str) -> bool {
-    std::fs::read(cloudsync_marker(profile))
-        .ok()
-        .and_then(|bytes| serde_json::from_slice::<Vec<String>>(&bytes).ok())
-        .is_some_and(|users| users.iter().any(|known| known == user))
-}
-
-pub(crate) fn mark_cloudsync_announced(
-    profile: &std::path::Path,
-    user: &str,
-) -> std::io::Result<()> {
-    let path = cloudsync_marker(profile);
-    let mut users: Vec<String> = std::fs::read(&path)
-        .ok()
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    if !users.iter().any(|known| known == user) {
-        users.push(user.to_owned());
-    }
-    std::fs::write(path, serde_json::to_vec(&users)?)
 }
 
 fn failure(error: impl std::fmt::Display) -> ServiceError {
@@ -1113,6 +1018,8 @@ impl Platform for NativePlatform {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::path::PathBuf;
+
     use std::sync::Mutex;
 
     use super::*;
@@ -1183,9 +1090,8 @@ pub(crate) mod tests {
         let recorder = Arc::new(Recorder::default());
         cx.update(|cx| cx.set_global(Installed(recorder.clone())));
         let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
-        let automation = cx.update(|window, cx| {
-            cx.new(|cx| MeetingAutomation::new(runtime.clone(), None, window, cx))
-        });
+        let automation = cx
+            .update(|window, cx| cx.new(|cx| MeetingAutomation::new(runtime.clone(), window, cx)));
         automation.update(cx, |automation, _| automation.window_active = false);
         let session = SessionId("s-summary".into());
         let ready = |cx: &mut gpui::VisualTestContext| {
@@ -1259,9 +1165,8 @@ pub(crate) mod tests {
         let next = block_on(next.receive()).unwrap();
         let live = cx.update(LiveState::install);
         let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
-        let automation = cx.update(|window, cx| {
-            cx.new(|cx| MeetingAutomation::new(runtime.clone(), None, window, cx))
-        });
+        let automation = cx
+            .update(|window, cx| cx.new(|cx| MeetingAutomation::new(runtime.clone(), window, cx)));
         let set =
             |session: &SessionId, mode: Option<SessionMode>, cx: &mut gpui::VisualTestContext| {
                 let meeting = mode.map(|mode| LiveMeeting::new(session.clone(), mode));
@@ -1315,9 +1220,8 @@ pub(crate) mod tests {
         let saving = block_on(saving.receive()).unwrap();
         let live = cx.update(LiveState::install);
         let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
-        let automation = cx.update(|window, cx| {
-            cx.new(|cx| MeetingAutomation::new(runtime.clone(), None, window, cx))
-        });
+        let automation = cx
+            .update(|window, cx| cx.new(|cx| MeetingAutomation::new(runtime.clone(), window, cx)));
         let opened = Arc::new(Mutex::new(Vec::new()));
         let _opened = cx.update(|_, cx| {
             let opened = opened.clone();
@@ -1475,9 +1379,8 @@ pub(crate) mod tests {
         });
         let live = cx.update(LiveState::install);
         let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
-        let automation = cx.update(|window, cx| {
-            cx.new(|cx| MeetingAutomation::new(runtime.clone(), None, window, cx))
-        });
+        let automation = cx
+            .update(|window, cx| cx.new(|cx| MeetingAutomation::new(runtime.clone(), window, cx)));
         let set = |session: &SessionId, mode: SessionMode, cx: &mut gpui::VisualTestContext| {
             let meeting = LiveMeeting::new(session.clone(), mode);
             live.update(cx, |live, cx| live.set(Some(meeting), cx));
@@ -1526,9 +1429,8 @@ pub(crate) mod tests {
         block_on(ready.receive()).unwrap();
         let live = cx.update(LiveState::install);
         let (_, cx) = cx.add_window_view(|_, _| gpui::Empty);
-        let automation = cx.update(|window, cx| {
-            cx.new(|cx| MeetingAutomation::new(runtime.clone(), None, window, cx))
-        });
+        let automation = cx
+            .update(|window, cx| cx.new(|cx| MeetingAutomation::new(runtime.clone(), window, cx)));
         let asked = Arc::new(Mutex::new(Vec::new()));
         let _asked = cx.update(|_, cx| {
             let asked = asked.clone();

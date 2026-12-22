@@ -1970,98 +1970,15 @@ mod macos {
     }
 }
 
-pub trait FrameWindow {
-    fn frame(&self) -> Result<Frame>;
-    fn visible_frame(&self) -> Result<Frame>;
-    fn is_maximized(&self) -> bool;
-    fn set_maximized(&self, maximized: bool);
-    fn set_frame_animated(&self, frame: Frame);
-    fn set_always_on_top(&self, on_top: bool);
-}
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SavedFrame {
-    pub frame: Frame,
-    pub maximized: bool,
-}
-
-const ANCHOR_MARGIN: f32 = 8.0;
-
-pub fn save_frame(window: &dyn FrameWindow) -> Result<SavedFrame> {
-    let maximized = window.is_maximized();
-    if maximized {
-        window.set_maximized(false);
-    }
-    let frame = window.frame().and_then(|frame| {
-        frame
-            .valid()
-            .then_some(frame)
-            .ok_or_else(|| ServiceError::Failed("Invalid window frame".into()))
-    });
-    if frame.is_err() && maximized {
-        window.set_maximized(true);
-    }
-    Ok(SavedFrame {
-        frame: frame?,
-        maximized,
-    })
-}
-
-pub fn show_top_right(window: &dyn FrameWindow, width: f32, height: f32) -> Result<()> {
-    if window.is_maximized() {
-        window.set_maximized(false);
-    }
-    window.set_always_on_top(true);
-    let screen = window.visible_frame()?;
-    window.set_frame_animated(Frame {
-        x: screen.x + screen.width - width - ANCHOR_MARGIN,
-        y: if cfg!(target_os = "macos") {
-            screen.y + screen.height - height - ANCHOR_MARGIN
-        } else {
-            screen.y + ANCHOR_MARGIN
-        },
-        width,
-        height,
-    });
-    Ok(())
-}
-
-pub fn restore_frame(window: &dyn FrameWindow, saved: Option<SavedFrame>) {
-    if let Some(saved) = saved {
-        if window.is_maximized() {
-            window.set_maximized(false);
-        }
-        window.set_frame_animated(saved.frame);
-        if saved.maximized {
-            window.set_maximized(true);
-        }
-    }
-    window.set_always_on_top(false);
-}
-
-pub fn frame_window(window: &Window) -> Option<Box<dyn FrameWindow>> {
-    #[cfg(target_os = "macos")]
-    {
-        appkit::AppKitWindow::of(window).map(|window| Box::new(window) as Box<dyn FrameWindow>)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = window;
-        None
-    }
-}
-
 #[cfg(target_os = "macos")]
 pub(crate) mod appkit {
     use objc2::{
         encode::{Encode, Encoding},
         msg_send,
         rc::Retained,
-        runtime::{AnyObject, Bool},
+        runtime::AnyObject,
     };
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-    use super::{FrameWindow, Result, ServiceError};
 
     #[repr(C)]
     #[derive(Clone, Copy)]
@@ -2105,11 +2022,6 @@ pub(crate) mod appkit {
             }
         }
     }
-
-    const FULL_SCREEN: usize = 1 << 14;
-    const NORMAL_LEVEL: isize = 0;
-    const FLOATING_LEVEL: isize = 3;
-
     pub fn set_content_min_size(window: &AnyObject, minimum: gpui::Size<gpui::Pixels>) {
         let size = CGSize {
             width: f32::from(minimum.width).into(),
@@ -2168,72 +2080,6 @@ pub(crate) mod appkit {
             unsafe {
                 let ns_window: *mut AnyObject = msg_send![view, window];
                 Retained::retain(ns_window).map(Self)
-            }
-        }
-    }
-
-    impl FrameWindow for AppKitWindow {
-        fn frame(&self) -> Result<super::Frame> {
-            unsafe {
-                let style: usize = msg_send![&*self.0, styleMask];
-                if style & FULL_SCREEN != 0 {
-                    return Err(ServiceError::Unsupported(
-                        "A full-screen window keeps its frame".into(),
-                    ));
-                }
-                let frame: CGRect = msg_send![&*self.0, frame];
-                Ok(frame.into())
-            }
-        }
-
-        fn visible_frame(&self) -> Result<super::Frame> {
-            unsafe {
-                let mut screen: *mut AnyObject = msg_send![&*self.0, screen];
-                if screen.is_null() {
-                    screen = msg_send![objc2::class!(NSScreen), mainScreen];
-                }
-                if screen.is_null() {
-                    return Err(ServiceError::Unsupported("No screen".into()));
-                }
-                let frame: CGRect = msg_send![screen, visibleFrame];
-                Ok(frame.into())
-            }
-        }
-
-        fn is_maximized(&self) -> bool {
-            let zoomed: Bool = unsafe { msg_send![&*self.0, isZoomed] };
-            zoomed.as_bool()
-        }
-
-        fn set_maximized(&self, maximized: bool) {
-            if self.is_maximized() != maximized {
-                unsafe {
-                    let _: () = msg_send![&*self.0, zoom: std::ptr::null::<AnyObject>()];
-                }
-            }
-        }
-
-        fn set_frame_animated(&self, frame: super::Frame) {
-            let rect = CGRect {
-                origin: CGPoint {
-                    x: f64::from(frame.x),
-                    y: f64::from(frame.y),
-                },
-                size: CGSize {
-                    width: f64::from(frame.width),
-                    height: f64::from(frame.height),
-                },
-            };
-            unsafe {
-                let _: () =
-                    msg_send![&*self.0, setFrame: rect, display: Bool::YES, animate: Bool::YES];
-            }
-        }
-
-        fn set_always_on_top(&self, on_top: bool) {
-            let level = if on_top { FLOATING_LEVEL } else { NORMAL_LEVEL };
-            unsafe {
-                let _: () = msg_send![&*self.0, setLevel: level];
             }
         }
     }

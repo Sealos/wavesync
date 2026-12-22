@@ -21,7 +21,6 @@ large_enum_variant = "allow"
 [workspace.dependencies]
 anlg-agent-access = { path = "../../crates/agent-access", package = "agent-access" }
 anlg-am = { path = "../../crates/am", package = "am" }
-anlg-analytics = { path = "../../crates/analytics", package = "analytics" }
 anlg-api-client = { path = "../../crates/api-client", package = "api-client" }
 anlg-apple-calendar = { path = "../../crates/apple-calendar", package = "apple-calendar" }
 anlg-attachment-sync-core = { path = "../../crates/attachment-sync-core", package = "attachment-sync-core" }
@@ -37,11 +36,9 @@ anlg-db-app = { path = "../../crates/db-app", package = "db-app" }
 anlg-db-core = { path = "../../crates/db-core", package = "db-core" }
 anlg-db-execute = { path = "../../crates/db-execute", package = "db-execute" }
 anlg-db-reactive = { path = "../../crates/db-reactive", package = "db-reactive" }
-anlg-db-sync = { path = "../../crates/db-sync", package = "db-sync" }
 anlg-desktop-identity = { path = "../../crates/desktop-identity", package = "desktop-identity" }
 anlg-detect = { path = "../../crates/detect", package = "detect" }
 anlg-dictation-ui-macos = { path = "../../crates/dictation-ui-macos", package = "dictation-ui-macos" }
-anlg-e2ee = { path = "../../crates/e2ee", package = "e2ee" }
 anlg-export-core = { path = "../../crates/export-core", package = "export-core" }
 anlg-fs-sync-core = { path = "../../crates/fs-sync-core", package = "fs-sync-core" }
 anlg-hooks = { path = "../../crates/hooks", package = "hooks" }
@@ -57,10 +54,8 @@ anlg-meeting-import = { path = "../../crates/meeting-import", package = "meeting
 anlg-model-downloader = { path = "../../crates/model-downloader", package = "model-downloader" }
 anlg-notification-interface = { path = "../../crates/notification-interface", package = "notification-interface" }
 anlg-search-core = { path = "../../crates/search-core", package = "search-core" }
-anlg-session-ingest = { path = "../../crates/session-ingest", package = "session-ingest" }
 anlg-shortcut-macos = { path = "../../crates/shortcut-macos", package = "shortcut-macos" }
 anlg-storage = { path = "../../crates/storage", package = "storage" }
-anlg-supabase-auth = { path = "../../crates/supabase-auth", package = "supabase-auth" }
 anlg-template-app = { path = "../../crates/template-app", package = "template-app" }
 anlg-tiptap = { path = "../../crates/tiptap", package = "tiptap" }
 anlg-transcribe-soniqo = { path = "../../crates/transcribe-soniqo", package = "transcribe-soniqo" }
@@ -90,7 +85,6 @@ regex = "1.12"
 reqwest = "0.13"
 rodio = { version = "0.22", features = ["tracing"] }
 rsa = { version = "0.9", default-features = false, features = ["std", "sha2"] }
-sentry = "=0.42.0"
 serde = "1"
 serde_json = "1"
 serde_qs = "1"
@@ -116,7 +110,6 @@ debug = false
 [dependencies]
 anlg-agent-access = { workspace = true }
 anlg-am = { workspace = true }
-anlg-analytics = { workspace = true }
 anlg-api-client = { workspace = true }
 anlg-attachment-sync-core = { workspace = true }
 anlg-audio = { workspace = true }
@@ -127,10 +120,8 @@ anlg-calendar-interface = { workspace = true }
 anlg-camera-watermark-core = { workspace = true }
 anlg-db-app = { workspace = true }
 anlg-db-execute = { workspace = true }
-anlg-db-sync = { workspace = true }
 anlg-desktop-identity = { workspace = true }
 anlg-detect = { workspace = true, features = ["list", "mic", "screen", "sleep"] }
-anlg-e2ee = { workspace = true }
 anlg-export-core = { workspace = true }
 anlg-fs-sync-core = { workspace = true }
 anlg-hooks = { workspace = true }
@@ -145,9 +136,7 @@ anlg-local-stt-core = { workspace = true }
 anlg-meeting-import = { workspace = true }
 anlg-model-downloader = { workspace = true }
 anlg-notification-interface = { workspace = true }
-anlg-session-ingest = { workspace = true }
 anlg-storage = { workspace = true }
-anlg-supabase-auth = { workspace = true, features = ["refresh"] }
 anlg-template-app = { workspace = true }
 anlg-tiptap = { workspace = true }
 anlg-transcribe-soniqo = { workspace = true }
@@ -166,7 +155,6 @@ desktop-runtime = { path = "runtime" }
 dirs = { workspace = true }
 flate2 = "=1.1.9"
 futures = "0.3"
-futures-util = { workspace = true }
 global-hotkey = "=0.8.0"
 gpui = { git = "https://github.com/fastrepl/zed", rev = "8f2f1337a96cbe87af8ba3da9fb50b2c27308ce6", features = ["profiler"] }
 gpui_platform = { git = "https://github.com/fastrepl/zed", rev = "8f2f1337a96cbe87af8ba3da9fb50b2c27308ce6", features = ["font-kit"] }
@@ -188,7 +176,6 @@ rfd = { version = "=0.16.0", default-features = false, features = ["common-contr
 rodio = { workspace = true }
 rsa = { workspace = true }
 same-file = "1"
-sentry = { workspace = true, features = ["tracing"] }
 serde = { workspace = true, features = ["derive", "rc"] }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
@@ -205,7 +192,6 @@ unicode-segmentation = "=1.13.2"
 unicode-width = "=0.2.2"
 url = { workspace = true }
 uuid = { workspace = true, features = ["v4", "v7"] }
-zeroize = "=1.8.2"
 
 [[test]]
 name = "screens"
@@ -220,6 +206,7 @@ gpui = { git = "https://github.com/fastrepl/zed", rev = "8f2f1337a96cbe87af8ba3d
 gpui_platform = { git = "https://github.com/fastrepl/zed", rev = "8f2f1337a96cbe87af8ba3da9fb50b2c27308ce6", features = ["font-kit", "test-support"] }
 raw-window-handle = "0.6"
 tempfile = { workspace = true }
+futures-util = { workspace = true }
 tokio-tungstenite = { workspace = true }
 wiremock = { workspace = true }
 
@@ -238,7 +225,6 @@ block2 = { workspace = true }
 objc2 = { workspace = true }
 objc2-av-foundation = { workspace = true }
 anlg-apple-calendar = { workspace = true }
-anlg-apple-todo = { path = "../../crates/apple-todo", package = "apple-todo" }
 anlg-bundle = { workspace = true }
 anlg-dictation-ui-macos = { workspace = true }
 anlg-shortcut-macos = { workspace = true }

@@ -155,7 +155,6 @@ impl Harness {
             cx.set_global(product::local::imports::InstalledAppsOverride(Arc::new(
                 NoApps,
             )));
-            cx.set_global(product::ticket::RemindersOverride(Arc::new(Reminders)));
             cx.set_global(task::GithubOverride(Arc::new(NoGithub)));
             cx.set_global(FilesGlobal(Rc::new(NoFiles)));
             #[cfg(debug_assertions)]
@@ -614,18 +613,6 @@ impl desktop_gpui::product::local::imports::InstalledApps for NoApps {
         &self,
     ) -> desktop_runtime::Result<Vec<desktop_gpui::product::local::imports::InstalledApp>> {
         Ok(Vec::new())
-    }
-}
-
-struct Reminders;
-
-impl desktop_gpui::product::ticket::Reminders for Reminders {
-    fn status(&self) -> desktop_gpui::product::ticket::Access {
-        desktop_gpui::product::ticket::Access::NotDetermined
-    }
-
-    fn request(&self) -> desktop_gpui::product::ticket::Access {
-        self.status()
     }
 }
 

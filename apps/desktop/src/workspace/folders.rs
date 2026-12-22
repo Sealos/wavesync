@@ -20,10 +20,6 @@ use crate::meeting::capture::CaptureService;
 pub const MAX_FOLDER_PATH_LENGTH: usize = 200;
 pub const MAX_FOLDER_SEGMENT_LENGTH: usize = 80;
 
-pub fn normalize_stored_folder_path(path: &str) -> Option<String> {
-    normalize_folder_path(path).ok()
-}
-
 pub fn validate_folder_path(path: &str) -> Option<String> {
     let normalized = normalize_folder_path(path).ok()?;
     if normalized.chars().count() > MAX_FOLDER_PATH_LENGTH
@@ -41,22 +37,6 @@ pub fn is_in_folder(folder_path: &str, folder: &str) -> bool {
         || folder_path
             .strip_prefix(folder)
             .is_some_and(|rest| rest.starts_with('/') || rest.starts_with('\\'))
-}
-
-pub fn relative_folder_path(root: &str, child: &str) -> Result<String> {
-    if child == root {
-        return Ok(String::new());
-    }
-    let Some(rest) = child
-        .strip_prefix(root)
-        .and_then(|rest| rest.strip_prefix('/').or_else(|| rest.strip_prefix('\\')))
-    else {
-        return Err(failure(
-            "A note in this folder has a path that can't be shared",
-        ));
-    };
-    validate_folder_path(rest)
-        .ok_or_else(|| failure("A note in this folder has a path that can't be shared"))
 }
 
 #[derive(Clone)]
@@ -628,19 +608,6 @@ fn named(path: &str) -> Result<String> {
 pub fn create(runtime: &RuntimeHandle, path: Arc<str>) -> Result<Reply<Arc<str>>> {
     runtime.submit(move |services| async move {
         let path = named(&path)?;
-        ensure(&services.executor, &path).await?;
-        filesystem(&services.vault)
-            .create_folder(&path)
-            .map_err(failure)?;
-        Ok(path.into())
-    })
-}
-
-pub fn create_exact(runtime: &RuntimeHandle, path: Arc<str>) -> Result<Reply<Arc<str>>> {
-    runtime.submit(move |services| async move {
-        let path = validate_folder_path(&path)
-            .filter(|path| !path.is_empty())
-            .ok_or_else(|| failure("A folder name is required"))?;
         ensure(&services.executor, &path).await?;
         filesystem(&services.vault)
             .create_folder(&path)

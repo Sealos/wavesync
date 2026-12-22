@@ -473,7 +473,7 @@ impl DevelopersView {
                     .child(
                         Button::new(key("delete"), ButtonVariant::Ghost, colors)
                             .child(controls::icon(
-                                "sharing/TrashIcon.svg",
+                                "product/TrashIcon.svg",
                                 14.,
                                 colors.destructive,
                             ))
