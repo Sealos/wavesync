@@ -538,14 +538,6 @@ pub fn overlay(
     }
 }
 
-fn context_length_error(message: &str) -> bool {
-    let message = message.to_lowercase();
-    (message.contains("n_keep") && message.contains("n_ctx"))
-        || (message.contains("context") && message.contains("exceeds"))
-        || message.contains("context length")
-        || message.contains("context size")
-}
-
 fn history_rotations(progress: f32) -> (Transformation, Transformation) {
     let rewind = if progress == 1. { 0. } else { -TAU * progress };
     (
@@ -1470,40 +1462,6 @@ impl ChatView {
                             .line_height(px(20.))
                             .text_color(rgb(0xdc2626))
                             .child(SharedString::from(error.clone()))
-                            .when(context_length_error(error), |view| {
-                                let help_label =
-                                    crate::i18n::t_resolved("Learn how to fix this", cx);
-                                view.child(
-                                    div()
-                                        .id("chat-context-length-help")
-                                        .a11y_link(help_label.text)
-                                        .a11y_language(help_label.locale)
-                                        .mt_2()
-                                        .flex()
-                                        .items_center()
-                                        .gap_1()
-                                        .text_xs()
-                                        .line_height(px(16.))
-                                        .text_color(rgb(0xb91c1c))
-                                        .hover(|style| style.text_color(rgb(0x7f1d1d)))
-                                        .underline()
-                                        .cursor_pointer()
-                                        .on_click(|_, _, cx| {
-                                            let base = std::env::var("VITE_WEB_APP_URL")
-                                                .unwrap_or_else(|_| "https://anarlog.so".into());
-                                            cx.open_url(&format!(
-                                                "{}/docs/faq/local-llm-setup#context-length-error",
-                                                base.trim_end_matches('/')
-                                            ));
-                                        })
-                                        .child(icon(
-                                            "chat/ExternalLinkIcon.svg",
-                                            12.,
-                                            rgb(0xb91c1c).into(),
-                                        ))
-                                        .child(help_label.text),
-                                )
-                            })
                             .child(
                                 div()
                                     .id("chat-retry")

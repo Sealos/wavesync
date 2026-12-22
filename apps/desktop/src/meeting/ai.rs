@@ -104,13 +104,6 @@ pub enum MeetingTool {
         limit: Option<u32>,
     },
     #[serde(rename_all = "camelCase")]
-    WebSearch {
-        query: String,
-        include_domains: Option<Vec<String>>,
-        exclude_domains: Option<Vec<String>>,
-        limit: Option<u32>,
-    },
-    #[serde(rename_all = "camelCase")]
     EditMemo {
         session_id: Option<String>,
         content: String,
@@ -157,8 +150,7 @@ impl MeetingTool {
             | Self::FindRelatedMeetings { .. }
             | Self::SearchMeetings { .. }
             | Self::SearchContacts { .. }
-            | Self::SearchCalendarEvents { .. }
-            | Self::WebSearch { .. } => false,
+            | Self::SearchCalendarEvents { .. } => false,
         }
     }
 }
@@ -1177,7 +1169,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn pause_chat_cancels_read_only_web_search_immediately_while_draining_mutating_tool() {
+    async fn pause_chat_cancels_read_only_search_immediately_while_draining_mutating_tool() {
         struct ToolTurnProvider {
             step: AtomicUsize,
             tool_name: &'static str,
@@ -1239,11 +1231,11 @@ mod tests {
         let provider_slot: Arc<Mutex<Arc<dyn ProviderAdapter>>> =
             Arc::new(Mutex::new(Arc::new(ToolTurnProvider {
                 step: AtomicUsize::new(0),
-                tool_name: "web_search",
-                tool_input: json!({"query": "anarlog"}),
+                tool_name: "search_contacts",
+                tool_input: json!({"query": "Ana"}),
             })));
-        let (web_entered_tx, web_entered_rx) = oneshot::channel::<()>();
-        let web_entered_tx = Arc::new(Mutex::new(Some(web_entered_tx)));
+        let (search_entered_tx, search_entered_rx) = oneshot::channel::<()>();
+        let search_entered_tx = Arc::new(Mutex::new(Some(search_entered_tx)));
         let (mut_entered_tx, mut_entered_rx) = oneshot::channel::<()>();
         let mut_entered_tx = Arc::new(Mutex::new(Some(mut_entered_tx)));
         let (mut_release_tx, mut_release_rx) = oneshot::channel::<()>();
@@ -1260,12 +1252,12 @@ mod tests {
                     }
                 }),
                 Arc::new({
-                    let web_entered_tx = web_entered_tx.clone();
+                    let search_entered_tx = search_entered_tx.clone();
                     let mut_entered_tx = mut_entered_tx.clone();
                     let mut_release_rx = mut_release_rx.clone();
                     move |tool, _, _| match tool {
-                        MeetingTool::WebSearch { .. } => {
-                            if let Some(tx) = web_entered_tx.lock().unwrap().take() {
+                        MeetingTool::SearchContacts { .. } => {
+                            if let Some(tx) = search_entered_tx.lock().unwrap().take() {
                                 let _ = tx.send(());
                             }
                             Box::pin(futures::future::pending())
@@ -1293,13 +1285,13 @@ mod tests {
         let session = ai
             .chat(SessionId("s-tools".into()), "s-tools".into())
             .unwrap();
-        let web_reply = session
+        let search_reply = session
             .queue_send_with(
                 Message {
-                    id: "u-web".into(),
+                    id: "u-search".into(),
                     role: Role::User,
                     parts: vec![Part::Text {
-                        text: "search web".into(),
+                        text: "find Ana".into(),
                     }],
                 },
                 vec![],
@@ -1308,16 +1300,16 @@ mod tests {
                 ToolContext::default(),
             )
             .unwrap();
-        tokio::time::timeout(Duration::from_secs(5), web_entered_rx)
+        tokio::time::timeout(Duration::from_secs(5), search_entered_rx)
             .await
-            .expect("web_search tool should start")
+            .expect("search tool should start")
             .unwrap();
 
         tokio::time::timeout(Duration::from_secs(2), ai.pause_chat())
             .await
-            .expect("pause_chat must not wait on a hung read-only web_search tool");
+            .expect("pause_chat must not wait on a hung read-only search tool");
         assert!(matches!(
-            web_reply.await.unwrap(),
+            search_reply.await.unwrap(),
             Err(ServiceError::Cancelled)
         ));
 

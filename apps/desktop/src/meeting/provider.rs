@@ -1076,17 +1076,6 @@ fn tool_definitions() -> Vec<Value> {
             &["query"],
         ),
         tool(
-            "web_search",
-            "Search the public web for current or external information.\nUse this for questions about public websites, URLs, companies, products, people, news, or facts that may not be in local notes.\nReturn source URLs in the final answer when web results are used.\nDo not use this when the user is asking only about local notes, meetings, contacts, or calendar events.",
-            json!({
-                "query": {"type": "string", "minLength": 1, "description": "Search query for public web information."},
-                "includeDomains": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 5, "description": "Optional domains to search within, for example ['char.com']. Use only when the user names a specific site or domain."},
-                "excludeDomains": {"type": "array", "items": {"type": "string", "minLength": 1}, "maxItems": 5, "description": "Optional domains to exclude from the search results."},
-                "limit": integer(1, 10, "Maximum number of web results to return."),
-            }),
-            &["query"],
-        ),
-        tool(
             "edit_memo",
             "Propose a complete replacement for a session memo and open a diff review where the user can apply or cancel it. Use this to create or revise meeting preparation, agendas, talking points, and notes before or during a meeting. Preserve relevant existing memo content in the replacement markdown.",
             json!({"sessionId": session, "content": string("The complete replacement memo in markdown format")}),

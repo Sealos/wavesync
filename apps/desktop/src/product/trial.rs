@@ -296,20 +296,11 @@ impl TrialDialogs {
         };
         cx.set_global(processing::Ask(None));
         let runtime = self.runtime.clone();
-        let services = cx
-            .try_global::<crate::meeting::config::ProviderServices>()
-            .cloned();
         cx.spawn(async move |_, cx| {
             if let Err(error) = processing::choose(&runtime, &account, region).await {
                 tracing::warn!(%error, "processing choice was not saved");
                 let question = processing::Question { account, device };
                 cx.update(|cx| cx.set_global(processing::Ask(Some(question))));
-                return;
-            }
-            if region == ProcessingRegion::Us
-                && let Some(services) = services
-            {
-                cx.update(|cx| super::providers::configure(services, account, false, cx));
             }
         })
         .detach();
