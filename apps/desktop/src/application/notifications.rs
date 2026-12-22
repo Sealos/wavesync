@@ -829,6 +829,19 @@ impl ApplicationView {
         self.setup_toast(toast, cx);
     }
 
+    pub(super) fn transcript_incomplete(&mut self, model: &str, cx: &mut Context<Self>) {
+        let title = crate::i18n::t_resolved("Parts of this transcript are missing.", cx);
+        let toast = toasts::Toast::warning(title.text)
+            .locale(title.locale)
+            .description(crate::i18n::tf(
+                "Download {0} in Settings, then re-transcribe.",
+                &[("0", model)],
+                cx,
+            ))
+            .sticky();
+        self.setup_toast(toast, cx);
+    }
+
     fn setup_toast(&mut self, toast: toasts::Toast, cx: &mut Context<Self>) {
         let view = cx.entity().downgrade();
         toasts::show(

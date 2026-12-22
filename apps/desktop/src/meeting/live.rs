@@ -192,7 +192,7 @@ impl LiveState {
                 self.segments.clear();
                 false
             }
-            CaptureEvent::Ended { .. } => false,
+            CaptureEvent::Ended { .. } | CaptureEvent::TranscriptIncomplete { .. } => false,
         }
     }
 

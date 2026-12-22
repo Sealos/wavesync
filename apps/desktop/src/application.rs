@@ -844,6 +844,10 @@ impl ApplicationView {
                 }
                 return;
             }
+            CaptureEvent::TranscriptIncomplete { model, .. } => {
+                self.transcript_incomplete(model, cx);
+                return;
+            }
             CaptureEvent::Ended {
                 session,
                 setup,

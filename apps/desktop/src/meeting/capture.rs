@@ -101,6 +101,11 @@ pub enum CaptureEvent {
         background: bool,
         outcome: EndOutcome,
     },
+    /// The recording is saved, but gaps in its live transcript need `model` to be filled.
+    TranscriptIncomplete {
+        session: SessionId,
+        model: Arc<str>,
+    },
 }
 
 pub type EndOutcome = std::result::Result<Option<u64>, (&'static str, ServiceError)>;
@@ -273,7 +278,8 @@ impl RepairProgress {
         }
     }
 
-    /// Closes gaps that can't be repaired without a batch model, once the full recording is saved.
+    /// Stops waiting for gaps that can't be repaired without a batch model, once the full recording
+    /// is saved. The caller must flag that recording as untranscribed so the gaps stay fillable.
     /// Refuses when some of that audio exists only as recovery files.
     fn settle_without_repair(&mut self) -> bool {
         let settled = matches!(
@@ -4021,6 +4027,127 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             .await
             .unwrap();
         assert_eq!(status, "processing");
+        runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_live_transcript_with_gaps_keeps_its_audio_until_the_batch_model_fills_them() {
+        let dir = tempfile::tempdir().unwrap();
+        let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
+            database: dir.path().join("live-gaps.sqlite"),
+        })
+        .unwrap();
+        ready.receive().await.unwrap();
+        let session = runtime
+            .create_note("Live with gaps".into())
+            .unwrap()
+            .receive()
+            .await
+            .unwrap()
+            .summary
+            .id;
+        runtime
+            .submit(|services| async move {
+                sqlx::query(
+                    "INSERT INTO app_settings (id, value_json)
+                     VALUES ('current_stt_model', '\"soniqo-parakeet-streaming\"')",
+                )
+                .execute(services.db.pool())
+                .await
+                .map_err(failure)?;
+                Ok(())
+            })
+            .unwrap()
+            .receive()
+            .await
+            .unwrap();
+        let storage: Arc<dyn StorageRuntime> = Arc::new(DirStorage(dir.path().to_path_buf()));
+        let vault = storage.vault_base().unwrap();
+        let audio_dir = session_directory(&vault, &session).unwrap();
+        std::fs::create_dir_all(audio_dir.join("audio-recovery")).unwrap();
+        let audio_file = audio_dir.join("audio.wav");
+        std::fs::write(&audio_file, b"RIFF-live-recording-with-gaps").unwrap();
+        let (_meeting_runtime, meeting_router) = test_meeting();
+        let activities = Activities::default();
+        let state = prepare_listening_state(
+            &runtime,
+            &session,
+            audio_dir.clone(),
+            "cap-gaps",
+            &activities,
+            true,
+            0,
+        )
+        .await;
+        let (events, mut reports) = futures::channel::mpsc::unbounded();
+        let chunk = {
+            let mut state = state.lock().unwrap();
+            state.events = Some(events);
+            let active = state.lifecycle.active_mut().unwrap();
+            active.transcription = Transcription::Live;
+            active.repair.resolver = Some(Arc::new(|_, _| {
+                Box::pin(async { Err(super::super::config::Setup::Model.into()) })
+            }));
+            audio_dir
+                .join("audio-recovery")
+                .join(format!("{}-0-1000-0.mp3", active.repair.started))
+        };
+        std::fs::write(&chunk, b"chunk").unwrap();
+
+        handle_lifecycle(
+            &runtime,
+            &state,
+            &meeting_router,
+            &storage,
+            SessionLifecycleEvent::Inactive {
+                session_id: session.0.to_string(),
+                audio_path: Some(audio_file.to_string_lossy().into_owned()),
+                error: None,
+            },
+            Some("cap-gaps".into()),
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(state.lock().unwrap().lifecycle.phase(), Phase::Idle);
+        assert_eq!(count_prepared_rows(&runtime, &session.0).await, (0, 1));
+        state.lock().unwrap().events = None;
+        let mut incomplete = Vec::new();
+        while let Some(event) = futures::StreamExt::next(&mut reports).await {
+            if let CaptureEvent::TranscriptIncomplete { session, model } = event {
+                incomplete.push((session, model.to_string()));
+            }
+        }
+        assert_eq!(incomplete, [(session.clone(), "Parakeet Batch".to_owned())]);
+        let query_id = session.0.to_string();
+        let (status, untranscribed): (String, Option<i64>) = runtime
+            .submit(move |services| async move {
+                sqlx::query_as(
+                    "SELECT json_extract(metadata_json, '$.transcript_status'),
+                            json_extract(metadata_json, '$.untranscribed_audio')
+                     FROM session_attachments
+                     WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
+                )
+                .bind(&query_id)
+                .fetch_one(services.db.pool())
+                .await
+                .map_err(failure)
+            })
+            .unwrap()
+            .receive()
+            .await
+            .unwrap();
+        assert_eq!((status.as_str(), untranscribed), ("processing", Some(1)));
+        super::super::retention::cleanup(
+            &runtime,
+            vault,
+            Activities::default(),
+            Retention::Days(1),
+            i64::MAX,
+        )
+        .await
+        .unwrap();
+        assert!(audio_file.exists());
         runtime.shutdown().await.unwrap();
     }
 
@@ -8494,6 +8621,7 @@ async fn finish_inner(
         &snapshot.capture_id,
     )
     .await;
+    let mut missing_model: Option<Arc<str>> = None;
     if let Err(failed) = &repaired
         && audio_cataloged
         && matches!(snapshot.transcription, Transcription::Live)
@@ -8504,13 +8632,22 @@ async fn finish_inner(
         )
         .await?
     {
-        let mut state = shared.lock().unwrap_or_else(|poison| poison.into_inner());
-        if let Some(active) = state.capture_mut(&snapshot.capture_id)
-            && active.repair_progress.settle_without_repair()
-        {
-            tracing::warn!("batch model not downloaded; keeping the live transcript as recorded");
-            active.error = None;
-            state.changed(Default::default());
+        let settled = {
+            let mut state = shared.lock().unwrap_or_else(|poison| poison.into_inner());
+            if let Some(active) = state.capture_mut(&snapshot.capture_id)
+                && active.repair_progress.settle_without_repair()
+            {
+                active.error = None;
+                state.changed(Default::default());
+                true
+            } else {
+                false
+            }
+        };
+        if settled {
+            tracing::warn!("batch model not downloaded; keeping the live transcript with its gaps");
+            super::upload::mark_session_audio_untranscribed(runtime, session.clone()).await?;
+            missing_model = Some(super::config::missing_batch_model(runtime).await.into());
             repaired = Ok(());
         }
     }
@@ -8655,6 +8792,15 @@ async fn finish_inner(
             Event::Finished(Ok((status, audio_stopped_at_ms))),
         );
     drop(ended);
+    if let Some(model) = missing_model {
+        shared
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .report(CaptureEvent::TranscriptIncomplete {
+                session: session.clone(),
+                model,
+            });
+    }
     if let Ok(vault_base) = storage.vault_base()
         && let Ok(directory) =
             session_directory(&vault_base, &SessionId(session_id.as_str().into()))
@@ -8715,7 +8861,7 @@ async fn inherited_chunks_remain(repair: &RepairContext, transcript: &Arc<str>) 
 }
 
 /// The selected live model works, but the model that repairs its gaps isn't downloaded.
-fn needs_batch_model(error: &ServiceError) -> bool {
+pub(super) fn needs_batch_model(error: &ServiceError) -> bool {
     super::config::Setup::of(error) == Some(super::config::Setup::Model)
 }
 
