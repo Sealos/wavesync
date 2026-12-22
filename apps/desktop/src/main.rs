@@ -41,6 +41,11 @@ fn main() -> anyhow::Result<()> {
         }
         Launch::Run { mode, urls } => (mode, urls),
     };
+    let speech_models = mode
+        .speech_model_cache()
+        .ok_or_else(|| anyhow::anyhow!("The cache directory is unavailable"))?;
+    // SAFETY: no other thread has started yet, so nothing reads the environment concurrently.
+    unsafe { std::env::set_var(anlg_transcribe_soniqo::CACHE_DIR_ENV, speech_models) };
     desktop_gpui::platform::windows::remember_launch(
         package::launch_executable().ok(),
         launch::relaunch_args(std::env::args_os().skip(1)),

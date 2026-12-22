@@ -27,6 +27,10 @@ pub use types::{
     TranscriptSource,
 };
 
+/// Read by the Swift downloader: the folder that holds `qwen3-speech`, its model store. Without it
+/// the store is `~/Library/Caches/qwen3-speech`, which every app built on speech-swift shares.
+pub const CACHE_DIR_ENV: &str = "QWEN3_CACHE_DIR";
+
 fn ensure_supported_platform(model: SoniqoModel) -> Result<()> {
     if !cfg!(all(target_os = "macos", target_arch = "aarch64")) {
         return Err(Error::UnsupportedPlatform);

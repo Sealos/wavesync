@@ -33,6 +33,16 @@ pub enum Mode {
     Channel(Channel),
 }
 
+impl Mode {
+    /// Where this launch keeps on-device speech models, apart from other apps and profiles.
+    pub fn speech_model_cache(&self) -> Option<PathBuf> {
+        match self {
+            Self::Sandbox(profile) => std::path::absolute(profile.join("cache")).ok(),
+            Self::Channel(channel) => anlg_desktop_identity::app_cache_dir(channel.identifier()),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Storage {
     pub channel: Option<Channel>,
@@ -182,6 +192,28 @@ mod tests {
             sandbox("/home/user/.wavesync-dev")
         );
         assert!(parse(args(&[]), None, true, None).is_err());
+    }
+
+    #[test]
+    fn speech_models_stay_in_the_channel_cache_or_the_profile() {
+        let caches = dirs::cache_dir().unwrap();
+        for channel in [Channel::Stable, Channel::Nightly] {
+            assert_eq!(
+                Mode::Channel(channel).speech_model_cache(),
+                Some(caches.join(channel.identifier()))
+            );
+        }
+        let profile = std::env::temp_dir().join("profile");
+        assert_eq!(
+            Mode::Sandbox(profile.clone()).speech_model_cache(),
+            Some(profile.join("cache"))
+        );
+        assert!(
+            Mode::Sandbox("relative".into())
+                .speech_model_cache()
+                .unwrap()
+                .is_absolute()
+        );
     }
 
     #[test]
