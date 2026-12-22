@@ -1,3 +1,5 @@
+> Upstream notes from Anarlog, kept for reference. Channel, cloud and update sections no longer apply to Wavesync.
+
 # Native GPUI preview (ANLG-320)
 
 This is an opt-in, standalone native package. The existing desktop app remains the
