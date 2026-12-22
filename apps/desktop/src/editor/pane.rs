@@ -2339,37 +2339,6 @@ impl EditorPane {
         self.backend != EditorBackend::External || kind != "underline"
     }
 
-    pub fn set_external_attachment_previews(
-        &mut self,
-        previews: HashMap<String, super::AttachmentPreview>,
-        cx: &mut Context<Self>,
-    ) {
-        if self.backend != EditorBackend::External {
-            return;
-        }
-        let next: HashMap<_, _> = previews
-            .into_iter()
-            .map(|(id, preview)| (id, Ok(preview)))
-            .collect();
-        if self.attachment_previews.len() == next.len()
-            && next.iter().all(|(id, next_val)| {
-                matches!(
-                    (self.attachment_previews.get(id), next_val),
-                    (Some(Ok(cur)), Ok(nxt))
-                        if cur.id == nxt.id
-                            && cur.name == nxt.name
-                            && cur.mime == nxt.mime
-                            && cur.size == nxt.size
-                            && cur.path == nxt.path
-                )
-            })
-        {
-            return;
-        }
-        self.attachment_previews = next;
-        cx.notify();
-    }
-
     #[cfg(test)]
     pub(crate) fn attachment_preview_path(&self, id: &str) -> Option<&std::path::Path> {
         self.attachment_previews
@@ -2384,10 +2353,6 @@ impl EditorPane {
 
     pub fn document(&self) -> Option<&Document> {
         self.model.as_ref().map(|model| &model.document)
-    }
-
-    pub fn model_revision(&self) -> Option<u64> {
-        self.model.as_ref().map(|model| model.revision)
     }
 
     pub fn replace_external_document(
@@ -2569,6 +2534,7 @@ impl EditorPane {
                 && NoteHolds::held(cx, &self.init.session_id))
     }
 
+    #[cfg(test)]
     pub(crate) fn is_loaded(&self) -> bool {
         match self.backend {
             EditorBackend::LocalJournal => self.model.is_some() && self.journal.is_some(),

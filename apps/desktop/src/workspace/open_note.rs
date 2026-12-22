@@ -414,27 +414,6 @@ pub(crate) fn summary_has_content(body: &str, title: &str) -> bool {
         .any(has_meaningful_content)
 }
 
-fn summary_document_has_body(mut document: Value, title: &str) -> bool {
-    fn blocks(document: &mut Value) -> Option<&mut Vec<Value>> {
-        document.get_mut("content")?.as_array_mut()
-    }
-    if let Some(blocks) = blocks(&mut document)
-        && blocks
-            .first()
-            .is_some_and(|block| block["type"] == "heading")
-    {
-        blocks.remove(0);
-    }
-    let title = title.trim();
-    if !title.is_empty()
-        && first_line_title(&document.to_string()).as_deref() == Some(title)
-        && let Some(blocks) = blocks(&mut document)
-    {
-        blocks.remove(0);
-    }
-    summary_has_content(&document.to_string(), "")
-}
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum MenuAction {
     MeetingInfo,
@@ -2475,10 +2454,6 @@ impl NoteView {
                 self.open_summary_editor(&session.summary.id, document, title, window, cx)
             }
         };
-        if crate::telemetry::first_summary_viewed_pending() && self.shows_summary_body(&editor, cx)
-        {
-            crate::telemetry::track_first_summary_viewed(self.details.is_welcome != Some(false));
-        }
         let titled = !editor.read(cx).load_failed();
         Some((
             div()
@@ -2491,17 +2466,6 @@ impl NoteView {
                 .into_any_element(),
             titled,
         ))
-    }
-
-    fn shows_summary_body(&self, editor: &Entity<EditorPane>, cx: &gpui::App) -> bool {
-        let Some(session) = &self.current else {
-            return false;
-        };
-        let editor = editor.read(cx);
-        editor.is_loaded()
-            && editor
-                .document_value()
-                .is_some_and(|document| summary_document_has_body(document, &session.summary.title))
     }
 
     fn open_summary_editor(
@@ -3832,62 +3796,6 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-
-    #[test]
-    fn a_summary_with_only_its_heading_is_not_counted_as_viewed() {
-        let heading = |text: &str| {
-            json!({
-                "type": "heading",
-                "attrs": {"level": 1},
-                "content": [{"type": "text", "text": text}],
-            })
-        };
-        let paragraph =
-            json!({"type": "paragraph", "content": [{"type": "text", "text": "Shipped"}]});
-        let doc = |blocks: Vec<Value>| json!({"type": "doc", "content": blocks}).to_string();
-        for (body_format, body, viewed) in [
-            ("markdown", "# Standup".to_owned(), false),
-            ("markdown", "\n## Standup  \n\n".to_owned(), false),
-            ("markdown", "Standup\n=======".to_owned(), false),
-            ("markdown", "Standup".to_owned(), false),
-            ("markdown", "# Standup\n\n- Shipped".to_owned(), true),
-            ("markdown", "#hashtag only".to_owned(), true),
-            ("markdown", "  \n".to_owned(), false),
-            (
-                "prosemirror_json",
-                doc(vec![heading("Renamed since")]),
-                false,
-            ),
-            (
-                "prosemirror_json",
-                doc(vec![heading("Standup"), paragraph.clone()]),
-                true,
-            ),
-            ("prosemirror_json", doc(vec![paragraph]), true),
-            (
-                "prosemirror_json",
-                doc(vec![
-                    json!({"type": "paragraph", "content": [{"type": "text", "text": "Standup"}]}),
-                ]),
-                false,
-            ),
-            (
-                "prosemirror_json",
-                doc(vec![json!({"type": "paragraph"})]),
-                false,
-            ),
-        ] {
-            let document = match body_format {
-                "markdown" => anlg_tiptap::md_to_tiptap_json(&body).unwrap(),
-                _ => serde_json::from_str(&body).unwrap(),
-            };
-            assert_eq!(
-                summary_document_has_body(document, "Standup"),
-                viewed,
-                "{body}"
-            );
-        }
-    }
 
     #[test]
     fn note_tabs_follow_shipping_switcher_rules() {
@@ -5410,25 +5318,6 @@ mod tests {
             });
             editor.read_with(cx, |editor, _| editor.is_dirty())
         });
-    }
-
-    #[gpui::test]
-    fn a_title_only_draft_on_screen_is_not_a_viewed_summary(cx: &mut gpui::TestAppContext) {
-        let (fixture, cx) = summary_fixture(cx, "Standup", &["summary"]);
-        let note = fixture.note.clone();
-        let editor = summary_editor(&note, "summary", cx);
-        settle(cx, |cx| {
-            editor.read_with(cx, |editor, _| editor.is_loaded())
-        });
-        assert!(
-            note.read_with(cx, |note, cx| note.shows_summary_body(&editor, cx)),
-            "a clean editor showing the stored summary counts"
-        );
-        let title_only = json!({"type": "doc", "content": [
-            {"type": "heading", "attrs": {"level": 1}, "content": [{"type": "text", "text": "Standup"}]}
-        ]});
-        edit_summary(&editor, title_only.to_string(), cx);
-        assert!(!note.read_with(cx, |note, cx| note.shows_summary_body(&editor, cx)));
     }
 
     #[gpui::test]

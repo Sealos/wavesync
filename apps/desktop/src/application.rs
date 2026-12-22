@@ -328,7 +328,6 @@ impl ApplicationView {
         })
         .detach();
         let startup_runtime = runtime.clone();
-        let telemetry_store = shipping_store.clone();
         let editor_vault = storage.vault();
         let pending_update = storage.pending_update();
         let tray_settings = match shipping_store.clone() {
@@ -419,20 +418,8 @@ impl ApplicationView {
                     tracing::warn!(%error, "the shipping app's onboarding state was not read");
                 }
             }
-            if let Ok(reply) = crate::product::settings::watch(&startup_runtime)
-                && let Ok(watch) = reply.receive().await
-            {
-                let snapshot =
-                    crate::product::settings::decode(&watch.snapshots.borrow().rows).ok();
-                let _ = watch.unsubscribe().await;
-                if let Some(snapshot) = snapshot {
-                    crate::telemetry::apply_consent(&snapshot);
-                    crate::telemetry::sync_settings_properties(&snapshot);
-                }
-            }
             let native =
                 NativeServices::new(startup_runtime.clone(), storage, effects.clone()).await;
-            crate::telemetry::restore_identity_finished();
             crate::telemetry::track(
                 "app_started",
                 &[(
@@ -441,7 +428,6 @@ impl ApplicationView {
                 )],
             );
             crate::telemetry::track("app_opened", &[]);
-            crate::telemetry::track_first_open_if_needed(telemetry_store.as_ref());
             let native = native?;
             let storage = Arc::new(ProfileStorage {
                 root: profile,
@@ -2417,7 +2403,6 @@ fn quit_drained(cx: &mut gpui::App) {
         );
         tracing::error!(%error, "the app could not relaunch");
     }
-    std::thread::spawn(|| crate::telemetry::close_sentry(Duration::from_secs(2)));
     crate::native_events::answer_quit_events(true);
     cx.quit();
 }

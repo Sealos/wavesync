@@ -546,8 +546,6 @@ impl ApplicationView {
                                         cx,
                                     );
                                 });
-                                crate::telemetry::apply_consent(&snapshot);
-                                crate::telemetry::sync_settings_properties(&snapshot);
                                 this.automation.update(cx, |automation, _| {
                                     automation.set_preferences(snapshot.clone())
                                 });

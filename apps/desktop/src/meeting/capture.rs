@@ -2292,14 +2292,13 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
     }
 
     #[test]
-    fn each_failed_finish_is_reported_to_sentry_once() {
-        use tracing_subscriber::layer::SubscriberExt as _;
-
-        fn reports(listener_error: Option<&str>, fail_final_write: bool) -> Vec<Vec<String>> {
-            let captured = crate::telemetry::capture_sanitized(|| {
-                let _subscriber = tracing::subscriber::set_default(
-                    tracing_subscriber::registry().with(crate::telemetry::sentry_tracing_layer()),
-                );
+    fn each_failed_finish_is_logged_as_an_error_once() {
+        fn reports(
+            listener_error: Option<&str>,
+            fail_final_write: bool,
+        ) -> Vec<crate::telemetry::LoggedError> {
+            let (dispatch, errors) = crate::telemetry::captured_errors();
+            tracing::dispatcher::with_default(&dispatch, || {
                 let executor = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build()
@@ -2366,23 +2365,23 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
                     std::fs::remove_dir_all(directory).unwrap();
                 });
             });
-            crate::telemetry::fingerprints(&captured)
+            std::mem::take(&mut errors.lock().unwrap())
         }
 
-        let _consent = crate::telemetry::consent_test_guard();
-        crate::telemetry::set_crash_reporting_enabled(true);
         let listener_failed = reports(Some("audio_stream_failed"), false);
         let final_write_failed = reports(None, true);
-        crate::telemetry::set_crash_reporting_enabled(false);
 
         assert_eq!(listener_failed.len(), 1, "{listener_failed:?}");
         assert_eq!(
-            listener_failed[0][0], "transcription",
+            listener_failed[0].field("operation"),
+            Some("transcription"),
             "{listener_failed:?}"
         );
         assert_eq!(final_write_failed.len(), 1, "{final_write_failed:?}");
         assert!(
-            final_write_failed[0][0].starts_with("desktop_gpui::meeting::capture:"),
+            final_write_failed[0]
+                .location
+                .starts_with("desktop_gpui::meeting::capture:"),
             "{final_write_failed:?}"
         );
     }
@@ -5412,25 +5411,6 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         runtime.shutdown().await.unwrap();
     }
 
-    type SentryReports = Arc<std::sync::Mutex<Vec<::sentry::protocol::Event<'static>>>>;
-
-    fn capture_sentry_reports() -> (SentryReports, Arc<::sentry::Hub>) {
-        let reports = SentryReports::default();
-        let sink = reports.clone();
-        let client = ::sentry::Client::from(::sentry::apply_defaults(::sentry::ClientOptions {
-            dsn: "https://public@example.ingest.sentry.io/123456"
-                .parse()
-                .ok(),
-            before_send: Some(Arc::new(move |event| {
-                sink.lock().unwrap().push(event);
-                None
-            })),
-            ..Default::default()
-        }));
-        let hub = Arc::new(::sentry::Hub::new(Some(Arc::new(client)), Arc::default()));
-        (reports, hub)
-    }
-
     async fn serve_unavailable_provider() -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -5559,11 +5539,10 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
     async fn a_failed_finalizing_repair_sends_one_report_tagged_with_its_kind() {
-        use ::sentry::SentryFutureExt;
+        use tracing::instrument::WithSubscriber as _;
 
         let _lock = CAPTURE_TEST_LOCK.lock().await;
-        let _consent = crate::telemetry::consent_test_guard();
-        let (reports, hub) = capture_sentry_reports();
+        let (dispatch, errors) = crate::telemetry::captured_errors();
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("finalizing-failure.sqlite"),
@@ -5597,7 +5576,6 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         };
         write_silent_chunk(chunks.join(format!("{started}-0-1000-0.mp3")));
 
-        crate::telemetry::set_crash_reporting_enabled(true);
         let finished = async {
             for event in [
                 SessionLifecycleEvent::Finalizing {
@@ -5635,20 +5613,17 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             )
             .await
         }
-        .bind_hub(hub)
+        .with_subscriber(dispatch)
         .await;
-        crate::telemetry::set_crash_reporting_enabled(false);
         server_task.abort();
         runtime.shutdown().await.unwrap();
 
         assert!(finished.is_err());
-        let reports = std::mem::take(&mut *reports.lock().unwrap());
-        assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].message.as_deref(), Some("transcription"));
-        assert_eq!(
-            reports[0].tags.get("error.code").map(String::as_str),
-            Some("provider_unavailable")
-        );
+        let mut reports = std::mem::take(&mut *errors.lock().unwrap());
+        reports.retain(|report| report.field("operation").is_some());
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].field("operation"), Some("transcription"));
+        assert_eq!(reports[0].field("error_code"), Some("provider_unavailable"));
     }
 
     #[test]
@@ -5750,11 +5725,10 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
     async fn a_failed_inherited_repair_sends_one_report_tagged_with_its_kind() {
-        use ::sentry::SentryFutureExt;
+        use tracing::instrument::WithSubscriber as _;
 
         let _lock = CAPTURE_TEST_LOCK.lock().await;
-        let _consent = crate::telemetry::consent_test_guard();
-        let (reports, hub) = capture_sentry_reports();
+        let (dispatch, errors) = crate::telemetry::captured_errors();
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("inherited-failure.sqlite"),
@@ -5807,28 +5781,18 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         };
         write_silent_chunk(chunks.join(format!("{earlier}-0-1000-0.mp3")));
 
-        crate::telemetry::set_crash_reporting_enabled(true);
         repair_inherited_once(&runtime, &session, &repair, &primary)
-            .bind_hub(hub)
+            .with_subscriber(dispatch)
             .await;
-        crate::telemetry::set_crash_reporting_enabled(false);
         server_task.abort();
         runtime.shutdown().await.unwrap();
 
-        let reports = std::mem::take(&mut *reports.lock().unwrap());
-        assert_eq!(reports.len(), 1);
-        assert_eq!(
-            reports[0]
-                .tags
-                .get("anarlog.error.stage")
-                .map(String::as_str),
-            Some("inherited_repair")
-        );
-        assert_eq!(reports[0].tags.get("anarlog.stt.provider.name"), None);
-        assert_eq!(
-            reports[0].tags.get("error.code").map(String::as_str),
-            Some("provider_unavailable")
-        );
+        let mut reports = std::mem::take(&mut *errors.lock().unwrap());
+        reports.retain(|report| report.field("operation").is_some());
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].field("stage"), Some("inherited_repair"));
+        assert_eq!(reports[0].field("provider"), None);
+        assert_eq!(reports[0].field("error_code"), Some("provider_unavailable"));
     }
 
     #[tokio::test]

@@ -854,17 +854,6 @@ impl WorkspaceView {
             .update(cx, |note, cx| note.set_content(session_id, content, cx));
     }
 
-    pub fn set_route_content(&mut self, route: Route, content: AnyView, cx: &mut Context<Self>) {
-        if self
-            .navigation
-            .current()
-            .is_some_and(|tab| tab.route == route)
-        {
-            self.route_content = Some((route, content));
-            cx.notify();
-        }
-    }
-
     pub fn set_session_dirty(&mut self, id: SessionId, dirty: bool, cx: &mut Context<Self>) {
         if dirty {
             self.dirty.insert(id);

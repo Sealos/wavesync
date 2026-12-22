@@ -11,7 +11,6 @@ pub(crate) mod navigation;
 pub mod onboarding;
 mod pages;
 mod preferences_view;
-pub(crate) use preferences_view::GENERAL_SETTINGS_KEYS;
 pub(crate) mod provider_catalog;
 mod provider_models;
 pub(crate) mod providers;

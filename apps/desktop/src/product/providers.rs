@@ -2525,9 +2525,6 @@ impl ProviderView {
                                     ("type", serde_json::json!(this.kind.key())),
                                 ],
                             );
-                            let mut set = serde_json::Map::new();
-                            set.insert("has_configured_ai".into(), serde_json::json!(true));
-                            crate::telemetry::set_properties(set, serde_json::Map::new());
                         }
                         this.advance(Step::Done(Some(ReloadRestore::None)), cx);
                     }
@@ -3415,9 +3412,6 @@ impl ProviderView {
                                 ("type", serde_json::json!("llm")),
                             ],
                         );
-                        let mut set = serde_json::Map::new();
-                        set.insert("has_configured_ai".into(), serde_json::json!(true));
-                        crate::telemetry::set_properties(set, serde_json::Map::new());
                         this.ensure_models(provider_id.to_owned(), true, cx);
                         this.reload(ReloadRestore::None, cx);
                         cx.notify();

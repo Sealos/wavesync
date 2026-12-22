@@ -4686,10 +4686,9 @@ mod tests {
     }
 
     #[test]
-    fn refused_refresh_reports_only_its_oauth_code_and_status_to_sentry() {
+    fn refused_refresh_logs_only_its_oauth_code_and_status() {
         use reqwest::StatusCode;
 
-        let _consent = crate::telemetry::consent_test_guard();
         for (provider, status, body, expected) in [
             (
                 "claude",
@@ -4710,19 +4709,18 @@ mod tests {
                 "refresh_token_reused",
             ),
         ] {
-            crate::telemetry::set_crash_reporting_enabled(true);
-            let reports = crate::telemetry::capture_sanitized(|| {
+            let (dispatch, errors) = crate::telemetry::captured_errors();
+            tracing::dispatcher::with_default(&dispatch, || {
                 let reason = report_refresh_refusal(provider, status, &Default::default(), &body);
                 assert!(reason.is_some());
             });
-            crate::telemetry::set_crash_reporting_enabled(false);
 
+            let reports = errors.lock().unwrap();
             assert_eq!(reports.len(), 1);
-            let tag = |key: &str| reports[0].tags.get(key).map(String::as_str);
-            assert_eq!(tag("anarlog.operation"), Some("subscription_refresh"));
-            assert_eq!(tag("error.code"), Some(expected));
-            assert_eq!(tag("http.response.status_code"), Some(status.as_str()));
-            let sent = serde_json::to_string(&reports[0]).unwrap();
+            assert_eq!(reports[0].field("operation"), Some("subscription_refresh"));
+            assert_eq!(reports[0].field("error_code"), Some(expected));
+            assert_eq!(reports[0].field("status_code"), Some(status.as_str()));
+            let sent = format!("{:?}", reports[0]);
             assert!(!sent.contains("Refresh token not found"), "{sent}");
             assert!(!sent.contains("private_code_123"), "{sent}");
             assert!(!sent.contains("private message"), "{sent}");

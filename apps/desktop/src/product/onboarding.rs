@@ -156,12 +156,6 @@ pub fn optional_completed_title(done: bool, title: &'static str) -> &'static str
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Billing {
-    pub paid: bool,
-    pub trialing: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OnDevice {
     Offered,
     Preparing(Option<u8>),

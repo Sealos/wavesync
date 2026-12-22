@@ -2008,7 +2008,7 @@ mod tests {
 
         let spy = PortalSpy::default();
         let (outcome_tx, outcome_rx) = futures::channel::mpsc::unbounded();
-        let status = cx.update(|cx| DictationStatus::install(cx));
+        let status = cx.update(DictationStatus::install);
         let initial = futures::executor::block_on(async {
             let watch = settings::watch(&runtime).unwrap().receive().await.unwrap();
             let snapshot = settings::decode(&watch.snapshots.borrow().rows).unwrap();
@@ -2274,7 +2274,7 @@ mod tests {
             should_fail: Arc::new(AtomicBool::new(true)),
             configure_calls: Arc::new(AtomicUsize::new(0)),
         };
-        let status = cx.update(|cx| DictationStatus::install(cx));
+        let status = cx.update(DictationStatus::install);
         let initial = futures::executor::block_on(async {
             let watch = settings::watch(&runtime).unwrap().receive().await.unwrap();
             let snapshot = settings::decode(&watch.snapshots.borrow().rows).unwrap();
