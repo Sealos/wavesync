@@ -54,5 +54,8 @@ commercially licensed `enterprise/` folder was not copied. Many internal crate a
 ## Checks
 
 [GitHub Actions](.github/workflows/ci.yml) runs on every pull request and every push to `master`: formatting, Clippy, the
-app tests and the shared crate tests. Pushes to `master` also build `Wavesync.app`. Tests that need audio hardware, a
-downloaded model or a cloud database are left out.
+app tests, the shared crate tests and a build of `Wavesync.app`. Tests that need audio hardware, a downloaded model or a
+cloud database are left out.
+
+[Dependabot](.github/dependabot.yml) opens pull requests for security fixes in the Rust and Swift dependencies, and one a
+week for new versions of the GitHub Actions.

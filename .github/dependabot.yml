@@ -1,0 +1,35 @@
+version: 2
+updates:
+  # Rust and Swift: security fixes only. A limit of 0 turns off routine version updates, not security updates.
+  - package-ecosystem: cargo
+    directories:
+      - /
+      - /apps/desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      rust-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  # The other Swift packages here depend only on swift-rs.
+  - package-ecosystem: swift
+    directory: /crates/transcribe-soniqo/swift-lib
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    groups:
+      swift-security:
+        applies-to: security-updates
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
