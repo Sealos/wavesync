@@ -262,7 +262,7 @@ impl LocalServices {
                         id,
                         &model.display_name(),
                         &format!(
-                            "{} · {}{}{}",
+                            "{} · {}{}{}{}",
                             model.description(),
                             if let Some(reason) = state.unavailable {
                                 reason
@@ -271,6 +271,16 @@ impl LocalServices {
                             } else {
                                 "Not downloaded"
                             },
+                            state
+                                .missing_companion
+                                .as_ref()
+                                .map(|companion| {
+                                    format!(
+                                        " · Needs {} to fill gaps and re-transcribe",
+                                        companion.display_name()
+                                    )
+                                })
+                                .unwrap_or_default(),
                             if in_process && state.in_use {
                                 " · In use"
                             } else if in_process && state.installed && selected {
@@ -303,6 +313,14 @@ impl LocalServices {
                         ) {
                             available.push(("cancel", "Cancel download", Action::CancelDownload));
                         }
+                    }
+                    // Downloading a live model again fetches only the companion it lacks.
+                    let companion_label = state
+                        .missing_companion
+                        .as_ref()
+                        .map(|companion| format!("Download {}", companion.display_name()));
+                    if let Some(label) = &companion_label {
+                        available.push(("companion", label, Action::DownloadModel));
                     }
                     for (suffix, label, action) in available {
                         let mut op = operation(&format!("{id}:{suffix}"), label, action, Some(id));

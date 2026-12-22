@@ -1,12 +1,12 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     process::Stdio,
     sync::{Arc, Mutex},
     time::Duration,
 };
 
-use anlg_local_model::LocalModel;
+use anlg_local_model::{LocalModel, SoniqoModel};
 use anlg_model_downloader::{DownloadStatus, ModelDownloadManager, ModelDownloaderRuntime};
 use desktop_runtime::{CancellationToken, Result, ServiceError};
 use futures::future::BoxFuture;
@@ -47,6 +47,7 @@ pub struct ModelService {
     downloader: ModelDownloadManager<LocalModel>,
     runtime: Arc<DownloadRuntime>,
     resources: EngineResources,
+    companions: Arc<CompanionDownloads>,
     running: tokio::sync::Mutex<[Option<RunningModel>; 2]>,
     whisper: super::whisper::Engine,
     capture_active: Arc<dyn Fn() -> bool + Send + Sync>,
@@ -57,11 +58,46 @@ type MeetingLanguages =
     Arc<dyn Fn() -> BoxFuture<'static, Result<Vec<anlg_language::Language>>> + Send + Sync>;
 
 /// The model that transcribes a finished recording when `model` is selected.
-fn batch_model(model: LocalModel) -> LocalModel {
+pub(crate) fn batch_model(model: LocalModel) -> LocalModel {
     match model {
         LocalModel::Soniqo(native) => LocalModel::Soniqo(native.batch_model()),
         model => model,
     }
+}
+
+/// Batch models whose download came with a live model, so cancelling the live one stops them too.
+#[derive(Default)]
+struct CompanionDownloads(Mutex<HashSet<SoniqoModel>>);
+
+impl CompanionDownloads {
+    fn downloads(&self) -> std::sync::MutexGuard<'_, HashSet<SoniqoModel>> {
+        self.0.lock().unwrap_or_else(|poison| poison.into_inner())
+    }
+
+    fn started(&self, companion: SoniqoModel, live_status: &str, companion_status: &str) {
+        let requested_itself = live_status == "ready";
+        if !requested_itself && !matches!(companion_status, "ready" | "downloading") {
+            self.downloads().insert(companion);
+        }
+    }
+
+    fn requested_itself(&self, model: SoniqoModel) {
+        self.downloads().remove(&model);
+    }
+
+    fn cancels(&self, companion: SoniqoModel, companion_status: &str) -> bool {
+        self.downloads().remove(&companion) && companion_status == "downloading"
+    }
+}
+
+fn missing_companion(
+    model: SoniqoModel,
+    installed: bool,
+    companion_status: &str,
+) -> Option<LocalModel> {
+    let companion = model.batch_model();
+    (installed && companion != model && !matches!(companion_status, "ready" | "downloading"))
+        .then_some(LocalModel::Soniqo(companion))
 }
 
 struct RunningModel {
@@ -74,6 +110,8 @@ struct RunningModel {
 pub struct ModelState {
     pub model: LocalModel,
     pub installed: bool,
+    /// The batch model this live model needs to fill gaps and re-transcribe, when it isn't there.
+    pub missing_companion: Option<LocalModel>,
     pub running: bool,
     pub in_use: bool,
     pub progress: Option<DownloadStatus>,
@@ -90,6 +128,7 @@ impl ModelService {
             downloader: ModelDownloadManager::new(runtime.clone()),
             runtime,
             resources,
+            companions: Default::default(),
             running: tokio::sync::Mutex::new([None, None]),
             whisper: super::whisper::Engine::default(),
             capture_active: Arc::new(|| false),
@@ -215,6 +254,7 @@ impl ModelService {
             return Ok(ModelState {
                 model,
                 installed: false,
+                missing_companion: None,
                 running: false,
                 in_use: false,
                 progress: None,
@@ -222,14 +262,19 @@ impl ModelService {
             });
         }
         let mut native_progress = None;
+        let mut companion = None;
         let installed = match model.clone() {
             LocalModel::Soniqo(native) if model.is_available_on_current_platform() => {
-                let state = tokio::task::spawn_blocking(move || {
-                    anlg_transcribe_soniqo::model_download_state(native)
+                let (state, missing) = tokio::task::spawn_blocking(move || {
+                    let state = anlg_transcribe_soniqo::model_download_state(native)?;
+                    let batch = anlg_transcribe_soniqo::model_download_state(native.batch_model())?;
+                    let missing = missing_companion(native, state.status == "ready", &batch.status);
+                    Ok::<_, anlg_transcribe_soniqo::Error>((state, missing))
                 })
                 .await
                 .map_err(failure)?
                 .map_err(failure)?;
+                companion = missing;
                 native_progress =
                     download_status(&state.status, state.progress_percent, state.error);
                 state.status == "ready"
@@ -278,6 +323,7 @@ impl ModelService {
                 .cloned()),
             model,
             installed,
+            missing_companion: companion,
             unavailable,
         })
     }
@@ -285,18 +331,28 @@ impl ModelService {
     pub async fn download(&self, model: LocalModel) -> Result<()> {
         self.ensure_available(&model)?;
         match model {
-            LocalModel::Soniqo(native) => tokio::task::spawn_blocking(move || {
-                anlg_transcribe_soniqo::start_model_download(native)?;
-                // Repairing gaps in a live transcript needs the batch companion.
-                let batch = native.batch_model();
-                if batch != native {
-                    anlg_transcribe_soniqo::start_model_download(batch)?;
-                }
-                Ok::<_, anlg_transcribe_soniqo::Error>(())
-            })
-            .await
-            .map_err(failure)?
-            .map_err(failure),
+            LocalModel::Soniqo(native) => {
+                let companions = self.companions.clone();
+                tokio::task::spawn_blocking(move || {
+                    use anlg_transcribe_soniqo::{model_download_state, start_model_download};
+
+                    // Repairing gaps in a live transcript needs the batch companion.
+                    let batch = native.batch_model();
+                    if batch == native {
+                        companions.requested_itself(native);
+                        return start_model_download(native);
+                    }
+                    let live = model_download_state(native)?;
+                    let before = model_download_state(batch)?;
+                    start_model_download(native)?;
+                    start_model_download(batch)?;
+                    companions.started(batch, &live.status, &before.status);
+                    Ok(())
+                })
+                .await
+                .map_err(failure)?
+                .map_err(failure)
+            }
             LocalModel::AppleSpeech(_) => self
                 .with_apple_speech_locale(anlg_transcribe_speechanalyzer::start_model_download)
                 .await?
@@ -313,10 +369,23 @@ impl ModelService {
         }
         match model {
             LocalModel::Soniqo(native) => {
-                tokio::task::spawn_blocking(move || anlg_transcribe_soniqo::reset_model(native))
-                    .await
-                    .map_err(failure)?
-                    .map_err(failure)
+                let companions = self.companions.clone();
+                tokio::task::spawn_blocking(move || {
+                    anlg_transcribe_soniqo::reset_model(native)?;
+                    let batch = native.batch_model();
+                    if batch == native {
+                        companions.requested_itself(native);
+                        return Ok::<_, anlg_transcribe_soniqo::Error>(());
+                    }
+                    let state = anlg_transcribe_soniqo::model_download_state(batch)?;
+                    if companions.cancels(batch, &state.status) {
+                        anlg_transcribe_soniqo::reset_model(batch)?;
+                    }
+                    Ok::<_, anlg_transcribe_soniqo::Error>(())
+                })
+                .await
+                .map_err(failure)?
+                .map_err(failure)
             }
             LocalModel::AppleSpeech(_) => self
                 .with_apple_speech_locale(anlg_transcribe_speechanalyzer::release_locale)
@@ -638,6 +707,55 @@ mod tests {
         assert_eq!(batch_model(parakeet_batch.clone()), parakeet_batch);
         let apple_speech = LocalModel::AppleSpeech(anlg_local_model::AppleSpeechModel::Default);
         assert_eq!(batch_model(apple_speech.clone()), apple_speech);
+    }
+
+    #[test]
+    fn cancelling_a_live_model_stops_only_the_companion_download_it_started() {
+        use SoniqoModel::ParakeetBatch;
+
+        for (live, before, now, cancels) in [
+            ("idle", "idle", "downloading", true),
+            ("error", "error", "downloading", true),
+            ("idle", "idle", "ready", false),
+            ("idle", "downloading", "downloading", false),
+            ("idle", "ready", "ready", false),
+            ("ready", "idle", "downloading", false),
+        ] {
+            let companions = CompanionDownloads::default();
+            companions.started(ParakeetBatch, live, before);
+            assert_eq!(
+                companions.cancels(ParakeetBatch, now),
+                cancels,
+                "{live} {before} {now}"
+            );
+            assert!(!companions.cancels(ParakeetBatch, "downloading"));
+        }
+
+        let companions = CompanionDownloads::default();
+        companions.started(ParakeetBatch, "idle", "idle");
+        companions.requested_itself(ParakeetBatch);
+        assert!(!companions.cancels(ParakeetBatch, "downloading"));
+    }
+
+    #[test]
+    fn an_installed_live_model_reports_a_missing_companion() {
+        use SoniqoModel::{ParakeetBatch, ParakeetStreaming};
+
+        let batch = Some(LocalModel::Soniqo(ParakeetBatch));
+        for (model, installed, companion_status, missing) in [
+            (ParakeetStreaming, true, "idle", batch.clone()),
+            (ParakeetStreaming, true, "error", batch),
+            (ParakeetStreaming, true, "downloading", None),
+            (ParakeetStreaming, true, "ready", None),
+            (ParakeetStreaming, false, "idle", None),
+            (ParakeetBatch, true, "ready", None),
+        ] {
+            assert_eq!(
+                missing_companion(model, installed, companion_status),
+                missing,
+                "{model} {installed} {companion_status}"
+            );
+        }
     }
 
     #[tokio::test]
