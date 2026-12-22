@@ -273,6 +273,24 @@ impl RepairProgress {
         }
     }
 
+    /// Closes gaps that can't be repaired without a batch model, once the full recording is saved.
+    /// Refuses when some of that audio exists only as recovery files.
+    fn settle_without_repair(&mut self) -> bool {
+        let settled = matches!(
+            self,
+            Self::Complete
+                | Self::Pending {
+                    storage_through_ms: 0,
+                    unfinalized_parts_remain: false,
+                    ..
+                }
+        );
+        if settled && self.stopped_at().is_none() {
+            *self = Self::Complete;
+        }
+        settled
+    }
+
     fn finish_pass(
         &mut self,
         pass: RepairPass,
@@ -6237,6 +6255,31 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         }
     }
 
+    #[test]
+    fn live_gaps_settle_without_a_batch_model_unless_audio_is_unsaved() {
+        use IncidentKind::*;
+
+        for (kind, settles, stopped_at) in [
+            (Transcription, true, None),
+            (AudioBoundary, true, None),
+            (SourceOutage, true, Some(5_000)),
+            (AudioStorage, false, None),
+        ] {
+            let mut progress = RepairProgress::Complete;
+            progress.record_incident(5_000, kind);
+            assert_eq!(progress.settle_without_repair(), settles, "{kind:?}");
+            assert_eq!(progress.stopped_at(), stopped_at, "{kind:?}");
+            assert_eq!(
+                progress.is_incomplete(),
+                !settles || stopped_at.is_some(),
+                "{kind:?}"
+            );
+        }
+        let mut progress = RepairProgress::Complete;
+        progress.mark_unfinalized_parts();
+        assert!(!progress.settle_without_repair());
+    }
+
     #[tokio::test]
     async fn during_capture_repair_completion_does_not_hide_unfinalized_part_from_stop() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -8444,14 +8487,34 @@ async fn finish_inner(
         emit_capture_finish_events(snapshot, Some(("persist", &error, None)));
         return Err(FinishError::Reported(failure(error)));
     }
-    if let Err(TranscriptionError { error, kind }) = repair_capture_once(
+    let mut repaired = repair_capture_once(
         runtime,
         shared,
         RepairPass::Finalizing,
         &snapshot.capture_id,
     )
-    .await
+    .await;
+    if let Err(failed) = &repaired
+        && audio_cataloged
+        && matches!(snapshot.transcription, Transcription::Live)
+        && needs_batch_model(&failed.error)
+        && !has_unfinalized_capture_parts(
+            snapshot.repair.directory.clone(),
+            snapshot.repair.started,
+        )
+        .await?
     {
+        let mut state = shared.lock().unwrap_or_else(|poison| poison.into_inner());
+        if let Some(active) = state.capture_mut(&snapshot.capture_id)
+            && active.repair_progress.settle_without_repair()
+        {
+            tracing::warn!("batch model not downloaded; keeping the live transcript as recorded");
+            active.error = None;
+            state.changed(Default::default());
+            repaired = Ok(());
+        }
+    }
+    if let Err(TranscriptionError { error, kind }) = repaired {
         if !matches!(error, ServiceError::Cancelled) {
             let stage = if snapshot.transcription.batch() {
                 "provider"
@@ -8651,6 +8714,11 @@ async fn inherited_chunks_remain(repair: &RepairContext, transcript: &Arc<str>) 
     .await
 }
 
+/// The selected live model works, but the model that repairs its gaps isn't downloaded.
+fn needs_batch_model(error: &ServiceError) -> bool {
+    super::config::Setup::of(error) == Some(super::config::Setup::Model)
+}
+
 async fn repair_current_once(
     runtime: &RuntimeHandle,
     shared: &Arc<Mutex<State>>,
@@ -8833,6 +8901,11 @@ async fn repair_while_capturing(
                 if let Some(active) = state.lifecycle.active_mut()
                     && active.transcript == capture
                 {
+                    if needs_batch_model(&error)
+                        && matches!(active.transcription, Transcription::Live)
+                    {
+                        continue;
+                    }
                     active.error = Some(error);
                     state.changed(Default::default());
                 }

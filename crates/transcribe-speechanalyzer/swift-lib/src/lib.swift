@@ -583,13 +583,9 @@ private actor SpeechAnalyzerBridge {
   private func ensureAssetsInstalled(locale: Locale, transcriber: SpeechTranscriber) async throws {
     try await reserveSupportedLocale(locale)
 
-    if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-      try await request.downloadAndInstall()
-    }
-
     guard await AssetInventory.status(forModules: [transcriber]) == .installed else {
       throw SpeechAnalyzerBridgeError.message(
-        "Apple Speech assets for \(locale.identifier(.bcp47)) are not installed yet.")
+        "Apple Speech assets for \(locale.identifier(.bcp47)) are not installed. Download them in Settings.")
     }
   }
 

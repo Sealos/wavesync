@@ -30,7 +30,6 @@ fn current_model(model: &str) -> &str {
         .map_or(model, |(_, successor)| successor)
 }
 
-const APP_REFERER: &str = "https://anarlog.so";
 const APP_TITLE: &str = "Wavesync";
 const APP_CATEGORIES: &str = "writing-assistant,personal-agent";
 
@@ -38,7 +37,6 @@ pub(crate) fn with_attribution_headers(
     builder: reqwest_middleware::RequestBuilder,
 ) -> reqwest_middleware::RequestBuilder {
     builder
-        .header("HTTP-Referer", APP_REFERER)
         .header("X-Title", APP_TITLE)
         .header("X-OpenRouter-Categories", APP_CATEGORIES)
 }

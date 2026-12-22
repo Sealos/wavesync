@@ -136,33 +136,40 @@ private enum SpeechModelKind: String, CaseIterable {
   }
 
   func load(progressHandler: ((Double, String) -> Void)?) async throws -> LoadedSpeechModel {
-    let offlineMode = speechFilesReady()
+    // Loading never touches the network; only `downloadAssets` may fetch files.
+    guard speechFilesReady() else {
+      throw SoniqoBridgeError.message(
+        "\(label) is not downloaded. Download it in Settings before using it.")
+    }
 
     switch self {
     case .parakeetStreaming:
       return .streaming(
         try await ParakeetStreamingASRModel.fromPretrained(
           modelId: repo,
-          offlineMode: offlineMode,
+          offlineMode: true,
           progressHandler: progressHandler
         )
       )
     case .parakeetBatch:
       let model = try await ParakeetASRModel.fromPretrained(
         modelId: repo,
-        offlineMode: offlineMode,
+        offlineMode: true,
         progressHandler: { fraction, status in
           progressHandler?(fraction * 0.9, status)
         }
       )
-      let diarizer = try await Community1DiarizationPipeline.fromPretrained(
-        modelId: community1DiarizationRepo,
-        offlineMode: Self.community1FilesReady(),
-        computeUnits: .cpuOnly,
-        progressHandler: { fraction, status in
-          progressHandler?(0.9 + fraction * 0.1, status)
-        }
-      )
+      var diarizer: Community1DiarizationPipeline?
+      if Self.community1FilesReady() {
+        diarizer = try await Community1DiarizationPipeline.fromPretrained(
+          modelId: community1DiarizationRepo,
+          offlineMode: true,
+          computeUnits: .cpuOnly,
+          progressHandler: { fraction, status in
+            progressHandler?(0.9 + fraction * 0.1, status)
+          }
+        )
+      }
       return .parakeetBatch(
         model,
         diarizer
@@ -171,7 +178,7 @@ private enum SpeechModelKind: String, CaseIterable {
       return .omnilingual(
         try await OmnilingualASRModel.fromPretrained(
           modelId: repo,
-          offlineMode: offlineMode,
+          offlineMode: true,
           progressHandler: progressHandler
         )
       )
@@ -330,7 +337,7 @@ private enum SpeechModelKind: String, CaseIterable {
 
 private enum LoadedSpeechModel {
   case streaming(ParakeetStreamingASRModel)
-  case parakeetBatch(ParakeetASRModel, Community1DiarizationPipeline)
+  case parakeetBatch(ParakeetASRModel, Community1DiarizationPipeline?)
   case omnilingual(OmnilingualASRModel)
 
   func asStreamingModel() throws -> ParakeetStreamingASRModel {
@@ -346,6 +353,9 @@ private enum LoadedSpeechModel {
     guard case .parakeetBatch(_, let pipeline) = self else {
       throw SoniqoBridgeError.message(
         "The selected Soniqo model does not support speaker diarization.")
+    }
+    guard let pipeline else {
+      throw SoniqoBridgeError.message("The Soniqo speaker model is not downloaded.")
     }
 
     return pipeline

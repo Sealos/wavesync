@@ -59,7 +59,7 @@ pub fn choose(selected: Selected, fallback: Option<Target>) -> Result<Target> {
                 "{} is not available for batch transcription. Using {} instead.",
                 selected.label,
                 match fallback.provider {
-                    BatchProvider::Wavesync => "Pro cloud transcription",
+                    BatchProvider::Wavesync => "cloud transcription",
                     BatchProvider::Soniqo => "Soniqo batch transcription",
                     _ => "on-device transcription",
                 }
@@ -137,6 +137,18 @@ pub async fn preview(services: &ProviderServices, request: &Request) -> Option<P
     })
 }
 
+/// An on-device model that is already downloaded; never starts a download.
+async fn on_device(services: &ProviderServices, preferences: &Preferences) -> Option<Target> {
+    let connection = services.ready_on_device(preferences, true).await?;
+    Some(Target {
+        provider: batch_provider(&connection.provider, &connection.model).ok()?,
+        model: connection.model,
+        base_url: connection.base_url,
+        api_key: connection.api_key,
+        replaced: None,
+    })
+}
+
 pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Result<Target> {
     let preferences = &request.preferences;
     let provider = preferences.text("current_stt_provider");
@@ -187,18 +199,7 @@ pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Re
     let fallback = if supported {
         None
     } else if setup == Some(Setup::Provider) || provider == "zoom_scribe" {
-        services
-            .ready_on_device(preferences, true)
-            .await
-            .and_then(|connection| {
-                Some(Target {
-                    provider: batch_provider(&connection.provider, &connection.model).ok()?,
-                    model: connection.model,
-                    base_url: connection.base_url,
-                    api_key: connection.api_key,
-                    replaced: None,
-                })
-            })
+        on_device(services, preferences).await
     } else {
         let cloud = (services.cloud)()
             .await
@@ -212,14 +213,12 @@ pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Re
                 api_key: access.access_token,
                 replaced: None,
             }),
-            None if LOCAL_AVAILABLE => Some(Target {
-                provider: BatchProvider::Soniqo,
-                model: "soniqo-parakeet-batch".into(),
-                base_url: "soniqo://local".into(),
-                api_key: String::new(),
-                replaced: None,
+            // A downloaded Soniqo model the user picked still runs for languages it doesn't list.
+            None => on_device(services, preferences).await.or_else(|| {
+                target
+                    .clone()
+                    .filter(|target| matches!(target.provider, BatchProvider::Soniqo))
             }),
-            None => None,
         }
     };
     if setup == Some(Setup::Model)
@@ -378,7 +377,7 @@ mod tests {
         assert_eq!(
             replaced.replaced.as_deref(),
             Some(
-                "nova-3 is not available for batch transcription. Using Pro cloud transcription instead."
+                "nova-3 is not available for batch transcription. Using cloud transcription instead."
             )
         );
         assert_eq!(model(choose(selected(None, false), Some(cloud))), "cloud");

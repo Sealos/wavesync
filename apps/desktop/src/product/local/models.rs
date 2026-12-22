@@ -56,6 +56,14 @@ pub struct ModelService {
 type MeetingLanguages =
     Arc<dyn Fn() -> BoxFuture<'static, Result<Vec<anlg_language::Language>>> + Send + Sync>;
 
+/// The model that transcribes a finished recording when `model` is selected.
+fn batch_model(model: LocalModel) -> LocalModel {
+    match model {
+        LocalModel::Soniqo(native) => LocalModel::Soniqo(native.batch_model()),
+        model => model,
+    }
+}
+
 struct RunningModel {
     model: LocalModel,
     url: String,
@@ -278,7 +286,13 @@ impl ModelService {
         self.ensure_available(&model)?;
         match model {
             LocalModel::Soniqo(native) => tokio::task::spawn_blocking(move || {
-                anlg_transcribe_soniqo::start_model_download(native)
+                anlg_transcribe_soniqo::start_model_download(native)?;
+                // Repairing gaps in a live transcript needs the batch companion.
+                let batch = native.batch_model();
+                if batch != native {
+                    anlg_transcribe_soniqo::start_model_download(batch)?;
+                }
+                Ok::<_, anlg_transcribe_soniqo::Error>(())
             })
             .await
             .map_err(failure)?
@@ -343,6 +357,7 @@ impl ModelService {
     }
 
     pub async fn batch(&self, model: LocalModel, cancel: CancellationToken) -> Result<String> {
+        let model = batch_model(model);
         match &model {
             LocalModel::Soniqo(_) => {
                 self.ensure_available(&model)?;
@@ -609,6 +624,20 @@ mod tests {
         if gguf.is_available_on_current_platform() {
             assert_eq!(service.state(gguf).await.unwrap().unavailable, None);
         }
+    }
+
+    #[test]
+    fn batch_checks_the_model_that_transcribes_files() {
+        use anlg_local_model::SoniqoModel;
+
+        let parakeet_batch = LocalModel::Soniqo(SoniqoModel::ParakeetBatch);
+        assert_eq!(
+            batch_model(LocalModel::Soniqo(SoniqoModel::ParakeetStreaming)),
+            parakeet_batch
+        );
+        assert_eq!(batch_model(parakeet_batch.clone()), parakeet_batch);
+        let apple_speech = LocalModel::AppleSpeech(anlg_local_model::AppleSpeechModel::Default);
+        assert_eq!(batch_model(apple_speech.clone()), apple_speech);
     }
 
     #[tokio::test]

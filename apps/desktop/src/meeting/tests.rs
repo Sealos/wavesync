@@ -4219,6 +4219,43 @@ async fn dictation_keeps_an_undownloaded_on_device_model_off_pro_cloud() {
 }
 
 #[tokio::test]
+async fn dictation_falls_back_on_device_only_to_a_downloaded_model() {
+    use super::config::Setup;
+
+    let fixture = Fixture::new().await;
+    fixture.setting("ai_language", json!("en")).await;
+    fixture
+        .setting("current_stt_provider", json!("deepgram"))
+        .await;
+    fixture.setting("current_stt_model", json!("nova-3")).await;
+    let mut services = fixture.providers("http://cloud.invalid");
+    services.secret = Arc::new(|_, _| Box::pin(async { Ok(None) }));
+    services.cloud = Arc::new(|| Box::pin(async { Err(ServiceError::Failed("offline".into())) }));
+    services.local = Arc::new(|_| Box::pin(async { Ok("soniqo://local".into()) }));
+    let request = crate::dictation::transcribe::Request {
+        preferences: super::config::preferences(&fixture.runtime).await.unwrap(),
+    };
+    let error = crate::dictation::transcribe::target(&services, &request)
+        .await
+        .unwrap_err();
+    assert_eq!(Setup::of(&error), Some(Setup::ApiKey));
+
+    services.on_device = Arc::new(|| {
+        Box::pin(async {
+            super::config::OnDeviceStatus {
+                installed_stt_models: ["soniqo-parakeet-batch".to_owned()].into(),
+                ..Default::default()
+            }
+        })
+    });
+    let target = crate::dictation::transcribe::target(&services, &request)
+        .await
+        .unwrap();
+    assert_eq!(target.model, "soniqo-parakeet-batch");
+    fixture.close().await;
+}
+
+#[tokio::test]
 async fn apple_speech_readiness_targets_the_meeting_language_not_the_primary_locale() {
     let fixture = Fixture::new().await;
     fixture.setting("ai_language", json!("en")).await;
@@ -8954,43 +8991,56 @@ async fn on_device_and_cloud_stt_and_llm_providers_resolve_across_modes() {
             .await;
         fixture.setting("current_stt_model", json!(model_id)).await;
         let model = crate::product::local::models::ModelService::resolve(model_id).unwrap();
-        let state = model_service.state(model.clone()).await.unwrap();
-        if state.installed {
-            let config = services.capture(fixture.session.clone()).await.unwrap();
-            assert_eq!(config.params.base_url, expected_url);
-            let params = services
-                .batch(fixture.session.clone(), PathBuf::from("meeting.wav"))
-                .await
-                .unwrap();
-            assert_eq!(params.base_url, expected_url);
-        } else {
-            let Err(expected_error) = model_service
-                .batch(model.clone(), desktop_runtime::CancellationToken::new())
-                .await
-            else {
-                panic!("expected model service rejection for uninstalled {model_id}");
-            };
-            let capture = services.capture(fixture.session.clone()).await;
-            let expected_error = match expected_error.to_string() {
-                error if error == crate::product::local::models::MODEL_NOT_DOWNLOADED => {
-                    assert_eq!(capture.unwrap().setup, Some(super::config::Setup::Model));
-                    super::config::Setup::Model.message().to_owned()
+        let batch_model = crate::product::local::models::ModelService::resolve(
+            if model_id == "soniqo-parakeet-streaming" {
+                "soniqo-parakeet-batch"
+            } else {
+                model_id
+            },
+        )
+        .unwrap();
+        let expected_message = |error: ServiceError| match error.to_string() {
+            error if error == crate::product::local::models::MODEL_NOT_DOWNLOADED => {
+                super::config::Setup::Model.message().to_owned()
+            }
+            error => error,
+        };
+
+        let capture = services.capture(fixture.session.clone()).await;
+        match model_service
+            .start(model.clone(), CancellationToken::new())
+            .await
+        {
+            Ok(_) => assert_eq!(capture.unwrap().params.base_url, expected_url),
+            Err(error) => {
+                let expected = expected_message(error);
+                match capture {
+                    Ok(config) => {
+                        assert_eq!(config.setup, Some(super::config::Setup::Model));
+                        assert_eq!(expected, super::config::Setup::Model.message());
+                    }
+                    Err(error) => assert_eq!(error.to_string(), expected),
                 }
-                error => {
-                    let Err(capture_error) = capture else {
-                        panic!("expected local capture error for uninstalled {model_id}");
-                    };
-                    assert_eq!(capture_error.to_string(), error);
-                    error
-                }
-            };
-            let Err(batch_error) = services
-                .batch(fixture.session.clone(), PathBuf::from("meeting.wav"))
-                .await
-            else {
-                panic!("expected local batch error for uninstalled {model_id}");
-            };
-            assert_eq!(batch_error.to_string(), expected_error);
+            }
+        }
+
+        let batch = services
+            .batch(fixture.session.clone(), PathBuf::from("meeting.wav"))
+            .await;
+        let started = model_service
+            .batch(model.clone(), CancellationToken::new())
+            .await;
+        assert_eq!(
+            started.is_ok(),
+            model_service.state(batch_model).await.unwrap().installed,
+            "{model_id}"
+        );
+        match started {
+            Ok(_) => assert_eq!(batch.unwrap().base_url, expected_url),
+            Err(error) => assert_eq!(
+                batch.err().expect("uninstalled batch model").to_string(),
+                expected_message(error)
+            ),
         }
         assert!(!model_service.state(model).await.unwrap().running);
     }
