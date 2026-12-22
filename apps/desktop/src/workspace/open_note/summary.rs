@@ -1704,11 +1704,10 @@ impl NoteView {
     fn config_error(&self, colors: Theme, cx: &mut Context<Self>) -> AnyElement {
         let heading = crate::i18n::t_resolved("Set up AI summaries", cx);
         let description = crate::i18n::t_resolved(
-            "Start a Pro trial or add your own LLM API key to generate a summary from this transcript.",
+            "Pick a model or add an API key in Settings to generate a summary from this transcript.",
             cx,
         );
-        let get_pro = crate::i18n::t_resolved("Get Pro", cx);
-        let add_key = crate::i18n::t_resolved("Add API key", cx);
+        let open_settings = crate::i18n::t_resolved("Open Settings", cx);
         centered()
             .min_h(px(504.))
             .flex()
@@ -1747,31 +1746,14 @@ impl NoteView {
                     ),
             )
             .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(
-                        Button::new("summary-get-pro", ButtonVariant::Primary, &colors)
-                            .large()
-                            .label(get_pro.text)
-                            .a11y_language(get_pro.locale)
-                            .shadow_none()
-                            .on_click(cx.listener(|_, _, _, cx| {
-                                cx.emit(WorkspaceEvent::Product(ProductRoute::Billing))
-                            })),
-                    )
-                    .child(
-                        Button::new("summary-api-key", ButtonVariant::Outline, &colors)
-                            .text_color(colors.foreground)
-                            .large()
-                            .label(add_key.text)
-                            .a11y_language(add_key.locale)
-                            .shadow_none()
-                            .on_click(cx.listener(|_, _, _, cx| {
-                                cx.emit(WorkspaceEvent::Product(ProductRoute::Intelligence))
-                            })),
-                    ),
+                Button::new("summary-open-settings", ButtonVariant::Primary, &colors)
+                    .large()
+                    .label(open_settings.text)
+                    .a11y_language(open_settings.locale)
+                    .shadow_none()
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        cx.emit(WorkspaceEvent::Product(ProductRoute::Intelligence))
+                    })),
             )
             .into_any_element()
     }
@@ -1880,24 +1862,21 @@ impl NoteView {
             let (status, tip) = if job.reasoning {
                 (
                     crate::i18n::t("Model is thinking...", cx),
-                    crate::i18n::t(
+                    Some(crate::i18n::t(
                         "Reasoning models think through the transcript before writing.",
                         cx,
-                    ),
+                    )),
                 )
             } else if local {
                 (
                     crate::i18n::t("Analyzing structure...", cx),
-                    crate::i18n::t(
+                    Some(crate::i18n::t(
                         "On-device models can take a few minutes to warm up before text appears.",
                         cx,
-                    ),
+                    )),
                 )
             } else {
-                (
-                    crate::i18n::t("Analyzing structure...", cx),
-                    crate::i18n::t("Tip: The Wavesync team loves our users!", cx),
-                )
+                (crate::i18n::t("Analyzing structure...", cx), None)
             };
             return frame
                 .pb_2()
@@ -1910,7 +1889,7 @@ impl NoteView {
                     div().line_height(px(20.)).child(status),
                     "summary-status",
                 ))
-                .child(
+                .children(tip.map(|tip| {
                     div()
                         .flex()
                         .items_start()
@@ -1927,8 +1906,8 @@ impl NoteView {
                                 .border_l_1()
                                 .border_color(colors.muted_foreground.opacity(0.6)),
                         )
-                        .child(tip),
-                )
+                        .child(tip)
+                }))
                 .into_any_element();
         }
         let body = frame

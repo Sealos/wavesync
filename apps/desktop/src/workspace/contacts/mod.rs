@@ -37,7 +37,6 @@ use crate::ui::{
 pub enum ContactsEvent {
     Back,
     OpenNote(SessionId),
-    OpenSettings(&'static str),
 }
 
 enum Page {
@@ -65,8 +64,6 @@ pub struct Contacts {
     page: Page,
     menu: bool,
     menu_dismissal: Dismissal,
-    prompt: bool,
-    crm: crate::product::crm::Enrichment,
     scroll: ScrollHandle,
     focus: FocusHandle,
     message: SharedString,
@@ -229,8 +226,6 @@ impl Contacts {
             page: Page::Empty,
             menu: false,
             menu_dismissal: Dismissal::default(),
-            prompt: false,
-            crm: Default::default(),
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle(),
             message: SharedString::default(),
@@ -260,7 +255,6 @@ impl Contacts {
             return;
         }
         self.watching = true;
-        self.load_crm(cx);
         self.watch_cancel.cancel();
         self.watch_cancel = CancellationToken::new();
         let cancel = self.watch_cancel.clone();
@@ -611,7 +605,6 @@ impl Contacts {
             return;
         }
         self.menu = false;
-        self.prompt = false;
         self.scroll = ScrollHandle::new();
         self.cancel_notes_watch(cx);
         self.page = match target {

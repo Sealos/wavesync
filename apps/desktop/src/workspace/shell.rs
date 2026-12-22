@@ -272,13 +272,7 @@ impl WorkspaceView {
     ) {
         let runtime = self.runtime.clone();
         crate::product::local::webhooks::dispatch(&runtime, trigger, session.clone());
-        let client = self.automation_client.clone();
-        let starters = super::automation_runner::run_starters(
-            &runtime,
-            trigger,
-            session.clone(),
-            client.clone(),
-        );
+        let starters = super::automation_runner::run_starters(&runtime, trigger, session.clone());
         let reply =
             super::automation_runner::matching_workflows(&runtime, trigger, session.clone());
         cx.spawn(async move |this, cx| {
@@ -292,14 +286,9 @@ impl WorkspaceView {
                 };
                 let workflows = reply?.receive().await?;
                 for id in workflows {
-                    let result = super::automation_runner::run(
-                        &runtime,
-                        id,
-                        session.clone(),
-                        client.clone(),
-                    )?
-                    .receive()
-                    .await;
+                    let result = super::automation_runner::run(&runtime, id, session.clone())?
+                        .receive()
+                        .await;
                     messages.push(match result {
                         Ok(detail) => detail,
                         Err(error) => error.to_string(),
@@ -349,19 +338,7 @@ impl WorkspaceView {
     ) {
         self.automation_client = client.clone();
         self.note
-            .update(cx, |note, _| note.set_automation_client(client.clone()));
-        self.automations
-            .update(cx, |automations, cx| automations.set_client(client, cx));
-    }
-
-    pub fn integrations_changed(&mut self, cx: &mut Context<Self>) {
-        self.automations
-            .update(cx, |automations, cx| automations.refresh_connections(cx));
-    }
-
-    pub fn refresh_calendar_accounts(&mut self, cx: &mut Context<Self>) {
-        self.calendar_sync
-            .update(cx, |sync, cx| sync.refresh_accounts(cx));
+            .update(cx, |note, _| note.set_automation_client(client));
     }
     pub fn new(
         context: LaneContext,
@@ -382,22 +359,14 @@ impl WorkspaceView {
         let templates_subscription = cx.subscribe(&templates, |this, _, event, cx| match event {
             TemplatesEvent::Back => this.leave_overlay(cx),
             TemplatesEvent::Product(route) => cx.emit(WorkspaceEvent::Product(route.clone())),
-            TemplatesEvent::Navigate(route) => {
-                this.navigate(Navigate::Open(route.clone(), false), cx)
-            }
         });
         let automations = cx.new(|cx| AutomationsView::new(context.runtime.clone(), cx));
         let automations_subscription =
             cx.subscribe(&automations, |this, _, event, cx| match event {
                 AutomationsEvent::Back => this.leave_overlay(cx),
-                AutomationsEvent::Product(route) => cx.emit(WorkspaceEvent::Product(route.clone())),
-                AutomationsEvent::Navigate(route) => {
-                    this.navigate(Navigate::Open(route.clone(), false), cx)
-                }
             });
         let folders_subscription = cx.subscribe(&folders, |this, _, event, cx| match event {
             FoldersEvent::Back => this.leave_overlay(cx),
-            FoldersEvent::SignIn => cx.emit(WorkspaceEvent::Product(ProductRoute::Account)),
             FoldersEvent::Navigate(route) => {
                 this.navigate(Navigate::Open(route.clone(), false), cx)
             }
@@ -1094,30 +1063,6 @@ impl WorkspaceView {
         }
     }
 
-    pub(super) fn close_current(&mut self, cx: &mut Context<Self>) {
-        let Some(slot) = self.navigation.active else {
-            return;
-        };
-        if !self.may_leave(Leave::Navigate, cx) {
-            return;
-        }
-        self.navigation.close(slot);
-        if self.navigation.tabs.is_empty() {
-            self.navigation.open(Route::Home, true, false);
-        }
-        let Some(active) = self.navigation.active else {
-            return;
-        };
-        match self.navigation.current().map(|tab| tab.route.clone()) {
-            Some(Route::Session(id)) => {
-                self.pending = Some(Navigate::Select(active));
-                self.note.update(cx, |note, cx| note.open(id, cx));
-            }
-            _ => self.sync_route(cx),
-        }
-        cx.notify();
-    }
-
     pub(super) fn navigate(&mut self, intent: Navigate, cx: &mut Context<Self>) {
         self.pending_create = None;
         if self.note.read(cx).is_versions_busy() {
@@ -1297,9 +1242,6 @@ impl WorkspaceView {
                     |this, _, event: &ContactsEvent, cx| match event {
                         ContactsEvent::Back => this.leave_overlay(cx),
                         ContactsEvent::OpenNote(id) => this.open_session(id.clone(), cx),
-                        ContactsEvent::OpenSettings(page) => {
-                            this.navigate(Navigate::Open(Route::settings(page), false), cx)
-                        }
                     },
                 ));
                 self.contacts = Some(contacts.clone());

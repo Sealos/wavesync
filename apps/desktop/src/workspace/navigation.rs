@@ -20,7 +20,6 @@ pub enum Route {
     Organization(Arc<str>),
     Home,
     Calendar,
-    Changelog,
     Settings(Arc<str>),
     Onboarding,
     Edit(Arc<str>),
@@ -40,12 +39,9 @@ impl Route {
                 Self::Settings("transcription".into())
             }
             "data" => Self::Settings("imports".into()),
-            "account" | "billing" | "profile" | "plan" | "stats" | "insights" | "app"
-            | "meetings" | "appearance" | "sync" | "team" | "notifications" | "imports"
-            | "developers" | "privacy" | "permissions" | "transcription" | "intelligence"
-            | "dictation" | "shortcuts" | "todo" | "referrals" | "crm" => {
-                Self::Settings(section.into())
-            }
+            "stats" | "insights" | "app" | "meetings" | "appearance" | "notifications"
+            | "imports" | "developers" | "privacy" | "permissions" | "transcription"
+            | "intelligence" | "dictation" | "shortcuts" | "todo" => Self::Settings(section.into()),
             _ => Self::Settings("app".into()),
         }
     }
@@ -108,7 +104,6 @@ impl Route {
             Self::Folder(_) => "Folder",
             Self::Home => "Home",
             Self::Calendar => "Calendar",
-            Self::Changelog => "What's new",
             Self::Settings(_) => "Settings",
             Self::Onboarding => "Welcome",
             Self::Edit(_) => "Edit",
@@ -139,11 +134,9 @@ impl Route {
             | Self::Settings(_)
             | Self::Edit(_)
             | Self::Home => crate::i18n::t_resolved(self.label(), cx),
-            Self::SharedPreview(_)
-            | Self::Changelog
-            | Self::Onboarding
-            | Self::Task(_)
-            | Self::DailySummary(_) => crate::i18n::LocalizedText::english(self.label()),
+            Self::SharedPreview(_) | Self::Onboarding | Self::Task(_) | Self::DailySummary(_) => {
+                crate::i18n::LocalizedText::english(self.label())
+            }
         }
     }
 
@@ -156,7 +149,6 @@ impl Route {
             Self::Automations => "automations",
             Self::Folders | Self::Folder(_) => "folders",
             Self::Calendar => "calendar",
-            Self::Changelog => "changelog",
             Self::Settings(_) => "settings",
             Self::Onboarding => "onboarding",
             Self::DailySummary(_) => "daily_summary",
@@ -581,10 +573,8 @@ mod tests {
             assert_eq!(Route::settings(old), Route::Settings("shortcuts".into()));
         }
         assert_eq!(Route::settings("folders"), Route::Folders);
-        assert_eq!(Route::settings("removed"), Route::Settings("app".into()));
-        assert_eq!(
-            Route::settings("referrals"),
-            Route::Settings("referrals".into())
-        );
+        for gone in ["removed", "account", "sync", "team", "referrals"] {
+            assert_eq!(Route::settings(gone), Route::Settings("app".into()));
+        }
     }
 }

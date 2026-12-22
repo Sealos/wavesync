@@ -339,7 +339,7 @@ impl Render for WorkspaceView {
         };
         let header_in_title_bar = self.route_content.is_none()
             && match &route {
-                Route::Session(_) | Route::Changelog => true,
+                Route::Session(_) => true,
                 Route::Folder(_) => self.folders.read(cx).in_title_bar(),
                 _ => false,
             };
@@ -422,12 +422,9 @@ impl Render for WorkspaceView {
             self.note
                 .update(cx, |note, cx| note.set_bottom_inset(inset, cx));
         }
-        let drawer = (!self
-            .folders
-            .read(cx)
-            .modal_open(matches!(route, Route::Folder(_))))
-        .then(|| self.drawer(&route, window, cx))
-        .flatten();
+        let drawer = (!self.folders.read(cx).modal_open())
+            .then(|| self.drawer(&route, window, cx))
+            .flatten();
         let surface = div()
             .flex_1()
             .min_w_0()
@@ -470,7 +467,6 @@ impl Render for WorkspaceView {
                         Route::Automations => view.child(self.automations.clone()),
                         Route::DailySummary(_) => view,
                         Route::Edit(id) => view.child(self.edit_review(id.clone(), cx)),
-                        Route::Changelog => view.child(self.changelog(window, cx)),
                         Route::Home => view.child(self.home(window, cx)),
                         Route::Settings(_) => match self.native_startup.clone() {
                             Some(Err(error)) => {
