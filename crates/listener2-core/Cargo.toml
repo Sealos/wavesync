@@ -1,0 +1,50 @@
+[package]
+name = "listener2-core"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+directml = ["anlg-pyannote-local/directml", "anlg-embedding/directml"]
+
+[dependencies]
+anlg-audio-chunking = { workspace = true }
+anlg-audio-utils = { workspace = true }
+anlg-embedding = { workspace = true }
+anlg-host = { workspace = true }
+anlg-language = { workspace = true }
+anlg-mp3 = { workspace = true }
+anlg-pyannote-local = { workspace = true }
+anlg-transcribe-core = { workspace = true }
+anlg-transcribe-soniqo = { workspace = true }
+anlg-transcribe-speechanalyzer = { workspace = true }
+anlg-user-error = { workspace = true }
+anlg-voiceprint = { workspace = true }
+
+hound = { workspace = true }
+
+owhisper-client = { workspace = true, features = ["local"] }
+owhisper-interface = { workspace = true }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+strum = { workspace = true, features = ["derive"] }
+tempfile = { workspace = true }
+thiserror = { workspace = true }
+
+ractor = { workspace = true, features = ["async-trait"] }
+
+async-stream = { workspace = true }
+futures-util = { workspace = true }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time"] }
+tracing = { workspace = true }
+
+aspasia = "0.2.1"
+
+[dev-dependencies]
+anlg-data = { workspace = true }
+anlg-transcribe-core = { workspace = true, features = ["conformance"] }
+axum = { workspace = true }
+base64 = { workspace = true }
+reqwest-middleware = { workspace = true }
+tokio = { workspace = true, features = ["net", "test-util", "time"] }

@@ -1,0 +1,36 @@
+[package]
+name = "fs-sync-core"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+
+[dependencies]
+anlg-audio-norm = { workspace = true }
+anlg-audio-utils = { workspace = true }
+anlg-frontmatter = { workspace = true }
+anlg-fs-format = { workspace = true }
+anlg-vad = { workspace = true, features = ["earshot"] }
+
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+rodio = { workspace = true }
+
+chrono = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v4"] }
+
+[dev-dependencies]
+anlg-data = { workspace = true }
+assert_fs = "1"
+criterion = { workspace = true }
+predicates = "3"
+tempfile = { workspace = true }
+
+[[bench]]
+name = "audio_import"
+harness = false

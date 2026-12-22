@@ -1,0 +1,20 @@
+[package]
+name = "model-downloader"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anlg-download-interface = { workspace = true }
+anlg-file = { workspace = true }
+
+serde = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "macros", "fs", "sync"] }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+zip = "9.0.5"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["time"] }
+wiremock = { workspace = true }

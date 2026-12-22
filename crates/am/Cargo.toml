@@ -1,0 +1,19 @@
+[package]
+name = "am"
+version = "0.1.0"
+edition = "2024"
+
+[dev-dependencies]
+tempfile = { workspace = true }
+
+[dependencies]
+anlg-download-interface = { workspace = true }
+anlg-file = { workspace = true }
+anlg-language = { workspace = true }
+
+reqwest = { workspace = true, features = ["json", "query"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+strum = { workspace = true, features = ["derive"] }
+tar = "0.4.44"
+thiserror = { workspace = true }

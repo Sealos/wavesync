@@ -1,0 +1,10 @@
+[package]
+name = "local-stt-core"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+default = []
+
+[dependencies]
+anlg-local-model = { workspace = true }

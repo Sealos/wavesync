@@ -1,0 +1,23 @@
+[package]
+name = "notification-linux"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+linux-examples = []
+
+[[example]]
+name = "test_notification"
+required-features = ["linux-examples"]
+
+[dependencies]
+anlg-notification-interface = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gdk = "0.19"
+gdk-pixbuf = "0.22"
+glib = "0.22"
+gtk = "0.19"
+pango = "0.22"
+indexmap = "2.6"
+tracing = { workspace = true }
