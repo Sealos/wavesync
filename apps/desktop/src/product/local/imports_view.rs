@@ -1,29 +1,18 @@
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::HashMap, path::PathBuf, time::Duration};
 
-use desktop_runtime::{CancellationToken, Result, RuntimeHandle, ServiceError};
+use desktop_runtime::{RuntimeHandle, ServiceError};
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, ElementId, EventEmitter,
-    Hsla, Render, SharedString, Stateful, Subscription, Task, Transformation, Window, div, img,
-    percentage, prelude::*, px, relative,
+    Animation, AnimationExt, AnyElement, App, ClickEvent, Context, Div, ElementId, Hsla, Render,
+    SharedString, Stateful, Transformation, Window, div, img, percentage, prelude::*, px, relative,
 };
-use serde_json::{Value, json};
 
-use super::imports::{self, Direct, ImportResult, ImportRun, Mode, Provider, TextFile};
+use super::imports::{self, ImportResult, ImportRun, Mode, Provider};
 use crate::i18n;
-use crate::ui::a11y::Accessible;
 use crate::{
     application::toasts,
-    product::{
-        account,
-        controls::{dropdown, icon, menu_panel},
-        integrations::{self, Connection, Integrations},
-    },
+    product::controls::icon,
     ui::theme::{MEDIUM, Theme, radius, theme},
 };
-
-const SYNC_INTERVAL: Duration = Duration::from_secs(5 * 60);
-
-pub struct SignInRequested;
 
 enum Detection {
     Loading,
@@ -35,11 +24,7 @@ enum Detection {
 struct Row {
     open: bool,
     importing: bool,
-    connecting: Option<CancellationToken>,
-    syncing: bool,
-    disconnecting: bool,
     result: Option<ImportResult>,
-    warnings: Vec<String>,
     error: Option<String>,
 }
 
@@ -47,53 +32,20 @@ pub struct ImportsView {
     runtime: RuntimeHandle,
     detection: Detection,
     history: Vec<ImportRun>,
-    connections: Option<std::result::Result<Vec<Connection>, String>>,
-    signed_in: bool,
-    loading: Option<Task<()>>,
     rows: HashMap<&'static str, Row>,
-    menu: Option<&'static str>,
-    _sync: Task<()>,
-    _subscriptions: Vec<Subscription>,
 }
-
-impl EventEmitter<SignInRequested> for ImportsView {}
 
 impl ImportsView {
     pub fn new(runtime: RuntimeHandle, cx: &mut Context<Self>) -> Self {
-        let sync = cx.spawn(async move |this, cx| {
-            loop {
-                cx.background_executor().timer(SYNC_INTERVAL).await;
-                if this.update(cx, |this, cx| this.sync_connected(cx)).is_err() {
-                    break;
-                }
-            }
-        });
         let mut this = Self {
             runtime,
             detection: Detection::Loading,
             history: Vec::new(),
-            connections: None,
-            signed_in: account::current(cx).signed_in(),
-            loading: None,
             rows: HashMap::new(),
-            menu: None,
-            _sync: sync,
-            _subscriptions: vec![cx.observe_global::<account::Account>(|this, cx| {
-                let signed_in = account::current(cx).signed_in();
-                if signed_in != this.signed_in {
-                    this.signed_in = signed_in;
-                    this.load_connections(cx);
-                }
-            })],
         };
         this.detect(cx);
         this.load_history(cx);
-        this.load_connections(cx);
         this
-    }
-
-    fn service(&self, cx: &App) -> Option<Arc<dyn Integrations>> {
-        integrations::installed(cx).filter(|_| self.signed_in)
     }
 
     fn detect(&mut self, cx: &mut Context<Self>) {
@@ -125,206 +77,11 @@ impl ImportsView {
         .detach();
     }
 
-    fn load_connections(&mut self, cx: &mut Context<Self>) {
-        self.connections = None;
-        self.loading = self.service(cx).map(|service| {
-            let request = service.connections();
-            cx.spawn(async move |this, cx| {
-                let result = request.await;
-                let _ = this.update(cx, |this, cx| {
-                    this.connections = Some(result.map_err(|error| error.to_string()));
-                    this.sync_connected(cx);
-                    cx.notify();
-                });
-            })
-        });
-        cx.notify();
-    }
-
     fn row(&mut self, provider: &'static Provider) -> &mut Row {
         self.rows.entry(provider.id).or_default()
     }
 
-    fn connection(&self, provider: &Provider) -> Option<&Connection> {
-        let integration = provider.nango?;
-        let connections = self.connections.as_ref()?.as_ref().ok()?;
-        connections
-            .iter()
-            .find(|connection| connection.integration_id == integration)
-    }
-
-    fn connected(&self, provider: &Provider) -> bool {
-        self.signed_in && self.connection(provider).is_some_and(Connection::ready)
-    }
-
-    fn checking(&self, provider: &Provider) -> bool {
-        self.signed_in && provider.nango.is_some() && self.connections.is_none()
-    }
-
-    fn sync_connected(&mut self, cx: &mut Context<Self>) {
-        let Detection::Ready(providers) = &self.detection else {
-            return;
-        };
-        for provider in providers.clone() {
-            if self.connected(provider) {
-                self.sync_with(provider, false, cx);
-            }
-        }
-    }
-
-    fn sync(&mut self, provider: &'static Provider, cx: &mut Context<Self>) {
-        self.sync_with(provider, true, cx);
-    }
-
-    fn sync_with(&mut self, provider: &'static Provider, manual: bool, cx: &mut Context<Self>) {
-        let (Some(service), Some(connection)) = (
-            self.service(cx),
-            self.connection(provider).map(|c| c.connection_id.clone()),
-        ) else {
-            return;
-        };
-        let row = self.row(provider);
-        if row.syncing || row.disconnecting {
-            return;
-        }
-        row.syncing = true;
-        let runtime = self.runtime.clone();
-        cx.spawn(async move |this, cx| {
-            let result = sync(&runtime, service.as_ref(), provider, connection).await;
-            if manual && let Err(error) = &result {
-                cx.update(|cx| toasts::error(error.to_string(), cx));
-            }
-            let _ = this.update(cx, |this, cx| {
-                let row = this.row(provider);
-                row.syncing = false;
-                match result {
-                    Ok((result, warnings)) => {
-                        row.result = Some(result);
-                        row.warnings = warnings;
-                        row.error = None;
-                    }
-                    Err(_) if manual => row.error = None,
-                    Err(error) => row.error = Some(error.to_string()),
-                }
-                this.load_history(cx);
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn connect(&mut self, provider: &'static Provider, cx: &mut Context<Self>) {
-        if !self.signed_in {
-            cx.emit(SignInRequested);
-            return;
-        }
-        if let Some(cancel) = self.row(provider).connecting.take() {
-            cancel.cancel();
-            cx.notify();
-            return;
-        }
-        let (Some(service), Some(integration)) = (self.service(cx), provider.nango) else {
-            let row = self.row(provider);
-            row.open = true;
-            row.error = Some(match provider.direct {
-                Some(Direct::McpOauth | Direct::Cli) => format!(
-                    "{} connections aren't available in this version of Wavesync yet. Use files instead.",
-                    provider.name
-                ),
-                _ => i18n::t(integrations::SETUP_ERROR, cx).to_string(),
-            });
-            cx.notify();
-            return;
-        };
-        let cancel = CancellationToken::new();
-        let row = self.row(provider);
-        row.connecting = Some(cancel.clone());
-        row.error = None;
-        cx.spawn(async move |this, cx| {
-            let result = match service.open(integration, "connect", None, "imports").await {
-                Ok(()) => {
-                    integrations::wait_for_connection(
-                        service.clone(),
-                        provider.name,
-                        integration,
-                        cancel.clone(),
-                        cx,
-                    )
-                    .await
-                }
-                Err(ServiceError::Cancelled) => Err(ServiceError::Cancelled),
-                Err(error) if integrations::is_pro_required(&error) => {
-                    cx.update(account::notify_plan_required);
-                    Err(ServiceError::Cancelled)
-                }
-                Err(error) => Err(integrations::failure(
-                    cx.update(|cx| integrations::setup_error_message(&error, cx)),
-                )),
-            };
-            if let Err(error) = &result
-                && !matches!(error, ServiceError::Cancelled)
-                && !cancel.is_cancelled()
-            {
-                cx.update(|cx| toasts::error(error.to_string(), cx));
-            }
-            let _ = this.update(cx, |this, cx| {
-                let row = this.row(provider);
-                row.connecting.take_if(|_| !cancel.is_cancelled());
-                if let Ok(connection) = result {
-                    if let Some(Ok(connections)) = &mut this.connections {
-                        connections.retain(|c| c.connection_id != connection.connection_id);
-                        connections.insert(0, connection);
-                    } else {
-                        this.connections = Some(Ok(vec![connection]));
-                    }
-                    this.sync(provider, cx);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn disconnect(&mut self, provider: &'static Provider, cx: &mut Context<Self>) {
-        self.menu = None;
-        let (Some(service), Some(integration), Some(connection)) = (
-            self.service(cx),
-            provider.nango,
-            self.connection(provider).map(|c| c.connection_id.clone()),
-        ) else {
-            return;
-        };
-        self.row(provider).disconnecting = true;
-        cx.spawn(async move |this, cx| {
-            let result = service
-                .open(integration, "disconnect", Some(connection), "imports")
-                .await;
-            let _ = this.update(cx, |this, cx| {
-                let row = this.row(provider);
-                row.disconnecting = false;
-                match result {
-                    Ok(()) => {
-                        row.result = None;
-                        row.warnings.clear();
-                        this.load_connections(cx);
-                    }
-                    Err(ServiceError::Cancelled) => {}
-                    Err(error) => {
-                        let message = integrations::setup_error_message(&error, cx);
-                        toasts::error(message, cx);
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
     fn choose_files(&mut self, provider: &'static Provider, cx: &mut Context<Self>) {
-        self.menu = None;
         if self.rows.values().any(|row| row.importing) {
             return;
         }
@@ -375,7 +132,6 @@ impl ImportsView {
                 row.importing = false;
                 if let Ok(result) = result {
                     row.result = Some(result);
-                    row.warnings.clear();
                 }
                 this.load_history(cx);
                 cx.notify();
@@ -390,55 +146,6 @@ impl ImportsView {
         row.open = !row.open;
         cx.notify();
     }
-
-    fn toggle_menu(&mut self, provider: &'static Provider, cx: &mut Context<Self>) {
-        self.menu = (self.menu != Some(provider.id)).then_some(provider.id);
-        cx.notify();
-    }
-}
-
-async fn sync(
-    runtime: &RuntimeHandle,
-    service: &dyn Integrations,
-    provider: &'static Provider,
-    connection: String,
-) -> Result<(ImportResult, Vec<String>)> {
-    let known = imports::known_ids(runtime, provider.id).await?;
-    let response = service
-        .post(
-            format!("/{}/import-meetings", provider.id),
-            json!({"connection_id": connection, "known_meeting_ids": known}),
-        )
-        .await
-        .map_err(|_| {
-            integrations::failure(format!("Reconnect {} to keep importing", provider.name))
-        })?;
-    let files = response["files"]
-        .as_array()
-        .map(|files| {
-            files
-                .iter()
-                .filter_map(|file| {
-                    Some(TextFile {
-                        path: file["path"].as_str()?.to_owned(),
-                        content: file["content"].as_str()?.to_owned(),
-                    })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let warnings = response["warnings"]
-        .as_array()
-        .map(|items| {
-            items
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
-    let result = imports::run(runtime, provider.id, files, Mode::Connection).await?;
-    Ok((result, warnings))
 }
 
 pub(crate) fn spinner(id: impl Into<ElementId>, size: f32, color: Hsla) -> AnyElement {
@@ -675,250 +382,47 @@ impl ImportsView {
         &self,
         provider: &'static Provider,
         colors: &Theme,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let row = self.rows.get(provider.id);
         let importing = row.is_some_and(|row| row.importing);
         let any_importing = self.rows.values().any(|row| row.importing);
-        if !provider.connected() {
-            let hover = colors.accent;
-            return div()
-                .id(SharedString::from(format!("import-files-{}", provider.id)))
-                .w(px(160.))
-                .h(px(28.))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .gap_2()
-                .rounded(radius::FULL)
-                .border_1()
-                .border_color(colors.input)
-                .bg(colors.background)
-                .shadow_xs()
-                .text_xs()
-                .font_weight(MEDIUM)
-                .when(any_importing, |button| button.opacity(0.5))
-                .when(!any_importing, |button| {
-                    button
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(hover))
-                        .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.choose_files(provider, cx)
-                        }))
-                })
-                .child(if importing {
-                    spinner(
-                        SharedString::from(format!("import-spinner-{}", provider.id)),
-                        14.,
-                        colors.foreground,
-                    )
-                } else {
-                    icon("product/Download01Icon.svg", 14., colors.foreground).into_any_element()
-                })
-                .child(i18n::t("Choose files", cx))
-                .into_any_element();
-        }
-        let id = provider.id;
-        let connected = self.connected(provider);
-        let syncing = row.is_some_and(|row| row.syncing);
-        let disconnecting = row.is_some_and(|row| row.disconnecting);
-        let connecting = row.is_some_and(|row| row.connecting.is_some());
-        let checking = self.checking(provider);
-        let signed_in = self.signed_in;
-        let menu_open = self.menu == Some(id);
-        let fg = colors.primary_foreground;
-        let (group, caret, items): (Div, Stateful<Div>, Vec<Stateful<Div>>) = if connected {
-            let label_group = SharedString::from(format!("import-sync-{id}"));
-            let enabled = !syncing && !disconnecting;
-            let group = connect_group(format!("import-{id}"), true, syncing, colors).child(
-                group_button(
-                    SharedString::from(format!("import-sync-{id}")),
-                    true,
-                    enabled,
-                    colors,
-                )
-                .group(label_group.clone())
-                .flex_1()
-                .min_w_0()
-                .when(enabled, |button| {
-                    button.on_click(
-                        cx.listener(move |this, _: &ClickEvent, _, cx| this.sync(provider, cx)),
-                    )
-                })
-                .child(if syncing {
-                    spinner(SharedString::from(format!("sync-spinner-{id}")), 14., fg)
-                } else {
-                    icon("product/RefreshIcon.svg", 14., fg).into_any_element()
-                })
-                .child(hover_label(
-                    label_group,
-                    i18n::t("Connected", cx),
-                    i18n::t("Sync now", cx),
-                )),
-            );
-            let caret = group_caret(
-                SharedString::from(format!("import-more-{id}")),
-                true,
-                enabled,
-                colors,
-            );
-            let items =
-                vec![
-                    menu_entry(
-                        SharedString::from(format!("import-disconnect-{id}")),
-                        i18n::t("Disconnect", cx),
-                        None,
-                        enabled,
-                        colors,
-                    )
-                    .when(enabled, |item| {
-                        item.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.disconnect(provider, cx)
-                        }))
-                    }),
-                    menu_entry(
-                        SharedString::from(format!("import-use-files-{id}")),
-                        i18n::t("Use files", cx),
-                        Some("product/Download01Icon.svg"),
-                        !any_importing,
-                        colors,
-                    )
-                    .when(!any_importing, |item| {
-                        item.on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
-                            this.choose_files(provider, cx)
-                        }))
-                    }),
-                ];
-            (group, caret, items)
-        } else {
-            let enabled = !(signed_in && checking);
-            let label_group = SharedString::from(format!("import-connect-{id}"));
-            let primary = colors.primary;
-            let text = if signed_in { fg } else { colors.foreground };
-            let sign_in_to_connect = i18n::t("Sign in to connect", cx);
-            let connect_label = i18n::t("Connect", cx);
-            let cancel_label = i18n::t("Cancel", cx);
-            let checking_label = i18n::t("Checking connection", cx);
-            let button = group_button(
-                SharedString::from(format!("import-connect-{id}")),
-                signed_in,
-                enabled,
-                colors,
-            )
-            .group(label_group.clone())
-            .flex_1()
-            .min_w_0()
-            .when(enabled, |button| {
-                button.on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| this.connect(provider, cx)),
-                )
-            })
-            .when(!signed_in, |button| {
-                button
-                    .cursor_pointer()
-                    .hover(move |style| style.bg(primary).text_color(fg))
-            })
-            .map(|button| {
-                if !signed_in {
-                    return button.child(
-                        div()
-                            .relative()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child(div().invisible().child(sign_in_to_connect))
-                            .child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .gap_2()
-                                    .group_hover(label_group.clone(), |style| style.invisible())
-                                    .child(icon("product/ElectricPlugsIcon.svg", 14., text))
-                                    .child(connect_label),
-                            )
-                            .child(
-                                div()
-                                    .absolute()
-                                    .inset_0()
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .invisible()
-                                    .group_hover(label_group.clone(), |style| style.visible())
-                                    .child(sign_in_to_connect),
-                            ),
-                    );
-                }
-                button
-                    .child(if checking || connecting {
-                        spinner(
-                            SharedString::from(format!("connect-spinner-{id}")),
-                            14.,
-                            text,
-                        )
-                    } else {
-                        icon("product/ElectricPlugsIcon.svg", 14., text).into_any_element()
-                    })
-                    .child(div().min_w_0().truncate().child(if connecting {
-                        cancel_label
-                    } else if checking {
-                        checking_label
-                    } else {
-                        connect_label
-                    }))
-            });
-            let group =
-                connect_group(format!("import-{id}"), signed_in, false, colors).child(button);
-            let caret = group_caret(
-                SharedString::from(format!("import-files-menu-{id}")),
-                signed_in,
-                !any_importing,
-                colors,
-            );
-            let items = vec![
-                menu_entry(
-                    SharedString::from(format!("import-use-files-{id}")),
-                    i18n::t("Use files", cx),
-                    Some("product/Download01Icon.svg"),
-                    true,
-                    colors,
-                )
-                .on_click(
-                    cx.listener(move |this, _: &ClickEvent, _, cx| this.choose_files(provider, cx)),
-                ),
-            ];
-            (group, caret, items)
-        };
-        let caret_enabled = if connected {
-            !syncing && !disconnecting
-        } else {
-            !any_importing
-        };
-        let caret = caret.when(caret_enabled, |caret| {
-            caret.on_click(
-                cx.listener(move |this, _: &ClickEvent, _, cx| this.toggle_menu(provider, cx)),
-            )
-        });
+        let hover = colors.accent;
         div()
-            .relative()
+            .id(SharedString::from(format!("import-files-{}", provider.id)))
+            .w(px(160.))
+            .h(px(28.))
             .flex_none()
             .flex()
             .items_center()
-            .gap_1()
-            .child(group.child(caret))
-            .child(dropdown(
-                SharedString::from(format!("import-menu-{id}")),
-                menu_open.then(|| menu_panel(colors).w(px(160.)).children(items)),
-                true,
-                |this: &mut Self| this.menu = None,
-                window,
-                cx,
-            ))
+            .justify_center()
+            .gap_2()
+            .rounded(radius::FULL)
+            .border_1()
+            .border_color(colors.input)
+            .bg(colors.background)
+            .shadow_xs()
+            .text_xs()
+            .font_weight(MEDIUM)
+            .when(any_importing, |button| button.opacity(0.5))
+            .when(!any_importing, |button| {
+                button
+                    .cursor_pointer()
+                    .hover(move |style| style.bg(hover))
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.choose_files(provider, cx)
+                    }))
+            })
+            .child(if importing {
+                spinner(
+                    SharedString::from(format!("import-spinner-{}", provider.id)),
+                    14.,
+                    colors.foreground,
+                )
+            } else {
+                icon("product/Download01Icon.svg", 14., colors.foreground).into_any_element()
+            })
+            .child(i18n::t("Use files", cx))
             .into_any_element()
     }
 
@@ -942,18 +446,6 @@ impl ImportsView {
             .px_4()
             .pb_4()
             .pl(px(60.))
-            .when(self.connected(provider), |view| {
-                view.child(
-                    div()
-                        .text_xs()
-                        .line_height(px(16.))
-                        .text_color(colors.muted_foreground)
-                        .child(i18n::t(
-                            "New meetings are imported automatically while Wavesync is running.",
-                            cx,
-                        )),
-                )
-            })
             .when_some(last.filter(|_| result.is_none()), |view, run| {
                 view.child(line(
                     i18n::tf(
@@ -997,12 +489,6 @@ impl ImportsView {
                     .into(),
                 ))
             })
-            .children(
-                row.map(|row| row.warnings.clone())
-                    .unwrap_or_default()
-                    .into_iter()
-                    .map(|warning| line(warning.into())),
-            )
             .when_some(error, |view, error| {
                 view.child(
                     div()
@@ -1020,7 +506,6 @@ impl ImportsView {
         provider: &'static Provider,
         first: bool,
         colors: &Theme,
-        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let open = self.rows.get(provider.id).is_some_and(|row| row.open);
@@ -1068,33 +553,10 @@ impl ImportsView {
                                     }),
                             ),
                     )
-                    .child(self.control(provider, colors, window, cx)),
+                    .child(self.control(provider, colors, cx)),
             )
             .when(open, |row| row.child(self.content(provider, colors, cx)))
     }
-}
-
-pub(crate) fn documentation_button(colors: &Theme, cx: &App) -> Stateful<Div> {
-    let ghost_hover = colors.accent;
-    let documentation = i18n::t_resolved("Documentation", cx);
-    div()
-        .id("imports-documentation")
-        .a11y_button(documentation.text)
-        .a11y_language(documentation.locale)
-        .h(px(28.))
-        .px_3()
-        .flex()
-        .flex_shrink_0()
-        .items_center()
-        .gap_2()
-        .rounded(radius::FULL)
-        .text_xs()
-        .font_weight(MEDIUM)
-        .cursor_pointer()
-        .hover(move |style| style.bg(ghost_hover))
-        .on_click(|_, _, cx| cx.open_url(imports::DOCUMENTATION_URL))
-        .child(documentation.text)
-        .child(icon("product/ExternalLinkIcon.svg", 14., colors.foreground))
 }
 
 impl Render for ImportsView {
@@ -1105,11 +567,6 @@ impl Render for ImportsView {
             _ => Vec::new(),
         };
         let settled = matches!(self.detection, Detection::Ready(_));
-        let connections_error = self
-            .connections
-            .as_ref()
-            .and_then(|connections| connections.as_ref().err().cloned())
-            .filter(|_| self.signed_in);
         div()
             .flex()
             .flex_col()
@@ -1135,9 +592,6 @@ impl Render for ImportsView {
                     view.child(div().text_xs().text_color(colors.destructive).child(error))
                 },
             )
-            .when_some(connections_error, |view, error| {
-                view.child(div().text_sm().text_color(colors.destructive).child(error))
-            })
             .when(settled, |view| {
                 view.child(
                     div()
@@ -1158,7 +612,7 @@ impl Render for ImportsView {
                             )
                         })
                         .children(providers.iter().enumerate().map(|(index, provider)| {
-                            self.provider_row(provider, index == 0, &colors, window, cx)
+                            self.provider_row(provider, index == 0, &colors, cx)
                         })),
                 )
             })
@@ -1169,15 +623,10 @@ impl Render for ImportsView {
 mod tests {
     use std::sync::Arc;
 
-    use desktop_runtime::Profile;
+    use desktop_runtime::{Profile, Result};
     use gpui::{AppContext, TestAppContext};
 
     use super::*;
-    use crate::product::{
-        account::{Account, User},
-        integrations::fake::FakeIntegrations,
-    };
-    use crate::test_support::wait_until;
 
     struct Apps;
 
@@ -1188,9 +637,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn connecting_google_meet_opens_the_integration_and_imports_new_meetings(
-        cx: &mut TestAppContext,
-    ) {
+    fn importing_no_files_explains_the_limit_and_releases_the_view(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         let directory = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(Profile {
@@ -1198,68 +645,15 @@ mod tests {
         })
         .unwrap();
         futures::executor::block_on(ready.receive()).unwrap();
-        let fake = Arc::new(FakeIntegrations::default());
-        *fake.on_connect.lock().unwrap() =
-            vec![FakeIntegrations::connection("google-meet", "c1", None)];
-        let meeting = json!({"id": "meet-1", "title": "Design review", "notes": "Ship it"});
-        fake.responses.lock().unwrap().push((
-            "/google-meet/import-meetings".into(),
-            Ok(json!({"files": [{"path": "oauth://google-meet/meet-1.json", "name": "meet-1.json", "content": meeting.to_string()}], "warnings": []})),
-        ));
         cx.update(|cx| {
             toasts::install(cx);
-            cx.set_global(integrations::Installed(fake.clone()));
             cx.set_global(imports::InstalledAppsOverride(Arc::new(Apps)));
-            account::set(
-                Account {
-                    user: Some(User {
-                        id: "user".into(),
-                        email: None,
-                        created_at: None,
-                    }),
-                    ..Default::default()
-                },
-                cx,
-            );
         });
         let view = cx.new(|cx| ImportsView::new(runtime.clone(), cx));
-        wait_until(cx.executor(), "detection and connections load", || {
-            view.read_with(cx, |view, _| {
-                matches!(view.detection, Detection::Ready(_)) && view.connections.is_some()
-            })
-        });
-        let meet = &imports::PROVIDERS
+        let meet = imports::PROVIDERS
             .iter()
             .find(|provider| provider.id == "google-meet")
             .unwrap();
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        wait_until(cx.executor(), "the Google Meet import result", || {
-            view.read_with(cx, |view, _| {
-                view.rows
-                    .get("google-meet")
-                    .is_some_and(|row| row.result.is_some())
-            })
-        });
-
-        assert_eq!(
-            fake.opened.lock().unwrap()[0],
-            (
-                "google-meet".into(),
-                "connect".into(),
-                None,
-                "imports".into()
-            )
-        );
-        assert_eq!(
-            fake.posts.lock().unwrap()[0].1,
-            json!({"connection_id": "c1", "known_meeting_ids": []})
-        );
-        view.read_with(cx, |view, _| {
-            assert_eq!(view.rows["google-meet"].result.unwrap().imported, 1)
-        });
-        let known =
-            futures::executor::block_on(imports::known_ids(&runtime, "google-meet")).unwrap();
-        assert_eq!(known, vec!["meet-1".to_owned()]);
 
         let released = view.downgrade();
         view.update(cx, |view, cx| view.import_files(meet, Vec::new(), cx));
@@ -1268,172 +662,5 @@ mod tests {
         assert!(released.upgrade().is_none());
         assert!(cx.read(|cx| toasts::is_showing("Select between 1 and 1,000 files", cx)));
         futures::executor::block_on(runtime.shutdown()).unwrap();
-    }
-
-    #[derive(Default)]
-    struct GatedIntegrations {
-        loads: std::sync::Mutex<Vec<futures::channel::oneshot::Sender<Result<Vec<Connection>>>>>,
-        opens: std::sync::Mutex<Vec<futures::channel::oneshot::Sender<Result<()>>>>,
-    }
-
-    impl Integrations for GatedIntegrations {
-        fn connections(&self) -> futures::future::BoxFuture<'static, Result<Vec<Connection>>> {
-            let (sender, receiver) = futures::channel::oneshot::channel();
-            self.loads.lock().unwrap().push(sender);
-            Box::pin(async move { receiver.await.unwrap_or(Err(ServiceError::Cancelled)) })
-        }
-
-        fn open(
-            &self,
-            _: &'static str,
-            _: &'static str,
-            _: Option<String>,
-            _: &'static str,
-        ) -> futures::future::BoxFuture<'static, Result<()>> {
-            let (sender, receiver) = futures::channel::oneshot::channel();
-            self.opens.lock().unwrap().push(sender);
-            Box::pin(async move { receiver.await.unwrap_or(Err(ServiceError::Cancelled)) })
-        }
-
-        fn post(&self, _: String, _: Value) -> futures::future::BoxFuture<'static, Result<Value>> {
-            Box::pin(async { Err(ServiceError::Closed) })
-        }
-    }
-
-    fn google_meet() -> &'static Provider {
-        imports::PROVIDERS
-            .iter()
-            .find(|provider| provider.id == "google-meet")
-            .unwrap()
-    }
-
-    fn signed_in_view(
-        service: Arc<dyn Integrations>,
-        cx: &mut TestAppContext,
-    ) -> gpui::Entity<ImportsView> {
-        let directory = tempfile::tempdir().unwrap();
-        let (runtime, ready) = RuntimeHandle::start(Profile {
-            database: directory.path().join("library.sqlite"),
-        })
-        .unwrap();
-        futures::executor::block_on(ready.receive()).unwrap();
-        futures::executor::block_on(runtime.shutdown()).unwrap();
-        cx.update(|cx| {
-            toasts::install(cx);
-            cx.set_global(integrations::Installed(service));
-            cx.set_global(imports::InstalledAppsOverride(Arc::new(Apps)));
-        });
-        sign_in(true, cx);
-        cx.new(|cx| ImportsView::new(runtime, cx))
-    }
-
-    fn sign_in(signed_in: bool, cx: &mut TestAppContext) {
-        cx.update(|cx| {
-            account::set(
-                Account {
-                    user: signed_in.then(|| User {
-                        id: "user".into(),
-                        email: None,
-                        created_at: None,
-                    }),
-                    ..Default::default()
-                },
-                cx,
-            )
-        });
-    }
-
-    #[gpui::test]
-    fn imports_ignore_a_connection_list_loaded_for_an_earlier_sign_in(cx: &mut TestAppContext) {
-        let fake = Arc::new(GatedIntegrations::default());
-        let view = signed_in_view(fake.clone(), cx);
-        sign_in(false, cx);
-        sign_in(true, cx);
-        cx.run_until_parked();
-        let (earlier, current) = {
-            let mut loads = fake.loads.lock().unwrap();
-            assert_eq!(loads.len(), 2);
-            let current = loads.pop().unwrap();
-            (loads.pop().unwrap(), current)
-        };
-
-        let meet = FakeIntegrations::connection("google-meet", "m1", None);
-        let _ = current.send(Ok(vec![meet.clone()]));
-        cx.run_until_parked();
-        let _ = earlier.send(Ok(vec![]));
-        cx.run_until_parked();
-
-        view.read_with(cx, |view, _| {
-            assert_eq!(view.connection(google_meet()), Some(&meet));
-        });
-    }
-
-    #[gpui::test]
-    fn imports_connect_retried_after_cancel_stays_cancellable(cx: &mut TestAppContext) {
-        let fake = Arc::new(FakeIntegrations::default());
-        let view = signed_in_view(fake.clone(), cx);
-        cx.run_until_parked();
-
-        let meet = google_meet();
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        cx.run_until_parked();
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        cx.run_until_parked();
-        cx.executor().advance_clock(integrations::POLL);
-        cx.run_until_parked();
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        cx.run_until_parked();
-
-        assert_eq!(fake.opened.lock().unwrap().len(), 2);
-    }
-
-    #[gpui::test]
-    fn imports_connect_cancelled_while_opening_shows_no_setup_error(cx: &mut TestAppContext) {
-        let fake = Arc::new(GatedIntegrations::default());
-        let view = signed_in_view(fake.clone(), cx);
-        let expired = "Your session has expired. Sign in again";
-
-        let meet = google_meet();
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        cx.run_until_parked();
-        view.update(cx, |view, cx| view.connect(meet, cx));
-        let opening = fake.opens.lock().unwrap().pop().unwrap();
-        let _ = opening.send(Err(integrations::failure(expired)));
-        cx.run_until_parked();
-
-        assert!(!cx.read(|cx| toasts::is_showing(expired, cx)));
-    }
-
-    #[gpui::test]
-    fn imports_sync_timer_during_disconnect_leaves_no_sync_error(cx: &mut TestAppContext) {
-        let fake = Arc::new(GatedIntegrations::default());
-        let view = signed_in_view(fake.clone(), cx);
-        cx.run_until_parked();
-        let meet = google_meet();
-        let loaded = fake.loads.lock().unwrap().pop().unwrap();
-        let _ = loaded.send(Ok(vec![FakeIntegrations::connection(
-            "google-meet",
-            "m1",
-            None,
-        )]));
-        cx.run_until_parked();
-        view.update(cx, |view, cx| view.sync(meet, cx));
-        cx.run_until_parked();
-        view.read_with(cx, |view, _| {
-            assert!(view.rows["google-meet"].error.is_none())
-        });
-
-        view.update(cx, |view, cx| view.disconnect(meet, cx));
-        cx.run_until_parked();
-        cx.executor().advance_clock(SYNC_INTERVAL);
-        cx.run_until_parked();
-        let disconnecting = fake.opens.lock().unwrap().pop().unwrap();
-        let _ = disconnecting.send(Ok(()));
-        cx.run_until_parked();
-
-        view.read_with(cx, |view, _| {
-            assert!(view.rows["google-meet"].error.is_none())
-        });
     }
 }

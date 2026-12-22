@@ -559,17 +559,11 @@ impl ProductPane {
             "imports" => {
                 if self.imports.is_none() {
                     let runtime = self.context.runtime.clone();
-                    let view =
-                        cx.new(|cx| super::local::imports_view::ImportsView::new(runtime, cx));
-                    let subscription = cx.subscribe(
-                        &view,
-                        |this, _, _: &super::local::imports_view::SignInRequested, cx| {
-                            this.account_action(Surface::Account, Action::SignIn, vec![], cx)
-                        },
+                    self.imports = Some(
+                        cx.new(|cx| super::local::imports_view::ImportsView::new(runtime, cx)),
                     );
-                    self.imports = Some((view, subscription));
                 }
-                div().children(self.imports.as_ref().map(|(view, _)| view.clone()))
+                div().children(self.imports.clone())
             }
             "insights" => {
                 let user = account

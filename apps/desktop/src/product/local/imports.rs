@@ -10,7 +10,6 @@ use super::{data, failure};
 
 const IMPORTER_VERSION: i64 = 2;
 pub const EXTENSIONS: &[&str] = &["csv", "json", "md", "markdown", "srt", "txt", "vtt"];
-pub const DOCUMENTATION_URL: &str = "https://docs.anarlog.so/imports";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Direct {

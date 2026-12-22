@@ -14,8 +14,6 @@ use crate::ui::a11y::Accessible;
 
 mod badges;
 
-const DEFAULT_USER_ID: &str = "00000000-0000-0000-0000-000000000000";
-
 const ACTIVITY_SQL: &str = "
   SELECT
     transcript.session_id,
@@ -247,16 +245,11 @@ impl InsightsView {
         this
     }
 
-    fn signed_up(&self) -> bool {
-        self.user_id != DEFAULT_USER_ID
-    }
-
     fn badge_progress(&self) -> Option<Vec<u32>> {
         let records = self.records.as_ref()?.as_ref().ok()?;
         let collection = self.collection.as_ref()?.as_ref().ok()?;
         Some(badges::progress(
             records,
-            self.signed_up(),
             collection.onboarding_complete,
             Utc::now(),
             self.zone,

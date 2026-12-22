@@ -2111,21 +2111,8 @@ async fn onboarding_on_device_choice_saves_apple_speech_and_intelligence_unless_
     }
     let root = tempfile::tempdir().unwrap();
     let fresh = runtime(root.path()).await;
-    assert!(!onboarding::use_on_device(&fresh, || true).await.unwrap());
     assert_eq!(choices(&fresh).await, ["", "", "", ""]);
-    let hosted = onboarding::use_on_device(&fresh, || {
-        futures::executor::block_on(insert(
-            &fresh,
-            &["app_settings"],
-            "current_llm_provider",
-            "\"anarlog\"",
-        ));
-        false
-    })
-    .await;
-    assert!(hosted.is_err());
-    assert_eq!(choices(&fresh).await, ["", "", "anarlog", ""]);
-    assert!(onboarding::use_on_device(&fresh, || false).await.unwrap());
+    onboarding::use_on_device(&fresh).await.unwrap();
     assert_eq!(
         choices(&fresh).await,
         [
@@ -2146,7 +2133,7 @@ async fn onboarding_on_device_choice_saves_apple_speech_and_intelligence_unless_
         "\"ollama\"",
     )
     .await;
-    assert!(onboarding::use_on_device(&managed, || false).await.is_err());
+    assert!(onboarding::use_on_device(&managed).await.is_err());
     assert_eq!(choices(&managed).await, ["", "", "ollama", ""]);
     managed.shutdown().await.unwrap();
 
@@ -2159,11 +2146,7 @@ async fn onboarding_on_device_choice_saves_apple_speech_and_intelligence_unless_
         "true",
     )
     .await;
-    assert!(
-        onboarding::use_on_device(&disabled, || false)
-            .await
-            .is_err()
-    );
+    assert!(onboarding::use_on_device(&disabled).await.is_err());
     assert_eq!(choices(&disabled).await, ["", "", "", ""]);
     disabled.shutdown().await.unwrap();
 }

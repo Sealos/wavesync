@@ -1,20 +1,16 @@
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
 use desktop_runtime::{CancellationToken, RuntimeHandle, ServiceError};
-use gpui::{Context, EventEmitter, Global, ScrollHandle, SharedString, Subscription, Task, Window};
+use gpui::{Context, EventEmitter, Global, ScrollHandle, Subscription, Task, Window};
 
 use super::{
-    Access, ConnectAction, OnDevice, Permission, PermissionAction, Step, TrialPhase,
-    TrialStartOutcome, bgm::Bgm, connect_action, is_switchable_account, next, permission_action,
-    permissions_complete, steps, trial_decision,
+    Access, OnDevice, Permission, PermissionAction, Step, bgm::Bgm, next, permission_action,
+    permissions_complete, steps,
 };
 use crate::{
     contracts::ProductEvent,
-    product::{
-        cloud::{AutoTrialHold, CloudServices, hold_auto_trial},
-        services::{
-            Action, Mutation, Operation, Outcome, ProductServices, Request, Scope, Surface,
-        },
+    product::services::{
+        Action, Mutation, Operation, Outcome, ProductServices, Request, Scope, Surface,
     },
     workspace::calendar_sidebar::{self, CalendarRow},
 };
@@ -34,21 +30,11 @@ pub struct State {
     pub accessibility: Access,
     pub calendar: Access,
     pub pending: Option<Permission>,
-    pub signed_in: bool,
     pub skipped_login: bool,
-    pub signing_in: bool,
-    pub switching_account: bool,
-    pub switch_failed: bool,
-    pub trial: Option<TrialPhase>,
     pub on_device: Option<OnDevice>,
     pub enabled_calendars: usize,
     pub calendars: Vec<CalendarRow>,
-    pub google_connected: bool,
-    pub outlook_connected: bool,
-    pub calendar_opening: Option<&'static str>,
     pub troubleshooting: bool,
-    pub imported: Option<SharedString>,
-    pub importing: bool,
     pub finishing: bool,
     pub finish_failed: bool,
     pub muted: bool,
@@ -64,7 +50,6 @@ impl Global for OnboardingPreview {}
 
 pub struct OnboardingView {
     services: Arc<dyn ProductServices>,
-    cloud: Option<CloudServices>,
     runtime: RuntimeHandle,
     steps: &'static [Step],
     current: Step,
@@ -72,14 +57,7 @@ pub struct OnboardingView {
     permission_request: Option<Task<()>>,
     state: State,
     live: bool,
-    account_id: Option<Arc<str>>,
-    checked_account_id: Option<Arc<str>>,
-    kept_personal: bool,
-    trial_generation: u64,
-    trial_hold: Option<AutoTrialHold>,
     requested: HashSet<Permission>,
-    imports_open: bool,
-    import_menu: bool,
     troubleshooting_actions: bool,
     bgm: Option<Bgm>,
     scroll: ScrollHandle,
@@ -91,7 +69,6 @@ impl EventEmitter<ProductEvent> for OnboardingView {}
 impl OnboardingView {
     pub fn new(
         services: Arc<dyn ProductServices>,
-        cloud: Option<CloudServices>,
         runtime: RuntimeHandle,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -100,7 +77,6 @@ impl OnboardingView {
         let live = !cx.has_global::<OnboardingPreview>();
         let mut this = Self {
             services,
-            cloud,
             runtime,
             steps,
             current: steps[0],
@@ -108,14 +84,7 @@ impl OnboardingView {
             permission_request: None,
             state: State::default(),
             live,
-            account_id: None,
-            checked_account_id: None,
-            kept_personal: false,
-            trial_generation: 0,
-            trial_hold: None,
             requested: HashSet::new(),
-            imports_open: false,
-            import_menu: false,
             troubleshooting_actions: false,
             bgm: None,
             scroll: ScrollHandle::new(),
@@ -133,10 +102,6 @@ impl OnboardingView {
                         this.refresh_calendars(cx);
                     }
                 }));
-            this.account_id = this.account();
-            this.state.signed_in = this.account_id.is_some();
-            this.sync_trial_hold(cx);
-            this.watch_identity(cx);
             this.refresh_permissions(cx);
             this.refresh_calendars(cx);
             this.check_on_device(cx);
@@ -158,18 +123,9 @@ impl OnboardingView {
         cx.notify();
     }
 
-    fn account(&self) -> Option<Arc<str>> {
-        self.cloud
-            .as_ref()
-            .and_then(|cloud| cloud.auth_provider().identity().account_id)
-    }
-
     fn request(&self) -> Request {
         Request {
-            scope: Scope {
-                account_id: self.account(),
-                ..Scope::default()
-            },
+            scope: Scope::default(),
             generation: 0,
             cancel: CancellationToken::new(),
         }
@@ -226,30 +182,13 @@ impl OnboardingView {
         self.step_next(cx);
     }
 
-    fn sync_trial_hold(&mut self, cx: &mut Context<Self>) {
-        if self.live && self.current == Step::Login {
-            if self.trial_hold.is_none() {
-                self.trial_hold = Some(hold_auto_trial());
-            }
-        } else if self.trial_hold.take().is_some()
-            && self.state.signed_in
-            && let Some(cloud) = &self.cloud
-        {
-            cloud.publish_account(cx);
-        }
-    }
-
     fn go_to(&mut self, step: Step, cx: &mut Context<Self>) {
-        if self.current != step {
-            self.trial_generation += 1;
-            if self.current == Step::Permissions {
-                self.permission_refresh = None;
-                self.permission_request = None;
-                self.state.pending = None;
-            }
+        if self.current != step && self.current == Step::Permissions {
+            self.permission_refresh = None;
+            self.permission_request = None;
+            self.state.pending = None;
         }
         self.current = step;
-        self.sync_trial_hold(cx);
         if self.live {
             Self::track_step_event("onboarding_step_viewed", step);
         }
@@ -283,10 +222,6 @@ impl OnboardingView {
             )
         {
             self.advance(cx);
-            return;
-        }
-        if self.current == Step::Login && self.state.signed_in && self.state.trial.is_none() {
-            self.start_trial(cx);
         }
     }
 
@@ -332,41 +267,10 @@ impl OnboardingView {
         self.state.on_device = Some(OnDevice::Preparing(None));
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
-            let signed_in = |this: &gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-                let signed_in = this.update(cx, |this, cx| {
-                    let signed_in = this.state.signed_in || this.account().is_some();
-                    if signed_in {
-                        this.state.on_device = Some(OnDevice::Offered);
-                        cx.notify();
-                    }
-                    signed_in
-                });
-                signed_in.unwrap_or(true)
-            };
             let mut started = false;
             let result = loop {
-                if signed_in(&this, cx) {
-                    return;
-                }
                 match super::prepare_apple_speech(&runtime, started).await {
-                    Ok(None) => {
-                        let Ok(cloud) = this.update(cx, |this, _| this.cloud.clone()) else {
-                            return;
-                        };
-                        let account = move || {
-                            cloud.is_some_and(|cloud| {
-                                cloud.auth_provider().identity().account_id.is_some()
-                            })
-                        };
-                        match super::use_on_device(&runtime, account).await {
-                            Ok(true) => break Ok(()),
-                            Ok(false) => {
-                                signed_in(&this, cx);
-                                return;
-                            }
-                            Err(error) => break Err(error),
-                        }
-                    }
+                    Ok(None) => break super::use_on_device(&runtime).await,
                     Ok(Some(progress)) => {
                         started = true;
                         let _ = this.update(cx, |this, cx| {
@@ -382,7 +286,7 @@ impl OnboardingView {
                 match result {
                     Ok(()) => {
                         this.state.on_device = Some(OnDevice::Chosen);
-                        if this.current == Step::Login && !this.state.signed_in {
+                        if this.current == Step::Login {
                             this.skip(true, cx);
                         }
                     }
@@ -554,283 +458,6 @@ impl OnboardingView {
         }));
     }
 
-    fn watch_identity(&mut self, cx: &mut Context<Self>) {
-        let Some(cloud) = self.cloud.clone() else {
-            return;
-        };
-        let mut identities = cloud.auth_provider().identities();
-        cx.spawn(async move |this, cx| {
-            while identities.changed().await.is_ok() {
-                let account_id = identities.borrow_and_update().account_id.clone();
-                let alive = this.update(cx, |this, cx| {
-                    if this.account_id != account_id {
-                        this.trial_generation += 1;
-                        this.account_id = account_id.clone();
-                        this.checked_account_id = None;
-                        this.state.signed_in = account_id.is_some();
-                        this.state.trial = None;
-                        this.state.switching_account = false;
-                        this.state.switch_failed = false;
-                        this.kept_personal = false;
-                        this.after_change(cx);
-                        cx.notify();
-                    }
-                });
-                if alive.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-    }
-
-    fn sign_in(&mut self, cx: &mut Context<Self>) {
-        if !self.live || self.state.signing_in {
-            return;
-        }
-        crate::telemetry::track(
-            "auth_started",
-            &[
-                ("entry_point", serde_json::json!("desktop_onboarding")),
-                ("method", serde_json::json!("browser_handoff")),
-            ],
-        );
-        self.state.signing_in = true;
-        self.state.switch_failed = false;
-        let job = self.perform(Surface::Account, Action::SignIn, None, &[]);
-        cx.spawn(async move |this, cx| {
-            let result = job.await;
-            let _ = this.update(cx, |this, cx| {
-                this.state.signing_in = false;
-                if let Err(error) = result {
-                    if !matches!(error, ServiceError::Cancelled) {
-                        let [failure_stage, error_code, retryable, attempt] =
-                            crate::telemetry::failure_properties(&error, "open_browser");
-                        crate::telemetry::track(
-                            "auth_failed",
-                            &[
-                                ("entry_point", serde_json::json!("desktop_onboarding")),
-                                ("method", serde_json::json!("browser_handoff")),
-                                failure_stage,
-                                error_code,
-                                retryable,
-                                attempt,
-                            ],
-                        );
-                    }
-                    this.fail(error, cx);
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
-    }
-
-    fn start_trial(&mut self, cx: &mut Context<Self>) {
-        let Some(cloud) = self.cloud.clone() else {
-            return;
-        };
-        if self.account().is_none() {
-            return;
-        }
-        self.trial_generation += 1;
-        let generation = self.trial_generation;
-        let kept_personal = self.kept_personal;
-        self.state.trial = Some(TrialPhase::Checking);
-        cx.spawn(async move |this, cx| {
-            let (checked_account, phase) = match cloud.trial_check().await {
-                Ok(check) => {
-                    let switchable =
-                        is_switchable_account(&check.account_id, check.created_at.as_deref());
-                    let phase = trial_decision(
-                        check.billing,
-                        check.eligibility,
-                        switchable,
-                        kept_personal,
-                        check.email,
-                    );
-                    (Some(check.account_id), phase)
-                }
-                Err(error) => {
-                    if !matches!(error, ServiceError::Cancelled) {
-                        let [failure_stage, error_code, retryable, attempt] =
-                            crate::telemetry::failure_properties(&error, "decision");
-                        crate::telemetry::track(
-                            "trial_flow_client_error",
-                            &[failure_stage, error_code, retryable, attempt],
-                        );
-                        crate::telemetry::capture_operational_error(
-                            "onboarding_trial",
-                            Some("decision"),
-                            &error.to_string(),
-                            Some("anarlog"),
-                            None,
-                        );
-                    }
-                    (None, TrialPhase::Failed)
-                }
-            };
-            match &phase {
-                TrialPhase::AlreadyPaid => {
-                    crate::telemetry::track(
-                        "trial_flow_skipped",
-                        &[("reason", serde_json::json!("already_paid"))],
-                    );
-                }
-                TrialPhase::AlreadyTrialing => {
-                    crate::telemetry::track(
-                        "trial_flow_skipped",
-                        &[("reason", serde_json::json!("already_trialing"))],
-                    );
-                }
-                _ => {}
-            }
-            let current = this
-                .update(cx, |this, cx| {
-                    if this.trial_generation != generation {
-                        return false;
-                    }
-                    this.checked_account_id = checked_account.clone();
-                    this.state.trial = Some(phase.clone());
-                    cx.notify();
-                    true
-                })
-                .unwrap_or(false);
-            if !current {
-                return;
-            }
-            if phase == TrialPhase::Starting
-                && let Some(account_id) = checked_account
-            {
-                let _ = this.update(cx, |this, cx| {
-                    this.begin_trial_start(generation, account_id, cx)
-                });
-                return;
-            }
-            if let Some(delay) = phase.continue_after_ms() {
-                cx.background_executor()
-                    .timer(Duration::from_millis(delay))
-                    .await;
-                let _ = this.update(cx, |this, cx| {
-                    if this.trial_generation == generation && this.current == Step::Login {
-                        this.advance(cx);
-                    }
-                });
-            }
-        })
-        .detach();
-    }
-
-    fn begin_trial_start(&mut self, generation: u64, account_id: Arc<str>, cx: &mut Context<Self>) {
-        let Some(cloud) = self.cloud.clone() else {
-            return;
-        };
-        cx.spawn(async move |this, cx| {
-            let phase = match cloud.start_onboarding_trial(account_id).await {
-                Ok(TrialStartOutcome::Started { trial_days, .. }) => {
-                    TrialPhase::Started { days: trial_days }
-                }
-                Ok(TrialStartOutcome::NotEligible) => TrialPhase::NotEligible,
-                Err(error) => {
-                    if !matches!(error, ServiceError::Cancelled) {
-                        let [failure_stage, error_code, retryable, attempt] =
-                            crate::telemetry::failure_properties(&error, "start_trial");
-                        crate::telemetry::track(
-                            "trial_flow_client_error",
-                            &[failure_stage, error_code, retryable, attempt],
-                        );
-                        crate::telemetry::capture_operational_error(
-                            "onboarding_trial",
-                            Some("start_trial"),
-                            &error.to_string(),
-                            Some("anarlog"),
-                            None,
-                        );
-                    }
-                    TrialPhase::Failed
-                }
-            };
-            let current = this
-                .update(cx, |this, cx| {
-                    if this.trial_generation != generation {
-                        return false;
-                    }
-                    if matches!(phase, TrialPhase::Started { .. }) {
-                        cloud.publish_account(cx);
-                    }
-                    this.state.trial = Some(phase.clone());
-                    cx.notify();
-                    true
-                })
-                .unwrap_or(false);
-            if !current {
-                return;
-            }
-            if let Some(delay) = phase.continue_after_ms() {
-                cx.background_executor()
-                    .timer(Duration::from_millis(delay))
-                    .await;
-                let _ = this.update(cx, |this, cx| {
-                    if this.trial_generation == generation && this.current == Step::Login {
-                        this.advance(cx);
-                    }
-                });
-            }
-        })
-        .detach();
-    }
-
-    pub(super) fn keep_personal_trial(&mut self, cx: &mut Context<Self>) {
-        if !self.live || self.state.switching_account {
-            return;
-        }
-        let Some(account_id) = self.checked_account_id.clone().or_else(|| self.account()) else {
-            return;
-        };
-        crate::telemetry::track("trial_offer_kept_personal_email", &[]);
-        self.kept_personal = true;
-        self.state.switch_failed = false;
-        self.trial_generation += 1;
-        let generation = self.trial_generation;
-        self.state.trial = Some(TrialPhase::Starting);
-        cx.notify();
-        self.begin_trial_start(generation, account_id, cx);
-    }
-
-    pub(super) fn switch_to_work_email(&mut self, cx: &mut Context<Self>) {
-        if !self.live || self.state.switching_account {
-            return;
-        }
-        let Some(cloud) = self.cloud.clone() else {
-            return;
-        };
-        crate::telemetry::track("trial_offer_switch_to_work_email", &[]);
-        self.state.switching_account = true;
-        self.state.switch_failed = false;
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            let result = cloud.switch_to_work_email().await;
-            let _ = this.update(cx, |this, cx| {
-                this.state.switching_account = false;
-                if let Err(error) = result {
-                    if !matches!(error, ServiceError::Cancelled) {
-                        crate::telemetry::capture_operational_error(
-                            "onboarding_trial",
-                            Some("switch_to_work_email"),
-                            &error.to_string(),
-                            Some("anarlog"),
-                            None,
-                        );
-                    }
-                    this.state.switch_failed = true;
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     fn refresh_calendars(&mut self, cx: &mut Context<Self>) {
         if !self.live {
             return;
@@ -851,9 +478,6 @@ impl OnboardingView {
                     let calendars = calendar_sidebar::rows(&rows);
                     this.state.enabled_calendars =
                         calendars.iter().filter(|row| row.enabled).count();
-                    let has = |name: &str| calendars.iter().any(|row| &*row.provider == name);
-                    this.state.google_connected = has("google");
-                    this.state.outlook_connected = has("outlook");
                     this.state.calendars = calendars;
                     cx.notify();
                 }
@@ -953,90 +577,6 @@ impl OnboardingView {
             }
         })
         .detach();
-    }
-
-    fn connect_provider(&mut self, provider: &'static str, cx: &mut Context<Self>) {
-        if !self.live {
-            return;
-        }
-        match connect_action(self.state.signed_in, self.state.calendar_opening.is_some()) {
-            ConnectAction::SignIn => {
-                self.go_to(Step::Login, cx);
-                self.sign_in(cx);
-            }
-            ConnectAction::Ignore => {}
-            ConnectAction::Connect => {
-                self.state.calendar_opening = Some(provider);
-                let job = self.perform(
-                    Surface::Calendar,
-                    Action::ConnectCalendar,
-                    Some(provider),
-                    &[],
-                );
-                cx.spawn(async move |this, cx| {
-                    let result = job.await;
-                    let _ = this.update(cx, |this, cx| {
-                        this.state.calendar_opening = None;
-                        if let Err(error) = result {
-                            this.fail(error, cx);
-                        }
-                        this.refresh_calendars(cx);
-                        cx.notify();
-                    });
-                })
-                .detach();
-                cx.notify();
-            }
-        }
-    }
-
-    fn connect_import(&mut self, cx: &mut Context<Self>) {
-        if !self.live {
-            return;
-        }
-        if !self.state.signed_in {
-            self.sign_in(cx);
-            return;
-        }
-        let job = self.perform(
-            Surface::Imports,
-            Action::ConnectImport,
-            Some("google-meet"),
-            &[],
-        );
-        cx.spawn(async move |this, cx| {
-            if let Err(error) = job.await {
-                let _ = this.update(cx, |this, cx| this.fail(error, cx));
-            }
-        })
-        .detach();
-    }
-
-    fn import_files(&mut self, cx: &mut Context<Self>) {
-        self.import_menu = false;
-        if !self.live || self.state.importing {
-            cx.notify();
-            return;
-        }
-        self.state.importing = true;
-        let job = self.perform(Surface::Imports, Action::ImportFiles, None, &[]);
-        cx.spawn(async move |this, cx| {
-            let result = job.await;
-            let _ = this.update(cx, |this, cx| {
-                this.state.importing = false;
-                match result {
-                    Ok(_) => {
-                        this.imports_open = true;
-                        this.state.imported = Some("Meetings imported".into());
-                    }
-                    Err(ServiceError::Cancelled) => {}
-                    Err(error) => this.fail(error, cx),
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-        cx.notify();
     }
 
     fn finish(&mut self, cx: &mut Context<Self>) {
