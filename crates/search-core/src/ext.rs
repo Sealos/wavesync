@@ -596,9 +596,12 @@ impl IndexState {
             let mut tie_overflow = false;
             if top_docs.len() == request.limit
                 && count > request.limit
-                && let Some((boundary_ts, _)) = top_docs.last().copied()
+                && let Some((Some(boundary_ts), _)) = top_docs.last().copied()
             {
-                let boundary_in_top = top_docs.iter().filter(|(ts, _)| *ts == boundary_ts).count();
+                let boundary_in_top = top_docs
+                    .iter()
+                    .filter(|(ts, _)| *ts == Some(boundary_ts))
+                    .count();
                 if let Some(eq_query) = build_created_at_range_query(
                     fields.created_at,
                     &CreatedAtFilter {
@@ -614,7 +617,7 @@ impl IndexState {
                     if boundary_total > boundary_in_top {
                         tie_overflow = true;
                         for (ts, doc_address) in &top_docs {
-                            if *ts > boundary_ts {
+                            if *ts > Some(boundary_ts) {
                                 let retrieved_doc: TantivyDocument = searcher.doc(*doc_address)?;
                                 if let Some(hit) = make_hit(1.0, &retrieved_doc) {
                                     hits.push(hit);
@@ -623,7 +626,7 @@ impl IndexState {
                         }
                         let boundary_docs = searcher.search(
                             &boundary_query,
-                            &TopDocs::with_limit(boundary_total.min(100_000)),
+                            &TopDocs::with_limit(boundary_total.min(100_000)).order_by_score(),
                         )?;
                         let mut boundary_hits = Vec::with_capacity(boundary_docs.len());
                         for (_, doc_address) in boundary_docs {
@@ -660,7 +663,7 @@ impl IndexState {
 
         let (top_docs, count) = searcher.search(
             &combined_query,
-            &(TopDocs::with_limit(request.limit), Count),
+            &(TopDocs::with_limit(request.limit).order_by_score(), Count),
         )?;
 
         let mut hits = Vec::with_capacity(top_docs.len());

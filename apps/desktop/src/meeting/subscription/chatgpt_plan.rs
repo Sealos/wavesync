@@ -427,11 +427,11 @@ async fn verify_id_token(
         key[name]
             .as_str()
             .and_then(|value| URL_SAFE_NO_PAD.decode(value).ok())
-            .map(|bytes| rsa::BigUint::from_bytes_be(&bytes))
+            .map(|bytes| rsa::BoxedUint::from_be_slice_vartime(&bytes))
     };
     let public_key = component("n")
         .zip(component("e"))
-        .and_then(|(n, e)| rsa::RsaPublicKey::new(n, e).ok())
+        .and_then(|(n, e)| rsa::PublicKey::new(n, e).ok())
         .ok_or_else(rejected)?;
     let signature = URL_SAFE_NO_PAD
         .decode(signature)
@@ -667,10 +667,12 @@ pub(crate) mod test_support {
         matchers::{method, path},
     };
 
-    fn key() -> rsa::RsaPrivateKey {
-        let hex =
-            |parts: &[&str]| rsa::BigUint::parse_bytes(parts.concat().as_bytes(), 16).unwrap();
-        rsa::RsaPrivateKey::from_components(
+    fn key() -> rsa::PrivateKey {
+        let hex = |parts: &[&str]| {
+            let digits = parts.concat();
+            rsa::BoxedUint::from_be_hex(&digits, digits.len() as u32 * 4).unwrap()
+        };
+        rsa::PrivateKey::from_components(
             hex(&[
                 "ab6fa84f88c9807a458b7ba7662cfdde0a7918f79a601e3f0e2f2b042fe5465b",
                 "95d4b84df4147a5496cdf4fda899b79566ebc36ccdeff4b576b8b774add86d24",
@@ -681,7 +683,7 @@ pub(crate) mod test_support {
                 "e7c236947a105a2c2791b80b80a3a72bfc52b9bb0352daf4a5e9ffcf1428d9a0",
                 "4c848b2d2323ef84eb90ddcf3d6f6f0818cfe21cbfdc61f2c7baba44e9a19aa9",
             ]),
-            rsa::BigUint::from(65_537u32),
+            rsa::BoxedUint::from(65_537u32),
             hex(&[
                 "131630de7e03b52ea7cc823d5e7656e36036204dfcdd83b0908336de55f8c84f",
                 "0d0cec621d71243783bcb57082536ee98ed663e11ac282f3ab1ea0aa386ab6a8",
@@ -727,8 +729,8 @@ pub(crate) mod test_support {
                 "keys": [{
                     "kty": "RSA",
                     "kid": "test-key",
-                    "n": URL_SAFE_NO_PAD.encode(public.n().to_bytes_be()),
-                    "e": URL_SAFE_NO_PAD.encode(public.e().to_bytes_be()),
+                    "n": URL_SAFE_NO_PAD.encode(public.n_bytes()),
+                    "e": URL_SAFE_NO_PAD.encode(public.e_bytes()),
                 }]
             })))
             .mount(server)
