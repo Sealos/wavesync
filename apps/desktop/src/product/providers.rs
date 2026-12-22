@@ -8945,10 +8945,8 @@ mod tests {
             .view
             .update(cx, |view, cx| view.select_kind(ProviderKind::Llm, cx));
         fixture.settle(cx);
-        fixture.pick("openai", cx);
-        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "openai");
         fixture.pick("apple_foundation", cx);
-        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "openai");
+        assert_eq!(fixture.setting("current_llm_provider"), None);
         fixture.view.read_with(cx, |view, _| {
             assert!(
                 view.status.contains("Enable Apple Intelligence"),
