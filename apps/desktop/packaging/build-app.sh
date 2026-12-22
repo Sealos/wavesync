@@ -112,6 +112,9 @@ PY
 # No hardened runtime: only notarization needs it, and without a Team ID its library validation
 # stops the app from loading its own cloudsync.dylib.
 identity="${APPLE_SIGNING_IDENTITY:--}"
+if [[ "$identity" == "-" ]]; then
+  echo "warning: signing ad-hoc because APPLE_SIGNING_IDENTITY is unset; macOS will ask for permissions again after each rebuild" >&2
+fi
 for library in "$app"/Contents/Frameworks/*.dylib; do
   codesign --force --sign "$identity" "$library"
 done
