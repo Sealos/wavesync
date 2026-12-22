@@ -239,12 +239,10 @@ mod tests {
         for (identifier, expected) in [
             (
                 "app.wavesync.dev",
-                vec![
-                    (
-                        "app.wavesync.dev.secure-store".to_string(),
-                        "provider:deepgram".to_string(),
-                    ),
-                ],
+                vec![(
+                    "app.wavesync.dev.secure-store".to_string(),
+                    "provider:deepgram".to_string(),
+                )],
             ),
             ("com.example.app", vec![]),
         ] {
@@ -269,12 +267,10 @@ mod tests {
                 "app.wavesync.dev",
                 "app.wavesync.dev.secure-store",
                 "v2:ai-provider-api-keys:llm:openai",
-                &[
-                    (
-                        "app.wavesync.dev.secure-store",
-                        "ai-provider-api-keys:llm:openai",
-                    ),
-                ][..],
+                &[(
+                    "app.wavesync.dev.secure-store",
+                    "ai-provider-api-keys:llm:openai",
+                )][..],
             ),
             (
                 "app.wavesync.staging",

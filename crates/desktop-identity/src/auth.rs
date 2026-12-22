@@ -185,11 +185,7 @@ mod test {
                 "app.wavesync.stable/auth.json",
             ),
         ] {
-            let locations = Locations::resolve_in(
-                data.path(),
-                local.path(),
-                channel.identifier(),
-            );
+            let locations = Locations::resolve_in(data.path(), local.path(), channel.identifier());
             let paths = AuthPaths::new(&locations);
             assert_eq!(paths.current, local.path().join(current), "{channel:?}");
             assert_eq!(paths.legacy, data.path().join(legacy), "{channel:?}");

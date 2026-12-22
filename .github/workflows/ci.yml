@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ["docs/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # Runners have little disk space, and nobody debugs these builds.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+
+jobs:
+  lint:
+    name: Format and lint
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - run: cargo fmt --all --check
+      - run: cargo fmt --all --check
+        working-directory: apps/desktop
+      - name: Packaging script tests
+        run: python3 -m unittest discover -s apps/desktop/packaging
+      - name: Install the Metal Toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - run: cargo clippy --locked --workspace --all-targets --no-deps -- -D warnings
+        working-directory: apps/desktop
+
+  app-tests:
+    name: App tests
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Install the Metal Toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
+        with:
+          tool: cargo-nextest@0.9.152
+      - run: cargo nextest run --locked --workspace --no-fail-fast --profile ci
+        working-directory: apps/desktop
+
+  crate-tests:
+    name: Shared crate tests
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      # These need audio hardware, a downloaded model, a cloud database or a desktop session.
+      EXCLUDED: >-
+        aec am audio audio-device bundle db-core device-monitor frontmatter host local-llm-core
+        notification-linux notification-macos notification-windows onnx pyannote-local tcc
+        transcribe-whisper-local vad vad-masking whisper whisper-local whisper-local-model
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Install the Metal Toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+      - name: Test
+        run: |
+          excludes=()
+          for crate in $EXCLUDED; do excludes+=(--exclude "$crate"); done
+          cargo test --locked --workspace --no-fail-fast "${excludes[@]}"
+
+  package:
+    name: Build Wavesync.app
+    if: github.event_name != 'pull_request'
+    runs-on: macos-26
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install
+      - name: Install the Metal Toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: apps/desktop
+      - run: apps/desktop/packaging/build-app.sh
+      - name: Check the app
+        run: |
+          app=apps/desktop/target/Wavesync.app
+          codesign --verify --deep --strict "$app"
+          "$app/Contents/MacOS/wavesync" --print-package | tee package.json
+          python3 -c 'import json; assert json.load(open("package.json"))["channel"] == "stable"'

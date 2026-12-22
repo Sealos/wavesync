@@ -30,11 +30,7 @@ impl Locations {
         ))
     }
 
-    pub fn resolve_in(
-        data_dir: &Path,
-        data_local_dir: &Path,
-        identifier: &str,
-    ) -> Self {
+    pub fn resolve_in(data_dir: &Path, data_local_dir: &Path, identifier: &str) -> Self {
         Self {
             identifier: identifier.to_string(),
             base: compute_default_base_in(data_dir, identifier),
@@ -172,11 +168,7 @@ mod tests {
                 "app.wavesync.stable",
             ),
         ] {
-            let locations = Locations::resolve_in(
-                data.path(),
-                local.path(),
-                channel.identifier(),
-            );
+            let locations = Locations::resolve_in(data.path(), local.path(), channel.identifier());
             assert_eq!(locations.identifier, channel.identifier());
             assert_eq!(relative(data.path(), &locations.base), base, "{channel:?}");
             assert_eq!(
@@ -222,11 +214,7 @@ mod tests {
             assert!(resolved_data.ends_with(identifier));
             assert!(resolved_cache.ends_with(identifier));
 
-            let locations = Locations::resolve_in(
-                data.path(),
-                local.path(),
-                identifier,
-            );
+            let locations = Locations::resolve_in(data.path(), local.path(), identifier);
             assert_eq!(locations.app_data_dir(), Some(resolved_data));
             assert_eq!(locations.app_cache_dir(), Some(resolved_cache));
         }

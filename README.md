@@ -50,3 +50,9 @@ Copied, not forked, from [fastrepl/anarlog](https://github.com/fastrepl/anarlog)
 `cff3724a82723568f7f844eae2932db172a17ad1` (22 December 2026), under the MIT license in [LICENSE](LICENSE). Upstream's
 commercially licensed `enterprise/` folder was not copied. Many internal crate and module names still say `anlg` or
 `anarlog`, which makes it easier to port later upstream fixes by hand.
+
+## Checks
+
+[GitHub Actions](.github/workflows/ci.yml) runs on every pull request and every push to `master`: formatting, Clippy, the
+app tests and the shared crate tests. Pushes to `master` also build `Wavesync.app`. Tests that need audio hardware, a
+downloaded model or a cloud database are left out.

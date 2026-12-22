@@ -190,15 +190,10 @@ class ConfigAndGeneratorTests(unittest.TestCase):
     def test_load_config_merges_gpui_configs_without_tauri_or_cabinsketch(self):
         arm_stable = bundle.load_config("stable", "aarch64-apple-darwin")
         self.assertEqual(arm_stable["productName"], "Wavesync")
-        self.assertEqual(arm_stable["mainBinaryName"], "anarlog")
+        self.assertEqual(arm_stable["mainBinaryName"], "wavesync")
         self.assertEqual(arm_stable["identifier"], "app.wavesync.stable")
-        self.assertEqual(bundle.deep_link_schemes(arm_stable), ["anarlog", "hyprnote"])
-        self.assertEqual(
-            arm_stable["updater"]["endpoints"],
-            [
-                "https://desktop.anarlog.so/update/{{target}}-{{arch}}/{{current_version}}?channel=stable"
-            ],
-        )
+        self.assertEqual(bundle.deep_link_schemes(arm_stable), ["wavesync"])
+        self.assertNotIn("updater", arm_stable, "no build may update itself")
         self.assertNotIn(
             "CabinSketch-Regular.ttf", arm_stable["bundle"]["resources"].values()
         )
@@ -236,7 +231,7 @@ class ConfigAndGeneratorTests(unittest.TestCase):
         config = bundle.load_config("stable", "aarch64-apple-darwin")
         info = bundle.build_macos_info_plist(config, "2.1.0")
         self.assertEqual(info["CFBundleIdentifier"], "app.wavesync.stable")
-        self.assertEqual(info["CFBundleExecutable"], "anarlog")
+        self.assertEqual(info["CFBundleExecutable"], "wavesync")
         self.assertEqual(info["CFBundleName"], "Wavesync")
         self.assertEqual(info["CFBundleDisplayName"], "Wavesync")
         self.assertEqual(info["CFBundleShortVersionString"], "2.1.0")
@@ -244,25 +239,25 @@ class ConfigAndGeneratorTests(unittest.TestCase):
         self.assertEqual(info["LSMinimumSystemVersion"], "15.0")
         self.assertEqual(
             info["CFBundleURLTypes"][0]["CFBundleURLSchemes"],
-            ["anarlog", "hyprnote"],
+            ["wavesync"],
         )
         self.assertNotIn("LSUIElement", info)
 
     def test_render_linux_desktop_entry_and_deb_control(self):
         config = bundle.load_config("stable", "x86_64-unknown-linux-gnu")
         deb_desktop = bundle.render_linux_desktop_entry(config, "deb")
-        self.assertIn("Exec=/usr/bin/anarlog %u\n", deb_desktop)
-        self.assertIn("StartupWMClass=anarlog", deb_desktop)
+        self.assertIn("Exec=/usr/bin/wavesync %u\n", deb_desktop)
+        self.assertIn("StartupWMClass=wavesync", deb_desktop)
         self.assertIn(
-            "MimeType=x-scheme-handler/anarlog;x-scheme-handler/hyprnote;", deb_desktop
+            "MimeType=x-scheme-handler/wavesync;", deb_desktop
         )
 
         appimage_desktop = bundle.render_linux_desktop_entry(config, "appimage")
-        self.assertIn("Exec=anarlog %u\n", appimage_desktop)
-        self.assertNotIn("Exec=/usr/bin/anarlog", appimage_desktop)
-        self.assertIn("StartupWMClass=anarlog", appimage_desktop)
+        self.assertIn("Exec=wavesync %u\n", appimage_desktop)
+        self.assertNotIn("Exec=/usr/bin/wavesync", appimage_desktop)
+        self.assertIn("StartupWMClass=wavesync", appimage_desktop)
         self.assertIn(
-            "MimeType=x-scheme-handler/anarlog;x-scheme-handler/hyprnote;",
+            "MimeType=x-scheme-handler/wavesync;",
             appimage_desktop,
         )
 
@@ -270,7 +265,7 @@ class ConfigAndGeneratorTests(unittest.TestCase):
             bundle.render_linux_desktop_entry(config, "rpm")
 
         control = bundle.render_deb_control(config, "2.1.0", "amd64", 42000)
-        self.assertIn("Package: anarlog\n", control)
+        self.assertIn("Package: wavesync\n", control)
         self.assertIn("Version: 2.1.0\n", control)
         self.assertIn("Architecture: amd64\n", control)
         self.assertIn("Provides: char\n", control)
@@ -295,10 +290,9 @@ class ConfigAndGeneratorTests(unittest.TestCase):
             '${GetOptions} $R0 "/R" $R1',
             '${GetOptions} $R0 "/UPDATE" $R1',
             '${GetOptions} $R0 "/ARGS" $R1',
-            'taskkill /F /IM "anarlog.exe"',
+            'taskkill /F /IM "wavesync.exe"',
             '"Wavesync is running. Select OK to close it and continue." /SD IDOK IDOK close_app',
-            'WriteRegStr HKCU "Software\\Classes\\anarlog" "URL Protocol" ""',
-            'WriteRegStr HKCU "Software\\Classes\\hyprnote" "URL Protocol" ""',
+            'WriteRegStr HKCU "Software\\Classes\\wavesync" "URL Protocol" ""',
             'WriteUninstaller "$INSTDIR\\uninstall.exe"',
         ):
             self.assertIn(expected, script)
