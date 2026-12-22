@@ -24,10 +24,10 @@ use tokio::sync::{mpsc, oneshot};
 use super::model::{Retention, TranscriptionError, failure};
 use super::persistence::{PersistenceGroup, PersistenceLease, PersistenceRetirer};
 use super::recovery::{
-    CaptureTarget, Recovery, RecoveryResolver, chunk_interval, delete_transcribed,
-    ensure_transcript_ready, has_inherited_recovery_audio, parse_chunk_name,
-    parse_inherited_target, protected_archive_sessions, release, remove_delete_on_stop,
-    resolve_chunk_target, target_marker,
+    AWAITING_MODEL, CaptureTarget, Recovery, RecoveryResolver, chunk_interval, clear_awaited_audio,
+    delete_transcribed, ensure_transcript_ready, has_inherited_recovery_audio, mark_awaiting_model,
+    parse_chunk_name, parse_inherited_target, protected_archive_sessions, release,
+    remove_delete_on_stop, resolve_chunk_target, stop_awaiting_model, target_marker,
 };
 use super::retention::{Activities, Activity, session_directory};
 use super::store::{TranscriptStore, statement, string};
@@ -4031,6 +4031,12 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
 
     #[tokio::test]
     async fn a_live_transcript_with_gaps_keeps_its_audio_until_the_batch_model_fills_them() {
+        for exits_early in [false, true] {
+            live_transcript_with_gaps(exits_early).await;
+        }
+    }
+
+    async fn live_transcript_with_gaps(exits_early: bool) {
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("live-gaps.sqlite"),
@@ -4082,6 +4088,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         let chunk = {
             let mut state = state.lock().unwrap();
             state.events = Some(events);
+            state.exit_after_release = exits_early;
             let active = state.lifecycle.active_mut().unwrap();
             active.transcription = Transcription::Live;
             active.repair.resolver = Some(Arc::new(|_, _| {
@@ -4093,7 +4100,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         };
         std::fs::write(&chunk, b"chunk").unwrap();
 
-        handle_lifecycle(
+        let finished = handle_lifecycle(
             &runtime,
             &state,
             &meeting_router,
@@ -4105,8 +4112,31 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             },
             Some("cap-gaps".into()),
         )
-        .await
-        .unwrap();
+        .await;
+        assert!(!chunk.exists());
+        if exits_early {
+            assert!(finished.is_err());
+            drop(state);
+            let resolver: RecoveryResolver =
+                Arc::new(|_, _| Box::pin(async { Err(failure("no chunks are left")) }));
+            let recovered = super::super::recovery::recover_startup(
+                &runtime,
+                vault,
+                Activities::default(),
+                resolver,
+            )
+            .await
+            .unwrap();
+            assert!(recovered[0].result.is_ok(), "{:?}", recovered[0].result);
+            assert_eq!(
+                archive_flags(&runtime, &session).await,
+                ("processing".to_owned(), Some(1)),
+                "the gaps are only in the archive now"
+            );
+            runtime.shutdown().await.unwrap();
+            return;
+        }
+        finished.unwrap();
 
         assert_eq!(state.lock().unwrap().lifecycle.phase(), Phase::Idle);
         assert_eq!(count_prepared_rows(&runtime, &session.0).await, (0, 1));
@@ -4118,25 +4148,10 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             }
         }
         assert_eq!(incomplete, [(session.clone(), "Parakeet Batch".to_owned())]);
-        let query_id = session.0.to_string();
-        let (status, untranscribed): (String, Option<i64>) = runtime
-            .submit(move |services| async move {
-                sqlx::query_as(
-                    "SELECT json_extract(metadata_json, '$.transcript_status'),
-                            json_extract(metadata_json, '$.untranscribed_audio')
-                     FROM session_attachments
-                     WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
-                )
-                .bind(&query_id)
-                .fetch_one(services.db.pool())
-                .await
-                .map_err(failure)
-            })
-            .unwrap()
-            .receive()
-            .await
-            .unwrap();
-        assert_eq!((status.as_str(), untranscribed), ("processing", Some(1)));
+        assert_eq!(
+            archive_flags(&runtime, &session).await,
+            ("processing".to_owned(), Some(1))
+        );
         super::super::retention::cleanup(
             &runtime,
             vault,
@@ -4148,6 +4163,116 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         .unwrap();
         assert!(audio_file.exists());
         runtime.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn recording_again_clears_only_a_flag_that_was_waiting_for_the_model() {
+        for untranscribed_before in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
+                database: dir.path().join("awaiting-model.sqlite"),
+            })
+            .unwrap();
+            ready.receive().await.unwrap();
+            let session = runtime
+                .create_note("Recorded again".into())
+                .unwrap()
+                .receive()
+                .await
+                .unwrap()
+                .summary
+                .id;
+            let storage: Arc<dyn StorageRuntime> = Arc::new(DirStorage(dir.path().to_path_buf()));
+            let audio_dir = session_directory(&storage.vault_base().unwrap(), &session).unwrap();
+            std::fs::create_dir_all(&audio_dir).unwrap();
+            let audio_file = audio_dir.join("audio.wav");
+            std::fs::write(&audio_file, b"RIFF-both-recordings").unwrap();
+            super::super::upload::catalog_session_audio_file(
+                &runtime,
+                audio_file.clone(),
+                session.clone(),
+                true,
+            )
+            .await
+            .unwrap();
+            let mut previous = json!({
+                "version": 1, "sessionId": session, "transcriptId": "interrupted",
+                "retainAudio": true, "startedAt": 1000, "exactChunkStamp": true,
+                "awaitingModel": true,
+            });
+            if untranscribed_before {
+                previous["untranscribedAudio"] = json!(true);
+            }
+            let key = format!("capture_lifecycle_pending:{}", session.0);
+            runtime
+                .submit(move |services| async move {
+                    sqlx::query("INSERT INTO app_settings (id, value_json) VALUES (?, ?)")
+                        .bind(key)
+                        .bind(previous.to_string())
+                        .execute(services.db.pool())
+                        .await
+                        .map_err(failure)?;
+                    Ok(())
+                })
+                .unwrap()
+                .receive()
+                .await
+                .unwrap();
+            let (_meeting_runtime, meeting_router) = test_meeting();
+            let activities = Activities::default();
+            let state = prepare_listening_state(
+                &runtime,
+                &session,
+                audio_dir,
+                "cap-again",
+                &activities,
+                false,
+                0,
+            )
+            .await;
+            handle_lifecycle(
+                &runtime,
+                &state,
+                &meeting_router,
+                &storage,
+                SessionLifecycleEvent::Inactive {
+                    session_id: session.0.to_string(),
+                    audio_path: Some(audio_file.to_string_lossy().into_owned()),
+                    error: None,
+                },
+                Some("cap-again".into()),
+            )
+            .await
+            .unwrap();
+            let expected = if untranscribed_before {
+                ("processing".to_owned(), Some(1))
+            } else {
+                ("complete".to_owned(), None)
+            };
+            assert_eq!(archive_flags(&runtime, &session).await, expected);
+            runtime.shutdown().await.unwrap();
+        }
+    }
+
+    async fn archive_flags(runtime: &RuntimeHandle, session: &SessionId) -> (String, Option<i64>) {
+        let session = session.0.to_string();
+        runtime
+            .submit(move |services| async move {
+                sqlx::query_as(
+                    "SELECT json_extract(metadata_json, '$.transcript_status'),
+                            json_extract(metadata_json, '$.untranscribed_audio')
+                     FROM session_attachments
+                     WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
+                )
+                .bind(session)
+                .fetch_one(services.db.pool())
+                .await
+                .map_err(failure)
+            })
+            .unwrap()
+            .receive()
+            .await
+            .unwrap()
     }
 
     #[tokio::test]
@@ -7858,6 +7983,7 @@ pub(super) async fn prepare_at(
         let mut previous_marker = None;
         let mut previous_preserve = false;
         let mut previous_untranscribed = false;
+        let mut previous_awaiting_model = false;
         let mut inherited_entries = Vec::new();
         if let Some(pending) = pending.first() {
             let raw = string(pending, "value_json")?;
@@ -7869,6 +7995,7 @@ pub(super) async fn prepare_at(
                 .as_bool()
                 .unwrap_or(false);
             previous_untranscribed = previous["untranscribedAudio"].as_bool().unwrap_or(false);
+            previous_awaiting_model = previous[AWAITING_MODEL] == true;
             if previous
                 .get("inheritedCaptures")
                 .is_some_and(|value| !value.is_null() && !value.is_array())
@@ -7927,6 +8054,9 @@ pub(super) async fn prepare_at(
         }
         if audio_only || previous_untranscribed {
             marker["untranscribedAudio"] = json!(true);
+        }
+        if previous_awaiting_model {
+            marker[AWAITING_MODEL] = json!(true);
         }
         if !inherited_markers.is_empty() {
             marker["inheritedCaptures"] = json!(inherited_markers);
@@ -8535,6 +8665,7 @@ async fn finish_inner(
         };
         if settled {
             tracing::warn!("batch model not downloaded; keeping the live transcript with its gaps");
+            mark_awaiting_model(runtime, session.clone(), snapshot.transcript.clone()).await?;
             super::upload::mark_session_audio_untranscribed(runtime, session.clone()).await?;
             missing_model = Some(super::config::missing_batch_model(runtime).await.into());
             repaired = Ok(());
@@ -8582,6 +8713,9 @@ async fn finish_inner(
         let error = "Recording stopped before its audio was saved; it is kept for recovery.";
         emit_capture_finish_events(snapshot, Some(("persist", error, None)));
         return Err(FinishError::Reported(failure(error)));
+    }
+    if missing_model.is_some() {
+        stop_awaiting_model(runtime, session.clone(), snapshot.transcript.clone()).await?;
     }
     release_capture_chunks(shared, &snapshot.capture_id, true).await?;
     #[cfg(test)]
@@ -8639,6 +8773,7 @@ async fn finish_inner(
         && (validated_audio.is_some() || settles_retained_inherited)
         && !unresolved
     {
+        clear_awaited_audio(runtime, session.clone()).await?;
         super::upload::mark_session_audio_transcription_complete(runtime, session.clone()).await?;
     }
     let transcript = snapshot.transcript.clone();

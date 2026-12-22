@@ -741,7 +741,6 @@ async fn recover_marker_row(
         inherited,
         archive,
         untranscribed,
-        awaiting_model,
         earliest,
         failed_build,
         notice_pending,
@@ -1155,16 +1154,7 @@ async fn recover_marker_row(
                         }
                     }
                 }
-                if awaiting_model
-                    && !untranscribed
-                    && inherited
-                        .iter()
-                        .chain(std::iter::once(&primary))
-                        .all(|target| target.audio_only.is_none())
-                {
-                    super::upload::clear_session_audio_untranscribed(runtime, session.clone())
-                        .await?;
-                }
+                clear_awaited_audio(runtime, session.clone()).await?;
                 super::upload::mark_session_audio_transcription_complete(runtime, session.clone())
                     .await?;
             }
@@ -1244,7 +1234,8 @@ async fn recover_marker_row(
             };
         if result.as_ref().is_err_and(needs_batch_model) {
             let model = super::config::missing_batch_model(runtime).await;
-            result = Err(failure(if saved {
+            let all_saved = saved && retained && inherited.iter().all(|target| target.retained);
+            result = Err(failure(if all_saved {
                 format!(
                     "Download {model} in Settings to transcribe it. The audio is saved in the note, so you can also re-transcribe it there."
                 )
@@ -1273,7 +1264,7 @@ async fn recover_marker_row(
 
 /// Set on a capture marker when recovery, not an earlier recording, flagged the note's audio as
 /// untranscribed. Only then may a later successful recovery clear the flag.
-const AWAITING_MODEL: &str = "awaitingModel";
+pub(super) const AWAITING_MODEL: &str = "awaitingModel";
 
 /// Attaches the interrupted recording to its note while its recovery chunks wait for a model.
 async fn save_audio_awaiting_model(
@@ -1285,7 +1276,16 @@ async fn save_audio_awaiting_model(
 ) -> Result<bool> {
     let directory = session_directory(vault, session)?;
     let _audio_guard = activities.lock_session_audio(session.0.as_ref()).await;
-    let (marked_session, marked_transcript) = (session.clone(), transcript.clone());
+    mark_awaiting_model(runtime, session.clone(), transcript.clone()).await?;
+    catalog_retained_archive(runtime, vault, session, &directory, true).await
+}
+
+/// Call before flagging the note's audio, while the recovery chunks that can fill it still exist.
+pub(super) async fn mark_awaiting_model(
+    runtime: &RuntimeHandle,
+    session: SessionId,
+    transcript: Arc<str>,
+) -> Result<()> {
     runtime
         .submit(move |services| async move {
             services
@@ -1298,9 +1298,9 @@ async fn save_audio_awaiting_model(
                         super::upload::HAS_UNTRANSCRIBED_AUDIO
                     ),
                     vec![
-                        json!(format!("capture_lifecycle_pending:{}", marked_session.0)),
-                        json!(marked_transcript),
-                        json!(marked_session),
+                        json!(format!("capture_lifecycle_pending:{}", session.0)),
+                        json!(transcript),
+                        json!(session),
                     ],
                     None,
                 )])
@@ -1309,8 +1309,56 @@ async fn save_audio_awaiting_model(
             Ok(())
         })?
         .receive()
-        .await?;
-    catalog_retained_archive(runtime, vault, session, &directory, true).await
+        .await
+}
+
+/// Call before releasing chunks that were never transcribed: from here on only the archive can
+/// fill the gaps, so no recovery may clear its flag.
+pub(super) async fn stop_awaiting_model(
+    runtime: &RuntimeHandle,
+    session: SessionId,
+    transcript: Arc<str>,
+) -> Result<()> {
+    runtime
+        .submit(move |services| async move {
+            services
+                .executor
+                .execute_transaction(vec![statement(
+                    &format!(
+                        "UPDATE app_settings SET value_json = json_set(json_remove(value_json, '$.{AWAITING_MODEL}'), '$.untranscribedAudio', json('true')) \
+                         WHERE id = ? AND json_valid(value_json) AND json_extract(value_json, '$.transcriptId') = ?"
+                    ),
+                    vec![
+                        json!(format!("capture_lifecycle_pending:{}", session.0)),
+                        json!(transcript),
+                    ],
+                    Some(1),
+                )])
+                .await
+                .map_err(failure)?;
+            Ok(())
+        })?
+        .receive()
+        .await
+}
+
+/// Clears the flag that a missing model left, once every recording in the marker is transcribed.
+pub(super) async fn clear_awaited_audio(runtime: &RuntimeHandle, session: SessionId) -> Result<()> {
+    let clears = pending_marker(runtime, &session)
+        .await?
+        .is_some_and(|marker| {
+            marker.awaiting_model
+                && !marker.untranscribed
+                && marker
+                    .inherited
+                    .iter()
+                    .chain(std::iter::once(&marker.primary))
+                    .all(|target| target.audio_only.is_none())
+        });
+    if clears {
+        super::upload::clear_session_audio_untranscribed(runtime, session).await?;
+    }
+    Ok(())
 }
 
 async fn remove_derived_audio(directory: &Path) -> Result<usize> {
@@ -1720,6 +1768,9 @@ fn recovery_marker(
     }
     if parsed.untranscribed {
         marker["untranscribedAudio"] = json!(true);
+    }
+    if parsed.awaiting_model {
+        marker[AWAITING_MODEL] = json!(true);
     }
     if target.audio_only.is_some() {
         marker["audioOnly"] = json!(true);
@@ -2648,6 +2699,22 @@ mod tests {
             "provider": "deepgram",
             "model": "nova-3",
         })
+    }
+
+    #[test]
+    fn a_replacement_marker_keeps_waiting_for_the_model() {
+        for waiting in [false, true] {
+            let mut marker = shipped(json!({ "inheritedCaptures": [inherited("earlier", true)] }));
+            if waiting {
+                marker[AWAITING_MODEL] = json!(true);
+            }
+            let parsed = parse_marker_row(&row(marker)).unwrap();
+            let replacement = recovery_marker(&parsed, &parsed.inherited[0], &[], Retain);
+            assert_eq!(
+                parse_marker_row(&row(replacement)).unwrap().awaiting_model,
+                waiting
+            );
+        }
     }
 
     #[test]

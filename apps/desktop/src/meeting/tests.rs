@@ -4705,6 +4705,120 @@ async fn non_retryable_repair_failure_is_not_retried_on_next_launch() {
 }
 
 #[tokio::test]
+async fn recovery_clears_the_flag_of_a_recording_that_exited_before_releasing_its_chunks() {
+    let fixture = Fixture::new().await;
+    let server = provider_fixture().await;
+    for (key, value) in [
+        ("current_stt_provider", json!("deepgram")),
+        ("current_stt_model", json!("nova-3")),
+        ("spoken_languages", json!("[\"en\"]")),
+        ("ai_provider:stt:deepgram", json!({"base_url": server.url})),
+    ] {
+        fixture.setting(key, value).await;
+    }
+    let directory =
+        super::retention::session_directory(&fixture.directory, &fixture.session).unwrap();
+    let chunks = directory.join("audio-recovery");
+    std::fs::create_dir_all(&chunks).unwrap();
+    silent_chunk(&directory.join("audio.wav"));
+    silent_chunk(&chunks.join("1000-0-1000-0.mp3"));
+    fixture
+        .setting(
+            &format!("capture_lifecycle_pending:{}", fixture.session.0),
+            json!({
+                "version": 1, "sessionId": fixture.session, "transcriptId": fixture.transcript,
+                "retainAudio": true, "startedAt": 1000, "exactChunkStamp": true,
+            }),
+        )
+        .await;
+    super::upload::catalog_session_audio_file(
+        &fixture.runtime,
+        directory.join("audio.wav"),
+        fixture.session.clone(),
+        false,
+    )
+    .await
+    .unwrap();
+    super::recovery::mark_awaiting_model(
+        &fixture.runtime,
+        fixture.session.clone(),
+        fixture.transcript.clone(),
+    )
+    .await
+    .unwrap();
+    super::upload::mark_session_audio_untranscribed(&fixture.runtime, fixture.session.clone())
+        .await
+        .unwrap();
+
+    let reports = super::recovery::recover_startup(
+        &fixture.runtime,
+        fixture.directory.clone(),
+        Activities::default(),
+        fixture.providers(&server.url).recovery_resolver(),
+    )
+    .await
+    .unwrap();
+
+    assert!(reports[0].result.is_ok(), "{:?}", reports[0].result);
+    let rows = fixture
+        .sql(
+            "SELECT json_extract(metadata_json, '$.transcript_status') AS status,
+                    json_extract(metadata_json, '$.untranscribed_audio') AS untranscribed
+             FROM session_attachments WHERE session_id = ? AND source_type = 'session_audio'",
+            vec![json!(fixture.session)],
+        )
+        .await;
+    assert_eq!(rows[0]["status"], "complete");
+    assert!(rows[0]["untranscribed"].is_null());
+    fixture.close().await;
+}
+
+#[tokio::test]
+async fn recovery_says_audio_is_saved_only_when_every_recording_is_retained() {
+    for (primary, inherited, saved) in [
+        (true, true, true),
+        (true, false, false),
+        (false, true, false),
+        (false, false, false),
+    ] {
+        let fixture = Fixture::new().await;
+        let directory =
+            super::retention::session_directory(&fixture.directory, &fixture.session).unwrap();
+        let chunks = directory.join("audio-recovery");
+        std::fs::create_dir_all(&chunks).unwrap();
+        silent_chunk(&directory.join("audio.wav"));
+        let chunk = chunks.join("1000-0-1000-0.mp3");
+        silent_chunk(&chunk);
+        fixture
+            .setting(
+                &format!("capture_lifecycle_pending:{}", fixture.session.0),
+                json!({
+                    "version": 1, "sessionId": fixture.session, "transcriptId": fixture.transcript,
+                    "retainAudio": primary, "startedAt": 1000, "exactChunkStamp": true,
+                    "inheritedCaptures": [{
+                        "transcriptId": "earlier", "startedAt": 500, "retainAudio": inherited,
+                        "exactChunkStamp": true,
+                    }],
+                }),
+            )
+            .await;
+        let reports = super::recovery::recover_startup(
+            &fixture.runtime,
+            fixture.directory.clone(),
+            Activities::default(),
+            Arc::new(|_, _| Box::pin(async { Err(super::config::Setup::Model.into()) })),
+        )
+        .await
+        .unwrap();
+        let error = reports[0].result.as_ref().unwrap_err().to_string();
+        assert_eq!(error.contains("saved in the note"), saved, "{error}");
+        assert_eq!(error.contains("kept until then"), !saved, "{error}");
+        assert!(chunk.exists());
+        fixture.close().await;
+    }
+}
+
+#[tokio::test]
 async fn recovery_without_the_batch_model_saves_the_audio_and_finishes_later() {
     for flagged_before in [false, true] {
         let fixture = Fixture::new().await;
