@@ -17,14 +17,7 @@ use crate::ui::a11y::Accessible;
 use crate::{
     contracts::{LaneContext, ProductRoute},
     editor::{EditorPane, comment_anchors::EditorExternalEvent},
-    product::{
-        account,
-        cloud::resources::ResourceKind,
-        sharing::{
-            resource_dialog::{ResourceDialogEvent, ResourceShareDialog},
-            shared_library::SharedLibrary,
-        },
-    },
+    product::{account, cloud::resources::ResourceKind, sharing::shared_library::SharedLibrary},
     ui::{
         components::floating,
         input::{InputEvent, TextInput},
@@ -38,7 +31,6 @@ const SAVE_FAILED: &str = "template-save-failed";
 pub enum TemplatesEvent {
     Back,
     Product(ProductRoute),
-    Navigate(super::navigation::Route),
 }
 
 impl EventEmitter<TemplatesEvent> for TemplatesView {}
@@ -86,7 +78,6 @@ pub struct TemplatesView {
     saves: u64,
     picker: Option<(Entity<IconPicker>, Subscription)>,
     signed_in: bool,
-    sharing: Option<(Entity<ResourceShareDialog>, Subscription)>,
     shared_library: Entity<SharedLibrary>,
     message: String,
     cancel: CancellationToken,
@@ -174,7 +165,6 @@ impl TemplatesView {
             saves: 0,
             picker: None,
             signed_in: false,
-            sharing: None,
             shared_library,
             message: String::new(),
             auto: None,
@@ -219,32 +209,6 @@ impl TemplatesView {
         self.message.clear();
         self.library = Arc::new(library);
         self.sync_form(cx);
-    }
-
-    fn share(&mut self, cx: &mut Context<Self>) {
-        let (source, title): (Arc<str>, Arc<str>) = match self.current() {
-            Selection::Mine(id) => {
-                let title = self
-                    .template(&id)
-                    .map(|template| template.title.trim().to_owned())
-                    .filter(|title| !title.is_empty())
-                    .unwrap_or_else(|| crate::i18n::t("Untitled template", cx).into());
-                (id.clone(), title.into())
-            }
-            Selection::Auto => ("auto".into(), "Auto".into()),
-        };
-        let runtime = self.runtime.clone();
-        let dialog = cx
-            .new(|cx| ResourceShareDialog::new(runtime, ResourceKind::Template, source, title, cx));
-        let subscription = cx.subscribe(&dialog, |this, _, event, cx| {
-            this.sharing = None;
-            if let ResourceDialogEvent::Navigate(route) = event {
-                cx.emit(TemplatesEvent::Navigate(route.clone()));
-            }
-            cx.notify();
-        });
-        self.sharing = Some((dialog, subscription));
-        cx.notify();
     }
 
     fn current(&self) -> Selection {
@@ -2063,9 +2027,6 @@ impl Render for TemplatesView {
                         .text_color(colors.destructive)
                         .child(self.message.clone()),
                 )
-            })
-            .when_some(self.sharing.as_ref(), |view, (dialog, _)| {
-                view.child(list::modal(window, dialog.clone().into_any_element()))
             })
     }
 }

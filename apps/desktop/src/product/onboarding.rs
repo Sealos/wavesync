@@ -1,8 +1,3 @@
-use std::{
-    collections::HashMap,
-    sync::{Arc, LazyLock, Mutex},
-};
-
 use crate::product::local::failure;
 
 mod bgm;
@@ -13,8 +8,6 @@ pub use view::{OnboardingPreview, OnboardingView, State};
 pub const PRO_TRIAL_DAYS: u32 = 7;
 pub const WORK_EMAIL_TRIAL_DAYS: u32 = 30;
 pub const REFERRAL_TRIAL_DAYS: u32 = 30;
-
-const SWITCHABLE_ACCOUNT_AGE_MS: i64 = 30 * 60 * 1000;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TrialOffer {
@@ -91,34 +84,6 @@ pub fn parse_trial_start(value: &serde_json::Value) -> Option<TrialStartOutcome>
     }
 }
 
-pub fn is_switchable_at(created_at: Option<&str>, first_seen_ms: i64) -> bool {
-    let Some(created_at) = created_at else {
-        return false;
-    };
-    let Ok(parsed) = chrono::DateTime::parse_from_rfc3339(created_at) else {
-        return false;
-    };
-    let age = first_seen_ms - parsed.timestamp_millis();
-    (0..SWITCHABLE_ACCOUNT_AGE_MS).contains(&age)
-}
-
-pub fn is_switchable_account(user_id: &str, created_at: Option<&str>) -> bool {
-    static FIRST_SEEN_AT: LazyLock<Mutex<HashMap<String, i64>>> =
-        LazyLock::new(|| Mutex::new(HashMap::new()));
-    if created_at.is_none() {
-        return false;
-    }
-    let seen_at = {
-        let mut seen = FIRST_SEEN_AT
-            .lock()
-            .unwrap_or_else(|poison| poison.into_inner());
-        *seen
-            .entry(user_id.to_owned())
-            .or_insert_with(|| chrono::Utc::now().timestamp_millis())
-    };
-    is_switchable_at(created_at, seen_at)
-}
-
 pub const WELCOME_TRACKING_ID: &str = "wavesync-welcome-v1";
 pub const NEEDED_KEY: &str = "onboarding_needed";
 
@@ -175,12 +140,7 @@ pub enum Step {
 }
 
 pub fn steps(macos: bool) -> &'static [Step] {
-    const MACOS: &[Step] = &[
-        Step::Permissions,
-        Step::Login,
-        Step::Calendar,
-        Step::Final,
-    ];
+    const MACOS: &[Step] = &[Step::Permissions, Step::Login, Step::Calendar, Step::Final];
     if macos { MACOS } else { &MACOS[1..] }
 }
 
@@ -270,84 +230,14 @@ pub fn permissions_complete(
         .all(|access| *access == Access::Authorized)
 }
 
-pub fn login_completed_title(signed_in: bool, skipped: bool) -> &'static str {
-    if signed_in {
-        "Signed in"
-    } else if skipped {
-        "Skipped"
-    } else {
-        "Account"
-    }
-}
-
 pub fn optional_completed_title(done: bool, title: &'static str) -> &'static str {
     if done { title } else { "Skipped" }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum TrialPhase {
-    Checking,
-    Starting,
-    AlreadyPaid,
-    AlreadyTrialing,
-    Choose { email: Option<Arc<str>> },
-    Started { days: Option<u32> },
-    NotEligible,
-    Failed,
-}
-
-impl TrialPhase {
-    pub fn continue_after_ms(&self) -> Option<u64> {
-        match self {
-            Self::Checking | Self::Starting | Self::Choose { .. } => None,
-            Self::Started { .. } => Some(2500),
-            Self::AlreadyPaid | Self::AlreadyTrialing | Self::Failed => Some(1500),
-            Self::NotEligible => Some(0),
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Billing {
     pub paid: bool,
     pub trialing: bool,
-}
-
-pub fn trial_decision(
-    billing: Billing,
-    eligibility: TrialEligibility,
-    switchable: bool,
-    kept_personal: bool,
-    email: Option<Arc<str>>,
-) -> TrialPhase {
-    if billing.paid && !billing.trialing {
-        TrialPhase::AlreadyPaid
-    } else if billing.trialing {
-        TrialPhase::AlreadyTrialing
-    } else if !eligibility.can_start_trial {
-        TrialPhase::NotEligible
-    } else if switchable && !kept_personal && eligibility.offer == Some(TrialOffer::PersonalEmail) {
-        TrialPhase::Choose { email }
-    } else {
-        TrialPhase::Starting
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ConnectAction {
-    SignIn,
-    Connect,
-    Ignore,
-}
-
-pub fn connect_action(signed_in: bool, opening: bool) -> ConnectAction {
-    if !signed_in {
-        ConnectAction::SignIn
-    } else if opening {
-        ConnectAction::Ignore
-    } else {
-        ConnectAction::Connect
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -558,12 +448,8 @@ async fn on_device_rows(
 
 pub async fn use_on_device(
     runtime: &desktop_runtime::RuntimeHandle,
-    signed_in: impl FnOnce() -> bool,
-) -> desktop_runtime::Result<bool> {
+) -> desktop_runtime::Result<()> {
     let read = on_device_rows(runtime).await?;
-    if signed_in() {
-        return Ok(false);
-    }
     runtime
         .submit(move |services| async move {
             let statements = ON_DEVICE
@@ -585,7 +471,7 @@ pub async fn use_on_device(
                 .execute_transaction(statements)
                 .await
                 .map_err(failure)?;
-            Ok(true)
+            Ok(())
         })?
         .receive()
         .await
@@ -685,89 +571,7 @@ mod tests {
     }
 
     #[test]
-    fn trial_decision_offers_work_email_switch_only_for_new_personal_email_accounts() {
-        let free = Billing {
-            paid: false,
-            trialing: false,
-        };
-        let personal = TrialEligibility {
-            can_start_trial: true,
-            offer: Some(TrialOffer::PersonalEmail),
-            trial_days: Some(PRO_TRIAL_DAYS),
-        };
-        let work = TrialEligibility {
-            can_start_trial: true,
-            offer: Some(TrialOffer::WorkEmail),
-            trial_days: Some(WORK_EMAIL_TRIAL_DAYS),
-        };
-        let referral = TrialEligibility {
-            can_start_trial: true,
-            offer: Some(TrialOffer::Referral),
-            trial_days: Some(REFERRAL_TRIAL_DAYS),
-        };
-        let ineligible = TrialEligibility::default();
-        let email: Option<Arc<str>> = Some("alex@gmail.com".into());
-
-        let choose = trial_decision(free, personal, true, false, email.clone());
-        assert_eq!(
-            choose,
-            TrialPhase::Choose {
-                email: email.clone()
-            }
-        );
-        assert_eq!(choose.continue_after_ms(), None);
-
-        assert_eq!(
-            trial_decision(free, personal, true, true, email.clone()),
-            TrialPhase::Starting
-        );
-        assert_eq!(
-            trial_decision(free, personal, false, false, email.clone()),
-            TrialPhase::Starting
-        );
-        assert_eq!(
-            trial_decision(free, work, true, false, Some("alex@acme.com".into())),
-            TrialPhase::Starting
-        );
-        assert_eq!(
-            trial_decision(free, referral, true, false, email.clone()),
-            TrialPhase::Starting
-        );
-        assert_eq!(
-            trial_decision(free, ineligible, true, false, email.clone()),
-            TrialPhase::NotEligible
-        );
-        assert_eq!(
-            trial_decision(
-                Billing {
-                    paid: true,
-                    trialing: false
-                },
-                personal,
-                true,
-                false,
-                email.clone(),
-            ),
-            TrialPhase::AlreadyPaid
-        );
-        assert_eq!(
-            trial_decision(
-                Billing {
-                    paid: true,
-                    trialing: true
-                },
-                personal,
-                true,
-                false,
-                email,
-            ),
-            TrialPhase::AlreadyTrialing
-        );
-        assert_eq!(TrialPhase::Starting.continue_after_ms(), None);
-    }
-
-    #[test]
-    fn trial_offer_parsing_and_switchable_window_match_shipping_policy() {
+    fn trial_offer_parsing_matches_shipping_policy() {
         let personal = parse_trial_eligibility(&serde_json::json!({
             "canStartTrial": true,
             "reason": "eligible",
@@ -800,23 +604,5 @@ mod tests {
             })),
             Some(TrialStartOutcome::NotEligible)
         );
-
-        let created = "2026-10-14T00:00:00Z";
-        let at_20m = chrono::DateTime::parse_from_rfc3339("2026-10-14T00:20:00Z")
-            .unwrap()
-            .timestamp_millis();
-        let at_31m = chrono::DateTime::parse_from_rfc3339("2026-10-14T00:31:00Z")
-            .unwrap()
-            .timestamp_millis();
-        assert!(is_switchable_at(Some(created), at_20m));
-        assert!(!is_switchable_at(Some(created), at_31m));
-        assert!(!is_switchable_at(None, at_20m));
-    }
-
-    #[test]
-    fn signed_out_calendar_connect_goes_to_sign_in_and_open_flows_are_not_repeated() {
-        assert_eq!(connect_action(false, true), ConnectAction::SignIn);
-        assert_eq!(connect_action(true, true), ConnectAction::Ignore);
-        assert_eq!(connect_action(true, false), ConnectAction::Connect);
     }
 }

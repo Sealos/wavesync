@@ -6,17 +6,16 @@ use std::{
     io::{Cursor, Write},
     path::{Component, Path, PathBuf},
     sync::Mutex,
-    time::Duration,
 };
 
 use desktop_runtime::{
     Result, ServiceError,
-    updater::{NativeUpdater, UpdateConfig, VerifiedUpdate},
+    updater::{UpdateConfig, VerifiedUpdate},
 };
 use sha2::Digest as _;
 
 use crate::platform::{
-    package::{self, BundleType, Os},
+    package::{self, BundleType},
     windows::Restart,
 };
 

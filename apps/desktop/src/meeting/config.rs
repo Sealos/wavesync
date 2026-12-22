@@ -36,8 +36,6 @@ pub(crate) const SIGN_IN_FOR_AI: &str = "Sign in to use Wavesync AI";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setup {
     Provider,
-    SignIn,
-    Plan,
     ApiKey,
     Model,
 }
@@ -46,12 +44,6 @@ impl Setup {
     pub const fn message(self) -> &'static str {
         match self {
             Self::Provider => "Transcription isn't set up. Choose a provider in Settings.",
-            Self::SignIn => {
-                "Wavesync transcription needs you to sign in. Sign in, or choose another provider in Settings."
-            }
-            Self::Plan => {
-                "Wavesync transcription needs an active plan or trial. Choose on-device transcription or your own API key in Settings."
-            }
             Self::ApiKey => "Your transcription provider needs an API key. Add it in Settings.",
             Self::Model => {
                 "Your on-device transcription model isn't downloaded yet. Download it in Settings."
@@ -71,15 +63,16 @@ impl Setup {
         let ServiceError::Failed(message) = error else {
             return None;
         };
-        [
-            Self::Provider,
-            Self::SignIn,
-            Self::Plan,
-            Self::ApiKey,
-            Self::Model,
-        ]
-        .into_iter()
-        .find(|setup| setup.message() == message.as_ref())
+        [Self::Provider, Self::ApiKey, Self::Model]
+            .into_iter()
+            .find(|setup| setup.message() == message.as_ref())
+    }
+}
+
+fn provider_needed(kind: ProviderKind) -> ServiceError {
+    match kind {
+        ProviderKind::Stt => Setup::Provider.into(),
+        ProviderKind::Llm => failure(NO_PROVIDER),
     }
 }
 
@@ -224,14 +217,7 @@ impl ProviderServices {
             ai: Arc::new(super::ai::AiServices::new(
                 self.runtime.clone(),
                 self.ai_resolver(),
-                super::tools::executor(
-                    self.runtime.clone(),
-                    approvals.clone(),
-                    Some(super::tools::WebAccess {
-                        api_url: self.api_url.clone(),
-                        cloud: self.cloud.clone(),
-                    }),
-                ),
+                super::tools::executor(self.runtime.clone(), approvals.clone()),
                 capture_active,
             )?),
             context: super::context::resolver(self.runtime.clone()),
@@ -267,10 +253,7 @@ impl ProviderServices {
             model = crate::product::provider_catalog::stt_model(&provider, &model).into();
         }
         if provider.is_empty() || model.is_empty() {
-            return Err(match kind {
-                ProviderKind::Stt => Setup::Provider.into(),
-                ProviderKind::Llm => failure(NO_PROVIDER),
-            });
+            return Err(provider_needed(kind));
         }
         self.connect(preferences, kind, provider, model, batch)
             .await
@@ -331,25 +314,9 @@ impl ProviderServices {
             return Ok(connection);
         }
         if connection.provider == "anarlog" || connection.provider == "hyprnote" {
-            let access = (self.cloud)().await.map_err(|error| match &error {
-                ServiceError::Failed(message) if stt && message.as_ref() == SIGN_IN_FOR_AI => {
-                    Setup::SignIn.into()
-                }
-                _ => error,
-            })?;
-            if access.access_token.is_empty() {
-                return Err(if stt {
-                    Setup::SignIn.into()
-                } else {
-                    failure(SIGNED_OUT_CLOUD)
-                });
-            }
-            if !access.is_paid {
-                return Err(if stt {
-                    Setup::Plan.into()
-                } else {
-                    failure(PLAN_LAPSED)
-                });
+            let access = (self.cloud)().await.map_err(|_| provider_needed(kind))?;
+            if access.access_token.is_empty() || !access.is_paid {
+                return Err(provider_needed(kind));
             }
             connection.base_url = format!("{}/{}", self.api_url.trim_end_matches('/'), kind.key());
             connection.api_key = access.access_token;
@@ -716,8 +683,6 @@ pub(crate) fn transcription_languages(
 
 pub(crate) const NO_PROVIDER: &str = "Choose a provider and model in settings.";
 pub(crate) const NO_LOCAL_MODEL_FILE: &str = "Choose a local transcription model file.";
-pub(crate) const SIGNED_OUT_CLOUD: &str = "Sign in to use Wavesync AI.";
-pub(crate) const PLAN_LAPSED: &str = "Wavesync AI requires an active paid plan or trial.";
 pub(crate) const MISSING_BASE_URL: &str = "Configure this provider's base URL.";
 pub(crate) const MISSING_API_KEY: &str = "Save this provider's API key in secure settings.";
 pub(crate) const NVIDIA_ONE_LANGUAGE: &str =

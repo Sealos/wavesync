@@ -405,25 +405,12 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
             .provider,
         "soniqo"
     );
-    services.cloud = Arc::new(|| Box::pin(async { Err(ServiceError::Failed("offline".into())) }));
-    assert!(
-        Setup::of(
-            &services
-                .capture(fixture.session.clone())
-                .await
-                .err()
-                .unwrap()
-        )
-        .is_none(),
-        "a transient error is not a setup step and keeps its cause"
-    );
-
     services.on_device = Arc::new(|| Box::pin(async { Default::default() }));
     services.cloud =
         Arc::new(|| Box::pin(async { Err(ServiceError::Failed(SIGN_IN_FOR_AI.into())) }));
     assert_eq!(
         audio_only(services.capture(fixture.session.clone()).await.unwrap()),
-        Some(Setup::SignIn)
+        Some(Setup::Provider)
     );
     services.cloud = Arc::new(|| {
         Box::pin(async {
@@ -436,7 +423,7 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
     });
     assert_eq!(
         audio_only(services.capture(fixture.session.clone()).await.unwrap()),
-        Some(Setup::Plan)
+        Some(Setup::Provider)
     );
     services.local =
         Arc::new(|_| Box::pin(async { Ok(anlg_transcribe_soniqo::LOCAL_BASE_URL.into()) }));
@@ -457,7 +444,7 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
                 .err()
                 .unwrap()
         ),
-        Some(Setup::Plan),
+        Some(Setup::Provider),
         "without saved audio, a batch-only engine can't record"
     );
     fixture.close().await;
@@ -589,7 +576,7 @@ async fn canonical_context_http_stream_and_tool_approval_persist() {
         })),
         ..Default::default()
     };
-    let execute = super::tools::executor(fixture.runtime.clone(), views.approvals.clone(), None);
+    let execute = super::tools::executor(fixture.runtime.clone(), views.approvals.clone());
     let pending = tokio::spawn(execute(tool, context, CancellationToken::new()));
     tokio::time::timeout(std::time::Duration::from_secs(5), async {
         while !views.approvals.is_pending("call-memo") {

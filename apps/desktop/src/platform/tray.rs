@@ -57,7 +57,6 @@ pub enum TrayAction {
     StartMeeting,
     Settings,
     ToggleShowEvents,
-    CheckUpdate,
     Hide,
     Quit,
     Agenda(Arc<str>),
@@ -234,7 +233,6 @@ pub fn action_for(model: &TrayModel, id: &str) -> Option<TrayAction> {
         "anlg_tray_open" => TrayAction::Open,
         "anlg_tray_start" => TrayAction::StartMeeting,
         "anlg_tray_settings" => TrayAction::Settings,
-        "anlg_tray_check_update" => TrayAction::CheckUpdate,
         "anlg_tray_hide" => TrayAction::Hide,
         QUIT_ID => TrayAction::Quit,
         _ => return None,
@@ -649,97 +647,12 @@ mod tests {
             TrayModel::new(&degraded_update, 0.).icon,
             TrayIcon::UpdateAvailable
         );
-        let downloading = TrayState {
-            update: UpdateMenu::Downloading("1.2.3".into(), Some(40)),
-            ..idle.clone()
-        };
-        assert_eq!(
-            action_for(&TrayModel::new(&downloading, 0.), "anlg_tray_check_update"),
-            None
-        );
         let failed = TrayState {
             update: UpdateMenu::Failed("1.2.3".into(), "Failed to download update.".into()),
             ..idle
         };
         let model = TrayModel::new(&failed, 0.);
         assert_eq!(model.icon, TrayIcon::Default);
-        assert_eq!(
-            action_for(&model, "anlg_tray_check_update"),
-            Some(TrayAction::CheckUpdate)
-        );
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    #[test]
-    fn the_built_tray_menu_follows_every_update_state_in_place() {
-        use tray_icon::menu::MenuItemKind;
-        fn row(menu: &tray_icon::menu::Menu) -> (String, bool) {
-            menu.items()
-                .into_iter()
-                .find_map(|item| match item {
-                    MenuItemKind::MenuItem(item) if item.id().0 == "anlg_tray_check_update" => {
-                        Some((item.text(), item.is_enabled()))
-                    }
-                    _ => None,
-                })
-                .expect("the tray has an update row")
-        }
-        let model = |update: UpdateMenu| {
-            TrayModel::new_for_locale(
-                &TrayState {
-                    update,
-                    ..Default::default()
-                },
-                0.,
-                "ko",
-            )
-        };
-        let (menu, mut live) = native_menu(&model(UpdateMenu::CheckForUpdate).items).unwrap();
-        for update in [
-            UpdateMenu::Available("2.0.20".into()),
-            UpdateMenu::Downloading("2.0.20".into(), None),
-            UpdateMenu::Downloading("2.0.20".into(), Some(40)),
-            UpdateMenu::RestartToApply("2.0.20".into()),
-            UpdateMenu::Failed("2.0.20".into(), "offline".into()),
-            UpdateMenu::CheckForUpdate,
-        ] {
-            assert!(live.refresh(&model(update.clone()).items), "{update:?}");
-            assert_eq!(
-                row(&menu),
-                (update.label_for("ko").into_owned(), update.enabled()),
-                "{update:?}"
-            );
-        }
-
-        let downloading = UpdateMenu::Downloading("2.0.20".into(), None);
-        let with_agenda = TrayModel::new_for_locale(
-            &TrayState {
-                update: downloading.clone(),
-                show_events: true,
-                schedule: Arc::from([ScheduleEvent {
-                    id: "event-1".into(),
-                    title: "Standup".into(),
-                    meeting_link: None,
-                    starts_at_ms: 60_000.,
-                    ends_at_ms: None,
-                    day_start_ms: 0.,
-                    previous_day_start_ms: -86_400_000.,
-                    time_label: "9:00 AM".into(),
-                }]),
-                ..Default::default()
-            },
-            0.,
-            "ko",
-        );
-        assert!(
-            !live.refresh(&with_agenda.items),
-            "new agenda rows need a rebuilt menu"
-        );
-        assert_eq!(
-            row(&menu),
-            (downloading.label_for("ko").into_owned(), false),
-            "the menu that is still attached keeps its update row current"
-        );
     }
 
     #[test]
@@ -824,10 +737,7 @@ mod tests {
             })
         }
         assert_eq!(label(&en, "anlg_tray_settings"), Some("Settings"));
-        assert_eq!(
-            label(&en, "anlg_tray_check_update"),
-            Some("Restart to Apply Update")
-        );
+        assert_eq!(label(&en, "anlg_tray_check_update"), None);
         assert_eq!(label(&ko, "anlg_tray_settings"), Some("설정"));
         assert_eq!(
             label(&ko, "anlg_tray_show_events"),
@@ -835,10 +745,6 @@ mod tests {
         );
         assert_eq!(label(&ko, "anlg_tray_open"), Some("Wavesync 열기"));
         assert_eq!(label(&ko, "anlg_tray_start"), Some("새 회의 시작"));
-        assert_eq!(
-            label(&ko, "anlg_tray_check_update"),
-            Some("재시작하여 업데이트 적용")
-        );
         assert_eq!(label(&en, "anlg_tray_hide"), Some("Hide"));
         assert_eq!(label(&en, "anlg_tray_quit"), Some("Quit"));
         assert_eq!(action_for(&en, "anlg_tray_hide"), Some(TrayAction::Hide));

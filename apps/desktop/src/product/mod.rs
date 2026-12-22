@@ -91,7 +91,7 @@ pub struct ProductPane {
     onboarding_root: Option<Entity<crate::i18n::LocalizedRoot<OnboardingView>>>,
     notice: String,
     insights: Option<(String, Entity<insights::InsightsView>)>,
-    imports: Option<(Entity<local::imports_view::ImportsView>, Subscription)>,
+    imports: Option<Entity<local::imports_view::ImportsView>>,
     crm: Option<Entity<crm::CrmView>>,
     referrals: Option<(Arc<str>, Option<ReferralState>)>,
     referral_copied: bool,
@@ -305,7 +305,6 @@ impl ProductPane {
                 let view = cx.new(|cx| {
                     OnboardingView::new(
                         self.services.clone(),
-                        self.cloud.clone(),
                         self.context.runtime.clone(),
                         window,
                         cx,
@@ -336,18 +335,6 @@ impl ProductPane {
         self.active.id
     }
 
-    fn hide_model_lists(&mut self, cx: &mut Context<Self>) {
-        for providers in &self.providers {
-            providers.update(cx, |view, _| view.hide());
-        }
-    }
-
-    pub fn set_main_window_hidden(&mut self, hidden: bool, cx: &mut Context<Self>) {
-        for providers in &self.providers {
-            providers.update(cx, |view, _| view.set_window_hidden(hidden));
-        }
-    }
-
     pub fn cancel_shortcut_capture(&mut self, cx: &mut Context<Self>) {
         if let Some(preferences) = &self.preferences {
             preferences.update(cx, |view, cx| view.cancel_shortcut_capture(cx));
@@ -372,9 +359,6 @@ impl ProductPane {
     }
 
     fn show_surface(&mut self, surface: Option<Surface>, cx: &mut Context<Self>) {
-        if surface.is_some() || navigation::AiPage::of(self.active).is_none() {
-            self.hide_model_lists(cx);
-        }
         if let Some(previous) = self.service.take() {
             previous.update(cx, |view, cx| view.suspend(cx));
         }
@@ -630,11 +614,6 @@ impl ProductPane {
             "team" => Some(Surface::Teams),
             "sync" => Some(Surface::CloudSync),
             "developers" => Some(Surface::Developers),
-            "changelog" => {
-                cx.emit(OpenWorkspaceSection("changelog"));
-                cx.notify();
-                return;
-            }
             _ if navigation::opens_workspace(page) => {
                 cx.emit(OpenWorkspaceSection(page.id));
                 cx.notify();
@@ -1079,8 +1058,7 @@ impl ProductPane {
                     .into_any_element(),
             )
         } else {
-            (self.active.id == "imports" && self.service.is_none())
-                .then(|| local::imports_view::documentation_button(colors, cx).into_any_element())
+            None
         };
         let (action, stacked) = if self.service.is_none() && self.active.id == "shortcuts" {
             let (action, stacked) = self.shortcut_search(colors, window, cx);
@@ -1561,7 +1539,7 @@ mod tests {
     use super::*;
 
     #[gpui::test]
-    fn about_whats_new_opens_changelog_from_general(cx: &mut TestAppContext) {
+    fn the_settings_title_lines_up_with_the_back_arrow(cx: &mut TestAppContext) {
         cx.executor().allow_parking();
         cx.update(crate::ui::theme::UiFonts::init);
         let directory = tempfile::tempdir().unwrap();
@@ -1581,24 +1559,9 @@ mod tests {
                 cx,
             )
         });
-        let opened = Arc::new(std::sync::Mutex::new(Vec::new()));
-        let recorded = opened.clone();
-        let _subscription = cx.update(|_, cx| {
-            cx.subscribe(&pane, move |_, OpenWorkspaceSection(section), _| {
-                recorded.lock().unwrap().push(*section);
-            })
-        });
         cx.simulate_resize(gpui::size(px(900.), px(1600.)));
         cx.update(|window, cx| window.draw(cx).clear(cx));
         cx.run_until_parked();
-        for _ in 0..400 {
-            if cx.debug_bounds("settings-whats-new").is_some() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-            cx.update(|window, cx| window.draw(cx).clear(cx));
-            cx.run_until_parked();
-        }
 
         let back = cx.debug_bounds("settings-back").expect("the back arrow");
         let title = cx
@@ -1614,13 +1577,6 @@ mod tests {
             back.left(),
             cx.update(|_, cx| crate::zoom::window_controls_gutter(cx))
         );
-
-        let button = cx
-            .debug_bounds("settings-whats-new")
-            .expect("About's What's new button");
-        cx.simulate_click(button.center(), Modifiers::none());
-        cx.run_until_parked();
-        assert_eq!(*opened.lock().unwrap(), vec!["changelog"]);
 
         drop(pane);
         futures::executor::block_on(runtime.shutdown()).unwrap();

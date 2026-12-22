@@ -33,7 +33,7 @@ use serde_json::{Value, json};
 
 use super::{
     folder_picker::{FolderPicker, FolderPickerEvent},
-    library::{OpenNote, folder_label},
+    library::OpenNote,
     navigation::Route,
     resource_list,
     templates::{self, Library, Template},
@@ -62,7 +62,7 @@ use crate::{
         account,
         cloud::shared_view::parse_attachments,
         sharing::{
-            self, SharePopover, SharePopoverEvent, SharingCloud,
+            self, SharingCloud,
             attachments::{
                 SessionShareAttachment, add_shared_attachment_ids,
                 match_shared_attachments_to_local,
@@ -195,7 +195,6 @@ pub struct NoteView {
     transcript: Option<Entity<TranscriptView>>,
     details_task: Option<Task<()>>,
     details_pending: bool,
-    share: Option<(SessionId, Entity<SharePopover>, Subscription)>,
     share_comments: Option<(SessionId, String, Entity<CommentsController>, Subscription)>,
     published_share_summary_id: Option<DocumentId>,
     published_share_key: Option<(String, u64)>,
@@ -830,7 +829,6 @@ impl NoteView {
             transcript: None,
             details_task: None,
             details_pending: false,
-            share: None,
             share_comments: None,
             published_share_summary_id: None,
             published_share_key: None,
@@ -887,28 +885,6 @@ impl NoteView {
 
     pub(super) fn set_title_bar(&mut self, leading: AnyView) {
         self.title_bar = Some(leading);
-    }
-
-    fn toggle_share(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(session) = self.current.as_ref().map(|s| s.summary.id.clone()) else {
-            return;
-        };
-        if self.share.take().is_some() {
-            cx.notify();
-            return;
-        }
-        let runtime = self.runtime.clone();
-        let popover = cx.new(|cx| SharePopover::new(session.clone(), runtime, window, cx));
-        let subscription = cx.subscribe(&popover, |this, _, event, cx| {
-            this.share = None;
-            if let SharePopoverEvent::Open(route) = event {
-                cx.emit(WorkspaceEvent::Product(route.clone()));
-            }
-            this.load_active_share(cx);
-            cx.notify();
-        });
-        self.share = Some((session, popover, subscription));
-        cx.notify();
     }
 
     fn toggle_comments(&mut self, window: &mut Window, cx: &mut Context<Self>) {

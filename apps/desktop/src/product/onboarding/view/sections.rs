@@ -1,11 +1,10 @@
 use std::time::Duration;
 
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, BoxShadow, ClickEvent, Context, Div, ElementId,
-    FontWeight, Hsla, InteractiveElement, IntoElement, ParentElement, Render, SharedString,
-    Stateful, StatefulInteractiveElement, Styled, Transformation, Window, div, img,
-    linear_color_stop, linear_gradient, percentage, point, prelude::FluentBuilder, px, relative,
-    rgb, rgba,
+    Animation, AnimationExt, AnyElement, App, BoxShadow, ClickEvent, Context, Div, ElementId, Hsla,
+    InteractiveElement, IntoElement, ParentElement, Render, SharedString, Stateful,
+    StatefulInteractiveElement, Styled, Transformation, Window, div, img, linear_color_stop,
+    linear_gradient, percentage, point, prelude::FluentBuilder, px, relative, rgb, rgba,
 };
 
 use super::OnboardingView;
@@ -15,11 +14,8 @@ use crate::product::onboarding::OnDevice;
 use crate::ui::a11y::Accessible;
 use crate::{
     product::{
-        controls::{dropdown, icon, menu_panel},
-        onboarding::{
-            Access, PRO_TRIAL_DAYS, Permission, Section, Step, TrialPhase, login_completed_title,
-            optional_completed_title, section,
-        },
+        controls::icon,
+        onboarding::{Access, Permission, Section, Step, optional_completed_title, section},
     },
     ui::theme::{Theme, radius, system_font, theme},
     workspace::{
@@ -29,10 +25,6 @@ use crate::{
 };
 
 const GREEN_600: u32 = 0x00a63e;
-const EMERALD_600: u32 = 0x009966;
-const AMBER_800: u32 = 0x973c00;
-const AMBER_900: u32 = 0x7b3306;
-const RED_400: u32 = 0xff6467;
 const RED_500: u32 = 0xfb2c36;
 const RED_600: u32 = 0xe7000b;
 const SHADOW: u32 = 0x57534e;
@@ -119,148 +111,6 @@ fn secondary_button(id: impl Into<ElementId>, colors: &Theme) -> Stateful<Div> {
         }])
         .cursor_pointer()
         .hover(move |style| style.bg(card.opacity(0.75)).text_color(foreground))
-}
-
-fn step_row(
-    id: &'static str,
-    status: StepStatus,
-    label: impl Into<SharedString>,
-    colors: &Theme,
-) -> Div {
-    div()
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(match status {
-            StepStatus::Done => icon(
-                "product/CheckmarkCircle02Icon.svg",
-                16.,
-                rgb(EMERALD_600).into(),
-            )
-            .into_any_element(),
-            StepStatus::Active => spinner(id, 16., colors.muted_foreground).into_any_element(),
-            StepStatus::Failed => {
-                icon("product/CancelCircleIcon.svg", 16., rgb(RED_400).into()).into_any_element()
-            }
-        })
-        .child(
-            text(14., 20.)
-                .text_color(if status == StepStatus::Failed {
-                    rgb(RED_500).into()
-                } else {
-                    colors.muted_foreground
-                })
-                .child(label.into()),
-        )
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum StepStatus {
-    Done,
-    Active,
-    Failed,
-}
-
-fn offer_card(
-    days: u32,
-    icon_path: Option<&'static str>,
-    title: impl Into<SharedString>,
-    subtitle: Option<SharedString>,
-    colors: &Theme,
-) -> Div {
-    let amber = Hsla::from(rgb(AMBER_800));
-    div()
-        .w_full()
-        .max_w(px(400.))
-        .flex()
-        .items_center()
-        .gap_5()
-        .py_4()
-        .pr_6()
-        .pl_5()
-        .rounded(radius::XL)
-        .border_1()
-        .border_color(Hsla::from(rgb(AMBER_900)).opacity(0.1))
-        .bg(colors.background.blend(gpui::white().opacity(0.75)))
-        .shadow(vec![
-            BoxShadow {
-                color: rgba(0xffffffcc).into(),
-                offset: point(px(0.), px(1.)),
-                blur_radius: px(0.),
-                spread_radius: px(0.),
-                inset: true,
-            },
-            shadow(0x78350f, 0.35, 12., 32., -16.),
-        ])
-        .child(
-            div()
-                .w(px(56.))
-                .flex_none()
-                .flex()
-                .flex_col()
-                .items_center()
-                .child(
-                    div()
-                        .h(px(40.))
-                        .w_full()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            text(36., 40.)
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(amber)
-                                .child(days.to_string()),
-                        ),
-                )
-                .child(
-                    text(10., 15.)
-                        .mt_1()
-                        .pl(px(2.2))
-                        .flex()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(amber.opacity(0.7))
-                        .children("DAYS".chars().map(|letter| {
-                            div()
-                                .mr(px(2.2))
-                                .child(SharedString::from(letter.to_string()))
-                        })),
-                ),
-        )
-        .child(
-            div()
-                .h(px(44.))
-                .w(px(1.))
-                .flex_none()
-                .bg(Hsla::from(rgb(AMBER_900)).opacity(0.1)),
-        )
-        .child(
-            div()
-                .flex()
-                .flex_col()
-                .gap(px(2.))
-                .min_w_0()
-                .child(
-                    text(15., 22.5)
-                        .flex()
-                        .items_center()
-                        .gap(px(6.))
-                        .font(crate::ui::theme::heading_font())
-                        .text_color(colors.foreground)
-                        .when_some(icon_path, |row, path| {
-                            row.child(icon(path, 16., rgb(EMERALD_600).into()))
-                        })
-                        .child(title.into()),
-                )
-                .when_some(subtitle, |column, subtitle| {
-                    column.child(
-                        text(13., 19.5)
-                            .truncate()
-                            .text_color(colors.muted_foreground)
-                            .child(subtitle),
-                    )
-                }),
-        )
 }
 
 struct Heading {
@@ -501,170 +351,41 @@ impl OnboardingView {
     }
 
     fn login(&self, colors: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        if !self.state.signed_in {
-            let on_device = self
-                .state
-                .on_device
-                .filter(|state| *state != OnDevice::Chosen);
-            return div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap_4()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .when_some(on_device, |row, state| {
-                            row.child(self.on_device_button(state, colors, cx))
-                        }),
-                )
-                .when(on_device.is_some(), |column| {
-                    column.child(
-                        text(12., 16.)
-                            .text_color(colors.muted_foreground)
-                            .child(i18n::t(
-                                "On-device AI uses Apple Speech and Apple Intelligence on this Mac, with no account.",
-                                cx,
-                            )),
-                    )
-                })
-                .when(on_device == Some(OnDevice::Failed), |column| {
-                    column.child(
-                        text(12., 16.)
-                            .text_color(rgb(RED_600))
-                            .child(i18n::t("Couldn't set up on-device AI. Please try again.", cx)),
-                    )
-                })
-                .when(self.state.switch_failed, |column| {
-                    column.child(
-                        text(12., 16.)
-                            .text_color(rgb(RED_600))
-                            .child(i18n::t("Couldn't switch accounts. Please try again.", cx)),
-                    )
-                })
-                .into_any_element();
-        }
-        let Some(phase) = self.state.trial.as_ref() else {
-            return div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .child(icon(
-                    "product/CheckmarkCircle02Icon.svg",
-                    16.,
-                    rgb(EMERALD_600).into(),
-                ))
-                .child(
-                    text(14., 20.)
-                        .text_color(rgb(EMERALD_600))
-                        .child(i18n::t("Signed in", cx)),
-                )
-                .into_any_element();
-        };
-        if let TrialPhase::Choose { email } = phase {
-            let switching = self.state.switching_account;
-            let use_work = i18n::t_resolved("Use work email", cx);
-            let keep_label = i18n::tf_resolved(
-                "Keep {PRO_TRIAL_DAYS} days",
-                &[("PRO_TRIAL_DAYS", &PRO_TRIAL_DAYS.to_string())],
-                cx,
-            );
-            return div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap_4()
-                .child(offer_card(
-                    PRO_TRIAL_DAYS,
-                    None,
-                    i18n::t("Personal email", cx),
-                    email.clone().map(SharedString::from),
-                    colors,
-                ))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap_2()
-                        .child(
-                            primary_button("onboarding-use-work-email", colors)
-                                .a11y_button(use_work.text)
-                                .a11y_disabled_language(switching, use_work.locale)
-                                .py_2()
-                                .when(switching, |button| {
-                                    button.opacity(0.7).child(spinner(
-                                        "onboarding-switch-work-spinner",
-                                        14.,
-                                        colors.primary_foreground,
-                                    ))
-                                })
-                                .when(!switching, |button| {
-                                    button.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                        this.switch_to_work_email(cx)
-                                    }))
-                                })
-                                .child(use_work.text),
-                        )
-                        .child(
-                            secondary_button("onboarding-keep-personal-trial", colors)
-                                .a11y_button(keep_label.0.clone())
-                                .a11y_disabled_language(switching, keep_label.1)
-                                .when(switching, |button| button.opacity(0.7))
-                                .when(!switching, |button| {
-                                    button.on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                                        this.keep_personal_trial(cx)
-                                    }))
-                                })
-                                .child(keep_label.0),
-                        ),
-                )
-                .when(self.state.switch_failed, |column| {
-                    column.child(
-                        text(12., 16.)
-                            .text_color(rgb(RED_600))
-                            .child(i18n::t("Couldn't switch accounts. Please try again.", cx)),
-                    )
-                })
-                .into_any_element();
-        }
-        if let TrialPhase::Started { days: Some(days) } = *phase {
-            let ends = chrono::Local::now() + chrono::Duration::days(days.into());
-            let ends_on = ends.format("%b %-d").to_string();
-            return offer_card(
-                days,
-                Some("product/CheckmarkCircle02Icon.svg"),
-                i18n::t("Pro trial started", cx),
-                Some(i18n::tf("Until {endsOn}", &[("endsOn", &ends_on)], cx).into()),
-                colors,
-            )
-            .into_any_element();
-        }
-        let (status, label) = match phase {
-            TrialPhase::Checking => (StepStatus::Active, "Checking trial eligibility..."),
-            TrialPhase::Starting => (StepStatus::Active, "Starting your trial..."),
-            TrialPhase::AlreadyPaid => (StepStatus::Done, "You have an active plan"),
-            TrialPhase::AlreadyTrialing => (StepStatus::Done, "You're on a Pro trial"),
-            TrialPhase::Choose { .. } => unreachable!(),
-            TrialPhase::Started { .. } => (StepStatus::Done, "Pro trial started"),
-            TrialPhase::NotEligible => (StepStatus::Done, "Continuing without trial"),
-            TrialPhase::Failed => (StepStatus::Failed, "Could not start trial"),
-        };
-        let started = matches!(phase, TrialPhase::Started { .. });
+        let on_device = self
+            .state
+            .on_device
+            .filter(|state| *state != OnDevice::Chosen);
         div()
             .flex()
             .flex_col()
-            .gap(px(6.))
-            .when(!started, |rows| {
-                rows.child(step_row(
-                    "trial-signed-in",
-                    StepStatus::Done,
-                    i18n::t("Signed in", cx),
-                    colors,
-                ))
+            .items_start()
+            .gap_4()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .when_some(on_device, |row, state| {
+                        row.child(self.on_device_button(state, colors, cx))
+                    }),
+            )
+            .when(on_device.is_some(), |column| {
+                column.child(
+                    text(12., 16.)
+                        .text_color(colors.muted_foreground)
+                        .child(i18n::t(
+                            "On-device AI uses Apple Speech and Apple Intelligence on this Mac, with no account.",
+                            cx,
+                        )),
+                )
             })
-            .child(step_row("trial-phase", status, i18n::t(label, cx), colors))
+            .when(on_device == Some(OnDevice::Failed), |column| {
+                column.child(
+                    text(12., 16.)
+                        .text_color(rgb(RED_600))
+                        .child(i18n::t("Couldn't set up on-device AI. Please try again.", cx)),
+                )
+            })
             .into_any_element()
     }
 
@@ -710,7 +431,6 @@ impl OnboardingView {
     }
 
     fn calendar(&self, colors: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        let signed_in = self.state.signed_in;
         let outline = |id: &'static str| {
             let accent = colors.accent;
             button(id)
@@ -743,28 +463,26 @@ impl OnboardingView {
             .flex()
             .flex_col()
             .gap_4()
-            .child(
-                div()
-                    .flex()
-                    .flex_wrap()
-                    .items_stretch()
-                    .gap_3()
-                    .when(cfg!(target_os = "macos"), |row| {
-                        row.child(
-                            div().flex().flex_1().min_w(px(224.)).child(
-                                outline("onboarding-calendar-apple")
-                                    .a11y_button(apple_a11y.text)
-                                    .a11y_disabled_language(apple_pending, apple_a11y.locale)
-                                    .when(apple_pending, |button| button.opacity(0.6))
-                                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+            .child(div().flex().flex_wrap().items_stretch().gap_3().when(
+                cfg!(target_os = "macos"),
+                |row| {
+                    row.child(
+                        div().flex().flex_1().min_w(px(224.)).child(
+                            outline("onboarding-calendar-apple")
+                                .a11y_button(apple_a11y.text)
+                                .a11y_disabled_language(apple_pending, apple_a11y.locale)
+                                .when(apple_pending, |button| button.opacity(0.6))
+                                .on_click(
+                                    cx.listener(|this, _: &ClickEvent, _, cx| {
                                         this.connect_apple(cx)
-                                    }))
-                                    .child(img("workspace/AppleCalendar.png").size(px(24.)))
-                                    .child(i18n::t("Connect calendar", cx)),
-                            ),
-                        )
-                    }),
-            )
+                                    }),
+                                )
+                                .child(img("workspace/AppleCalendar.png").size(px(24.)))
+                                .child(i18n::t("Connect calendar", cx)),
+                        ),
+                    )
+                },
+            ))
             .when(!self.state.calendars.is_empty(), |column| {
                 column.child(self.calendar_selection(colors, cx))
             })
@@ -1035,15 +753,11 @@ impl Render for OnboardingView {
                 Step::Login,
                 Heading {
                     title: "Set up on-device AI",
-                    completed: if !self.state.signed_in
-                        && self.state.on_device == Some(OnDevice::Chosen)
-                    {
-                        "Using on-device AI"
-                    } else {
-                        login_completed_title(self.state.signed_in, self.state.skipped_login)
-                    },
-                    description: (!self.state.signed_in)
-                        .then(|| login_description.into_any_element()),
+                    completed: optional_completed_title(
+                        self.state.on_device == Some(OnDevice::Chosen),
+                        "Using on-device AI",
+                    ),
+                    description: Some(login_description.into_any_element()),
                     skippable: true,
                 },
                 &colors,

@@ -1,5 +1,5 @@
 use gpui::{
-    AnyElement, Context, Div, Focusable, Hsla, KeyDownEvent, SharedString, Window, deferred, div,
+    AnyElement, Context, Div, Focusable, KeyDownEvent, SharedString, Window, deferred, div,
     prelude::*, px,
 };
 use serde_json::json;
@@ -105,16 +105,14 @@ impl PreferencesView {
             "dark" => "dark",
             _ => "system",
         };
-        let mut system = vec![
-            self.grouped_switch_row(
-                "autostart",
-                i18n::t_resolved("Start Wavesync at login", cx),
-                None,
-                true,
-                &colors,
-                cx,
-            ),
-        ];
+        let mut system = vec![self.grouped_switch_row(
+            "autostart",
+            i18n::t_resolved("Start Wavesync at login", cx),
+            None,
+            true,
+            &colors,
+            cx,
+        )];
         if macos {
             system.push(self.grouped_switch_row(
                 "show_app_in_dock",
@@ -866,7 +864,7 @@ impl PreferencesView {
             ),
             self.grouped_switch_row(
                 "notification_completion_sound",
-                i18n::t_resolved("Play a sound when a summary or sync finishes", cx),
+                i18n::t_resolved("Play a sound when a summary finishes", cx),
                 None,
                 enabled,
                 &colors,
@@ -939,14 +937,6 @@ impl PreferencesView {
                         .flex()
                         .flex_col()
                         .gap_6()
-                        .child(self.switch_row(
-                            "notification_cloudsync_complete",
-                            i18n::t_resolved("Sync finished", cx),
-                            None,
-                            enabled,
-                            &colors,
-                            cx,
-                        ))
                         .when(bounce, |view| {
                             view.child(self.switch_row(
                                 "notification_bounce",
@@ -1735,11 +1725,7 @@ impl PreferencesView {
                 .into_any_element()])
             .map(|row| (row, None));
         page(32.)
-            .children(self.lock_banner(
-                &["audio_retention", "save_recordings"],
-                &colors,
-                cx,
-            ))
+            .children(self.lock_banner(&["audio_retention", "save_recordings"], &colors, cx))
             .child(section(
                 i18n::t_resolved("On this device", cx),
                 controls::settings_group("on-this-device-settings", device, &colors),
@@ -1859,13 +1845,7 @@ impl PreferencesView {
         let change = i18n::t_resolved("Change", cx);
         setting_row(
             i18n::t_resolved("Speech-to-text", cx),
-            Some(
-                i18n::t(
-                    "Dictation uses the model you pick in Voice. If that model can't transcribe a dictation, Pro accounts may fall back to Pro cloud transcription.",
-                    cx,
-                )
-                .into(),
-            ),
+            Some(i18n::t("Dictation uses the model you pick in Voice.", cx).into()),
             false,
             div()
                 .flex()

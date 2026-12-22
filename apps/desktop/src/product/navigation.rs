@@ -57,12 +57,6 @@ pub const PAGES: &[Page] = &[
             "Tags",
             "About",
             #[cfg(target_os = "linux")]
-            "Documentation",
-            #[cfg(target_os = "linux")]
-            "Report a Bug",
-            #[cfg(target_os = "linux")]
-            "Suggest a Feature",
-            #[cfg(target_os = "linux")]
             "Quit Wavesync",
         ],
         false,
@@ -81,7 +75,7 @@ pub const PAGES: &[Page] = &[
             "Event notifications",
             "Recording reminders",
             "Recording status prompts",
-            "Play a sound when a summary or sync finishes",
+            "Play a sound when a summary finishes",
             "Completion sound",
             "Bounce the app icon",
             "Bounce app icon",
@@ -358,13 +352,7 @@ const ADVANCED: &[(&str, &[&str])] = &[
             "Exclude apps from detection",
         ],
     ),
-    ("team", &["Join automatically with a work email"]),
-    (
-        "developers",
-        &[
-            "Webhooks",
-        ],
-    ),
+    ("developers", &["Webhooks"]),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -396,23 +384,16 @@ impl AiPage {
 }
 
 pub fn in_sidebar(page: Page) -> bool {
-    !matches!(
-        page.id,
-        "changelog" | "referrals" | "insights" | "imports" | "crm" | "automations"
-    )
+    !matches!(page.id, "insights" | "imports" | "automations")
 }
 
 pub fn former_labels(page: Page) -> &'static [&'static str] {
     match page.id {
         "app" => &["Appearance"],
-        "profile" => &["Account and billing"],
-        "plan" => &["Account and billing"],
         "privacy" => &["Permissions"],
-        "sync" => &["Notes and sync"],
         "developers" => &["Developers"],
         "transcription" => &["AI", "Transcription", "Dictionary"],
         "intelligence" => &["AI", "Summaries and chat"],
-        "team" => &["Teams"],
         _ => &[],
     }
 }
@@ -435,8 +416,6 @@ pub fn page(id: &str) -> Page {
         "appearance" => "app",
         "stats" => "insights",
         "permissions" => "privacy",
-        "account" => "profile",
-        "billing" => "plan",
         "keyboard" | "hotkeys" => "shortcuts",
         id => id,
     };
@@ -530,29 +509,32 @@ mod tests {
             ("appearance", "app"),
             ("stats", "insights"),
             ("permissions", "privacy"),
-            ("account", "profile"),
-            ("billing", "plan"),
             ("keyboard", "shortcuts"),
         ] {
             assert_eq!(page(alias), page(canonical));
         }
-        assert_eq!(page("unknown").id, "app");
+        for gone in ["account", "billing", "sync", "team", "unknown"] {
+            assert_eq!(page(gone).id, "app");
+        }
     }
 
     #[test]
     fn search_finds_pages_by_the_controls_they_contain() {
         assert_eq!(found("dock"), ["app"]);
         assert_eq!(found(" 24-HOUR "), ["app"]);
-        assert_eq!(
-            found("api key"),
-            ["transcription", "intelligence", "developers"]
-        );
+        assert_eq!(found("api key"), ["transcription", "intelligence"]);
         assert_eq!(found("dictionary"), ["transcription"]);
         assert_eq!(found("reasoning effort"), ["intelligence"]);
         assert_eq!(found("summaries"), ["intelligence"]);
-        assert_eq!(found("teams"), ["team"]);
-        assert_eq!(found("sign out"), ["profile"]);
-        assert_eq!(found("manage billing"), ["plan"]);
+        for hosted in [
+            "teams",
+            "sign out",
+            "manage billing",
+            "notes and sync",
+            "policies",
+        ] {
+            assert!(found(hosted).is_empty(), "{hosted}");
+        }
         assert_eq!(found("global shortcut"), ["shortcuts"]);
         assert_eq!(found("recording shortcut").first(), Some(&"shortcuts"));
         assert_eq!(found("dictation shortcut"), ["shortcuts", "dictation"]);
@@ -563,8 +545,6 @@ mod tests {
         assert_eq!(found("retention"), ["privacy"]);
         assert_eq!(found("data location"), ["privacy"]);
         assert_eq!(found("speech-to-text"), ["dictation"]);
-        assert_eq!(found("notes and sync"), ["sync"]);
-        assert_eq!(found("policies"), ["team"]);
         assert_eq!(found("microphone"), ["meetings", "dictation", "privacy"]);
         assert!(found("no such setting").is_empty());
         assert_eq!(found("").len(), PAGES.len());

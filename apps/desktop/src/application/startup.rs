@@ -18,14 +18,10 @@ use crate::{
 
 const DELAY: Duration = Duration::from_millis(400);
 const NEEDS_UPDATE: &str = "Your data was updated by a newer version of Wavesync, such as Wavesync Nightly, and this version cannot open it yet. Your existing data was left unchanged. Install the latest version of Wavesync, or keep using the newer app until this version catches up.";
-const SUPPORT_EMAIL: &str = "team@fastrepl.com";
-const SUPPORT_DISCORD_URL: &str = "https://anarlog.so/discord";
 
 #[derive(Clone)]
 struct RefusalFocus {
     gate: FocusHandle,
-    email: FocusHandle,
-    discord: FocusHandle,
     copy_details: FocusHandle,
     quit: FocusHandle,
 }
@@ -34,23 +30,15 @@ impl RefusalFocus {
     fn new(cx: &App) -> Self {
         Self {
             gate: cx.focus_handle().tab_stop(false).tab_index(0),
-            email: cx.focus_handle().tab_stop(true).tab_index(1),
-            discord: cx.focus_handle().tab_stop(true).tab_index(2),
-            copy_details: cx.focus_handle().tab_stop(true).tab_index(3),
-            quit: cx.focus_handle().tab_stop(true).tab_index(4),
+            copy_details: cx.focus_handle().tab_stop(true).tab_index(1),
+            quit: cx.focus_handle().tab_stop(true).tab_index(2),
         }
     }
 
     fn contains_window_focus(&self, window: &Window) -> bool {
-        [
-            &self.gate,
-            &self.email,
-            &self.discord,
-            &self.copy_details,
-            &self.quit,
-        ]
-        .into_iter()
-        .any(|handle| handle.is_focused(window))
+        [&self.gate, &self.copy_details, &self.quit]
+            .into_iter()
+            .any(|handle| handle.is_focused(window))
     }
 }
 
@@ -74,7 +62,6 @@ struct Refusal {
     title: &'static str,
     detail: SharedString,
     paths: Option<(String, String)>,
-    email_url: &'static str,
     copy_text: String,
 }
 
@@ -170,7 +157,6 @@ fn refusal_for(notice: &Notice) -> Option<Refusal> {
             title: "Wavesync needs an update",
             detail: NEEDS_UPDATE.into(),
             paths: None,
-            email_url: "mailto:team@fastrepl.com?subject=Wavesync%20update%20help",
             copy_text: format!(
                 "Issue: Database requires a newer version of Wavesync\nVersion: {version}\nOS: {os}\nError: {error}"
             ),
@@ -181,14 +167,13 @@ fn refusal_for(notice: &Notice) -> Option<Refusal> {
             Some(Refusal {
                 title: "Wavesync can't open your notes yet",
                 detail: format!(
-                    "Some notes and recordings are still in {from}, a storage folder from an earlier version of Wavesync, and haven't finished moving into {to}. This version doesn't move files, so both folders were left unchanged. Contact support for help finishing the move."
+                    "Some notes and recordings are still in {from}, a storage folder from an earlier version of Wavesync, and haven't finished moving into {to}. This version doesn't move files, so both folders were left unchanged."
                 )
                 .into(),
                 copy_text: format!(
                     "Issue: Unfinished storage move\nVersion: {version}\nOS: {os}\nPrevious folder: {from}\nCurrent folder: {to}"
                 ),
                 paths: Some((from, to)),
-                email_url: "mailto:team@fastrepl.com?subject=Wavesync%20storage%20move%20help",
             })
         }
     }
@@ -219,39 +204,6 @@ fn path_row(label: &'static str, value: String, mono: Option<SharedString>, colo
                 .when_some(mono, |view, font| view.font_family(font))
                 .child(value),
         )
-}
-
-fn support_link(
-    id: &'static str,
-    label: &'static str,
-    text: &'static str,
-    url: &'static str,
-    focus: &FocusHandle,
-    window: &Window,
-    colors: &Theme,
-) -> gpui::Stateful<Div> {
-    let click_focus = focus.clone();
-    div()
-        .id(id)
-        .track_focus(focus)
-        .a11y_link(label)
-        .px_1()
-        .rounded(radius::SM)
-        .border_1()
-        .border_color(if focus.is_focused(window) {
-            colors.ring
-        } else {
-            colors.background
-        })
-        .underline()
-        .cursor_pointer()
-        .text_color(colors.foreground)
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| {
-            click_focus.focus(window, cx);
-            cx.stop_propagation();
-        })
-        .on_click(move |_, _, cx| cx.open_url(url))
-        .child(text)
 }
 
 pub fn is_active(cx: &App) -> bool {
@@ -363,36 +315,6 @@ pub fn gate(window: &mut Window, cx: &mut App) -> Option<Div> {
                                     .child(path_row("Current folder", to, mono.clone(), &colors)),
                             )
                         })
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .items_center()
-                                .justify_center()
-                                .gap_x_3()
-                                .gap_y_1()
-                                .text_xs()
-                                .text_color(colors.muted_foreground)
-                                .child("Support:")
-                                .child(support_link(
-                                    "startup-support-email",
-                                    "Email team@fastrepl.com",
-                                    SUPPORT_EMAIL,
-                                    refusal.email_url,
-                                    &focus.email,
-                                    window,
-                                    &colors,
-                                ))
-                                .child(support_link(
-                                    "startup-support-discord",
-                                    "Discord (anarlog.so/discord)",
-                                    SUPPORT_DISCORD_URL,
-                                    SUPPORT_DISCORD_URL,
-                                    &focus.discord,
-                                    window,
-                                    &colors,
-                                )),
-                        )
                         .child(
                             div()
                                 .mt_2()

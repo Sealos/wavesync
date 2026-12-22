@@ -36,7 +36,6 @@ enum Command {
     Zoom(crate::zoom::Step),
     Sidebar,
     Fullscreen,
-    Link(&'static str),
     About,
 }
 
@@ -142,30 +141,11 @@ const MENUS: [(&str, &[Option<Entry>]); 4] = [
     ),
     (
         "Help",
-        &[
-            Some(Entry {
-                label: "Documentation",
-                shortcut: "",
-                command: Command::Link("https://docs.anarlog.so"),
-            }),
-            None,
-            Some(Entry {
-                label: "Report a Bug",
-                shortcut: "",
-                command: Command::Link("https://anarlog.so/discord"),
-            }),
-            Some(Entry {
-                label: "Suggest a Feature",
-                shortcut: "",
-                command: Command::Link("https://anarlog.so/discord"),
-            }),
-            None,
-            Some(Entry {
-                label: "About Wavesync",
-                shortcut: "",
-                command: Command::About,
-            }),
-        ],
+        &[Some(Entry {
+            label: "About Wavesync",
+            shortcut: "",
+            command: Command::About,
+        })],
     ),
 ];
 
@@ -223,7 +203,6 @@ impl ApplicationView {
                 .workspace
                 .update(cx, |view, cx| view.toggle_sidebar(cx)),
             Command::Fullscreen => window.toggle_fullscreen(),
-            Command::Link(url) => cx.open_url(url),
             Command::About => self.show_about(cx),
         }
     }

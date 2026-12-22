@@ -27,7 +27,6 @@ gpui::actions!(
     native,
     [
         About,
-        CheckUpdate,
         Settings,
         HideApp,
         HideOthers,
@@ -47,13 +46,10 @@ gpui::actions!(
         ToggleFullScreen,
         Minimize,
         Zoom,
-        ReportBug,
-        SuggestFeature,
     ]
 );
 
 const MENU_ONLY: &str = "AnarlogAppMenu";
-const FEEDBACK_URL: &str = "https://anarlog.so/discord";
 
 pub enum NativeEvent {
     Action(TrayAction),
@@ -536,10 +532,6 @@ impl NativeEvents {
         let events = self.clone();
         cx.on_action(move |_: &About, _| events.send(NativeEvent::About));
         let events = self.clone();
-        cx.on_action(move |_: &CheckUpdate, _| {
-            events.send(NativeEvent::Action(TrayAction::CheckUpdate))
-        });
-        let events = self.clone();
         cx.on_action(move |_: &Settings, _| events.send(NativeEvent::Action(TrayAction::Settings)));
         let events = self.clone();
         cx.on_action(move |_: &Quit, cx| {
@@ -574,8 +566,6 @@ impl NativeEvents {
         cx.on_action(|_: &Copy, cx| replay(cx, "cmd-c"));
         cx.on_action(|_: &Paste, cx| replay(cx, "cmd-v"));
         cx.on_action(|_: &SelectAll, cx| replay(cx, "cmd-a"));
-        cx.on_action(|_: &ReportBug, cx| cx.open_url(FEEDBACK_URL));
-        cx.on_action(|_: &SuggestFeature, cx| cx.open_url(FEEDBACK_URL));
         cx.bind_keys(menu_bindings());
         cx.bind_keys(workspace_bindings(cx));
         #[cfg(not(target_os = "macos"))]
@@ -1198,8 +1188,8 @@ mod tests {
         let en_menus = app_menus(&en);
         let ko_menus = app_menus(&ko);
         let ja_menus = app_menus(&ja);
-        assert_eq!(en_menus.len(), 6);
-        assert_eq!(ko_menus.len(), 6);
+        assert_eq!(en_menus.len(), 5);
+        assert_eq!(ko_menus.len(), 5);
         assert_eq!(en_menus[0].name, "Wavesync");
         assert_eq!(ko_menus[0].name, "Wavesync");
         assert_eq!(en_menus[1].name, "File");
@@ -1214,7 +1204,6 @@ mod tests {
                 "윈도우"
             }
         );
-        assert_eq!(ko_menus[5].name, "도움말");
         assert_ne!(ko_menus[1].name, en_menus[1].name);
         assert_eq!(ja_menus[1].name, "ファイル");
 
@@ -1231,7 +1220,6 @@ mod tests {
             action_names(&ko_menus[0]),
             vec![
                 "Wavesync에 관하여",
-                "업데이트 확인",
                 "설정",
                 "Wavesync 가리기",
                 "기타 가리기",

@@ -227,7 +227,6 @@ fn page_route(page: Page) -> Route {
         "contacts" => Route::Contacts,
         "templates" => Route::Templates,
         "automations" => Route::Automations,
-        "changelog" => Route::Changelog,
         id => Route::Settings(id.into()),
     }
 }
@@ -489,11 +488,7 @@ mod tests {
     fn merged_settings_pages_are_found_by_their_former_labels() {
         for (query, page) in [
             ("appearance", "app"),
-            ("Billing", "plan"),
-            ("account and billing", "profile"),
-            ("account and billing", "plan"),
             ("permissions", "privacy"),
-            ("notes and sync", "sync"),
             ("developers", "developers"),
             ("transcription", "transcription"),
             ("voice", "transcription"),
@@ -515,32 +510,28 @@ mod tests {
     fn query_matches_page_labels_groups_and_hints_before_notes_by_title() {
         let recent = [SessionId("a".into())];
         assert_eq!(
-            outline(&rows(&library(), &recent, "SYNC")),
+            outline(&rows(&library(), &recent, "PR")),
             [
                 "Go to",
-                "page:sync",
+                "page:privacy",
                 "gap",
                 "--Recent",
                 "Weekly product sync"
             ]
         );
         assert_eq!(
-            outline(&rows(&library(), &recent, " sync ")),
-            ["Go to", "page:sync"]
+            outline(&rows(&library(), &recent, " pr ")),
+            ["Go to", "page:privacy"]
         );
         assert_eq!(
             outline(&rows(&library(), &recent, "roadmap")),
             ["All Notes", "Shared roadmap"]
         );
         let settings = rows(&library(), &[], "settings");
-        assert_eq!(settings.iter().filter(|row| row.selectable()).count(), 19);
+        assert_eq!(settings.iter().filter(|row| row.selectable()).count(), 12);
         assert_eq!(
             settings[1].destination(),
             Some((Route::Settings("app".into()), true))
-        );
-        assert_eq!(
-            rows(&library(), &[], "release notes")[1].destination(),
-            Some((Route::Changelog, true))
         );
         assert!(rows(&library(), &recent, "nothing like this").is_empty());
     }

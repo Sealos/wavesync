@@ -138,7 +138,7 @@ fn untrusted_accessibility_opens_settings_and_advances_when_granted() {
         {
             let services = services.clone();
             let runtime = runtime.clone();
-            move |window, cx| OnboardingView::new(services, None, runtime, window, cx)
+            move |window, cx| OnboardingView::new(services, runtime, window, cx)
         },
     );
     window.update_view(|view, _, cx| {
@@ -190,7 +190,7 @@ fn untrusted_accessibility_opens_settings_and_advances_when_granted() {
     assert!(
         window
             .draw_tree()
-            .try_find(Role::Heading, "Create account")
+            .try_find(Role::Heading, "Set up on-device AI")
             .is_none()
     );
     services.busy.store(true, Ordering::Relaxed);
@@ -202,7 +202,9 @@ fn untrusted_accessibility_opens_settings_and_advances_when_granted() {
         .unwrap()
         .insert(Permission::Accessibility);
     poll();
-    window.draw_tree().find(Role::Heading, "Create account");
+    window
+        .draw_tree()
+        .find(Role::Heading, "Set up on-device AI");
 
     futures::executor::block_on(runtime.shutdown()).unwrap();
 }

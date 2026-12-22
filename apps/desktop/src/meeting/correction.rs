@@ -1009,7 +1009,7 @@ mod tests {
         .await;
         sql(&runtime, r#"INSERT INTO session_documents (id, session_id, kind, title, body) VALUES ('summary', 'shared', 'summary', 'Summary', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Budget approved"}]}]}')"#).await;
         sql(&runtime, r#"INSERT INTO shared_session_cache (share_id, viewer_user_id, workspace_id, session_id, content_revision, title, body_json, attachments_json, capability, manage_access, access_version, web_editable, published_at) VALUES ('share', 'owner', 'workspace', 'shared', 1, 'Shared', '{"type":"doc","content":[{"type":"paragraph"}]}', '[]', 'editor', 1, 1, 0, '2026-12-01T00:00:00Z')"#).await;
-        let execute = crate::meeting::tools::executor(runtime.clone(), Default::default(), None);
+        let execute = crate::meeting::tools::executor(runtime.clone(), Default::default());
         let open = || ToolContext {
             session: Some("open".into()),
             ..Default::default()
@@ -1109,7 +1109,7 @@ mod tests {
             .await
             .unwrap();
         let approvals = Approvals::default();
-        let execute = crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None);
+        let execute = crate::meeting::tools::executor(runtime.clone(), approvals.clone());
         let correct = |session: &str, old: &str, new: &str| {
             execute(
                 MeetingTool::ApplySessionCorrection {
@@ -1234,7 +1234,7 @@ mod tests {
         .await;
         sql(&runtime, r#"INSERT INTO session_documents (id, session_id, kind, title, body) VALUES ('open-summary', 'open', 'summary', 'Summary', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Kickoff approved"}]}]}'), ('summary', 'other', 'summary', 'Summary', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Budget approved"}]}]}'), ('other', 'other', 'note', '', '{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Agenda"}]}]}'), ('empty', 'empty', 'note', '', '{"type":"doc","content":[{"type":"paragraph"}]}')"#).await;
         let approvals = Approvals::default();
-        let execute = crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None);
+        let execute = crate::meeting::tools::executor(runtime.clone(), approvals.clone());
         let opened = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
         let context = |call: &str| {
             let opened = opened.clone();

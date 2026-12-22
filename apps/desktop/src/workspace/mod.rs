@@ -6,7 +6,6 @@ pub mod calendar_accounts;
 pub(crate) mod calendar_rules;
 pub mod calendar_sidebar;
 pub mod catalog_icons;
-pub mod changelog;
 pub(crate) mod chat_folders;
 pub(crate) mod contacts;
 pub mod edit_review;

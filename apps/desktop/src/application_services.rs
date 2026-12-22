@@ -4,7 +4,7 @@ use std::{
 };
 
 use anlg_calendar::CalendarProviderType;
-use anlg_desktop_identity::{Channel, Locations, auth::AuthPaths};
+use anlg_desktop_identity::Channel;
 use desktop_runtime::{CancellationToken, Result, RuntimeHandle, ServiceError};
 use futures::{
     SinkExt,
@@ -21,11 +21,7 @@ use crate::{
     },
     platform::permissions::NativePermissions,
     product::{
-        cloud::{
-            ChannelStore, CloudConfig, CloudServices, SecretNames,
-            auth::{KeyringStore, SecureStore, SessionStore, ShippingSession},
-            host::NativeHost,
-        },
+        cloud::CloudServices,
         local::{
             HostEffects, LocalServices,
             calendar::{AccessToken, CalendarAuth, CalendarService},
@@ -217,7 +213,6 @@ impl NativeServices {
         runtime: RuntimeHandle,
         storage: Storage,
         effects: Arc<Effects>,
-        host: Arc<NativeHost>,
     ) -> Result<Self> {
         let shipping_store = storage.shipping_store();
         let profile = storage.root;

@@ -31,7 +31,6 @@ pub(super) struct Notifications {
     update_failed: bool,
     downloading: bool,
     downloads: Vec<(String, u8)>,
-    pub(super) updated: Option<&'static str>,
     pub(super) restart_held: Option<Arc<str>>,
 }
 
@@ -138,13 +137,11 @@ enum Lifecycle {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Act {
-    SignIn,
     Transcription,
     Intelligence,
     Download,
     Install,
     AutomaticRestart,
-    WhatsNew,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -206,8 +203,6 @@ impl Notice {
 }
 
 struct Inputs<'a> {
-    signed_in: Option<bool>,
-    free: bool,
     stt: (&'a str, &'a str),
     llm: (&'a str, &'a str),
     section: Option<&'a str>,
@@ -217,7 +212,6 @@ struct Inputs<'a> {
     installing: bool,
     automatic: bool,
     restart: bool,
-    updated: Option<&'a str>,
     locale: &'static str,
 }
 
@@ -333,15 +327,10 @@ fn update_notice(
 
 fn registry(inputs: &Inputs) -> Vec<Notice> {
     let locale = inputs.locale;
-    let loading = inputs.signed_in.is_none();
-    let authed = inputs.signed_in == Some(true);
-    let has_stt = configured_stt(inputs.stt.0, inputs.stt.1);
-    let has_llm = !inputs.llm.0.is_empty() && !inputs.llm.1.is_empty();
-    let pro_stt = matches!(inputs.stt, ("anarlog" | "hyprnote", "cloud"));
-    let pro_llm = inputs.llm.0 == "anarlog";
-    let usable_stt = has_stt && (!pro_stt || loading || (authed && !inputs.free));
-    let usable_llm = has_llm && (loading || authed || !pro_llm);
-    let signed_out = inputs.signed_in == Some(false);
+    let hosted = |provider: &str| matches!(provider, "anarlog" | "hyprnote");
+    let usable_stt = configured_stt(inputs.stt.0, inputs.stt.1)
+        && !(hosted(inputs.stt.0) && inputs.stt.1 == "cloud");
+    let usable_llm = !inputs.llm.0.is_empty() && !inputs.llm.1.is_empty() && !hosted(inputs.llm.0);
     let mut notices = Vec::new();
     if !inputs.downloads.is_empty() {
         let single = inputs.downloads.len() == 1;
@@ -385,35 +374,6 @@ fn registry(inputs: &Inputs) -> Vec<Notice> {
         }),
         _ => None,
     });
-    if let Some(version) = inputs.updated.filter(|_| !inputs.live) {
-        let (message, msg_locale) =
-            crate::i18n::tf_resolved_for(locale, "Updated to Wavesync {0}", &[("0", version)]);
-        notices.push(Notice {
-            action: Some((
-                crate::i18n::t_resolved_for(locale, "What's new"),
-                Act::WhatsNew,
-            )),
-            ..Notice::new(
-                format!("updated:{version}"),
-                message,
-                msg_locale,
-                Lifecycle::Session,
-            )
-        });
-    }
-    if signed_out {
-        let message = crate::i18n::t_resolved_for(locale, "Sign in to get the most out of Wavesync");
-        notices.push(Notice {
-            dismissal: "auth-promotion".into(),
-            action: Some((crate::i18n::t_resolved_for(locale, "Sign in"), Act::SignIn)),
-            ..Notice::new(
-                "sign-in-benefits",
-                message.text,
-                message.locale,
-                Lifecycle::Permanent,
-            )
-        });
-    }
     if !usable_stt && inputs.section != Some("transcription") {
         let message = crate::i18n::t_resolved_for(locale, "Transcription provider needed");
         notices.push(Notice {
@@ -441,19 +401,6 @@ fn registry(inputs: &Inputs) -> Vec<Notice> {
                 message.text,
                 message.locale,
                 Lifecycle::Condition,
-            )
-        });
-    }
-    if signed_out && has_llm && has_stt && !pro_stt && !pro_llm {
-        let message = crate::i18n::t_resolved_for(locale, "Pro features available");
-        notices.push(Notice {
-            dismissal: "auth-promotion".into(),
-            action: Some((crate::i18n::t_resolved_for(locale, "Upgrade"), Act::SignIn)),
-            ..Notice::new(
-                "upgrade-to-pro",
-                message.text,
-                message.locale,
-                Lifecycle::Permanent,
             )
         });
     }
@@ -604,7 +551,6 @@ impl ApplicationView {
                                 });
                                 crate::telemetry::apply_consent(&snapshot);
                                 crate::telemetry::sync_settings_properties(&snapshot);
-                                crate::product::catalog_remote::apply_settings(&snapshot);
                                 this.automation.update(cx, |automation, _| {
                                     automation.set_preferences(snapshot.clone())
                                 });
@@ -669,19 +615,6 @@ impl ApplicationView {
             return None;
         }
         let section = product.map(|product| product.active_section());
-        let cloud = self
-            .native
-            .as_ref()
-            .is_some_and(|native| native.cloud.service.is_some());
-        let account = cx
-            .try_global::<crate::product::account::Account>()
-            .filter(|_| cloud);
-        let signed_in = account.map(|account| account.signed_in());
-        let free = account.is_some_and(|account| {
-            account.signed_in()
-                && account.tier(crate::product::account::now())
-                    == Some(crate::product::account::Tier::Free)
-        });
         let downloads = self.notifications.downloads.clone();
         let update = self.update_menu();
         let failed = matches!(update, UpdateMenu::Failed(..));
@@ -707,8 +640,6 @@ impl ApplicationView {
                 .collect()
         } else {
             registry(&Inputs {
-                signed_in,
-                free,
                 stt: (
                     choice(&snapshot, "current_stt_provider"),
                     crate::product::provider_catalog::stt_model(
@@ -727,7 +658,6 @@ impl ApplicationView {
                 installing: self.update_installing(),
                 automatic: self.notifications.automatic_updates() == Some(true),
                 restart,
-                updated: self.notifications.updated,
                 locale,
             })
         };
@@ -822,9 +752,6 @@ impl ApplicationView {
             toast = toast.description(detail);
         }
         if let Some((label, act)) = notice.action {
-            if act == Act::WhatsNew {
-                toast = toast.keep_on_action();
-            }
             let view = view.clone();
             let locale = crate::i18n::current_locale(cx);
             let restarting = move |seconds: u64| {
@@ -879,7 +806,7 @@ impl ApplicationView {
         };
         let message = crate::i18n::t_resolved(setup.message(), cx);
         let toast = toasts::Toast::error(message.text).locale(message.locale);
-        self.setup_toast(toast, setup, cx);
+        self.setup_toast(toast, cx);
     }
 
     pub(super) fn recording_without_transcript(&mut self, setup: Setup, cx: &mut Context<Self>) {
@@ -887,11 +814,7 @@ impl ApplicationView {
         let toast = toasts::Toast::warning(title.text)
             .locale(title.locale)
             .description(setup.saved_audio_message(cx));
-        if setup == Setup::SignIn {
-            self.setup_toast(toast, setup, cx);
-        } else {
-            toasts::show(toast.id(CAPTURE_SETUP_TOAST), cx);
-        }
+        toasts::show(toast.id(CAPTURE_SETUP_TOAST), cx);
     }
 
     pub(super) fn recording_without_transcript_failed(&mut self, cx: &mut Context<Self>) {
@@ -903,20 +826,18 @@ impl ApplicationView {
         let toast = toasts::Toast::warning(title.text)
             .locale(title.locale)
             .description(crate::i18n::t(setup.message(), cx));
-        self.setup_toast(toast, setup, cx);
+        self.setup_toast(toast, cx);
     }
 
-    fn setup_toast(&mut self, toast: toasts::Toast, setup: Setup, cx: &mut Context<Self>) {
-        let (label, act) = match setup {
-            Setup::SignIn => ("Sign in", Act::SignIn),
-            _ => ("Open Settings", Act::Transcription),
-        };
+    fn setup_toast(&mut self, toast: toasts::Toast, cx: &mut Context<Self>) {
         let view = cx.entity().downgrade();
         toasts::show(
             toast.id(CAPTURE_SETUP_TOAST).localized_action(
-                crate::i18n::t_resolved(label, cx),
+                crate::i18n::t_resolved("Open Settings", cx),
                 move |window, cx| {
-                    let _ = view.update(cx, |this, cx| this.notice_action(act, window, cx));
+                    let _ = view.update(cx, |this, cx| {
+                        this.notice_action(Act::Transcription, window, cx)
+                    });
                 },
             ),
             cx,
@@ -925,25 +846,10 @@ impl ApplicationView {
 
     fn notice_action(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
         match act {
-            Act::SignIn => {
-                if let Some(cloud) = self
-                    .native
-                    .as_ref()
-                    .and_then(|native| native.cloud.service.clone())
-                {
-                    cx.spawn(async move |this, cx| {
-                        if let Err(error) = cloud.sign_in().await {
-                            let _ = this.update(cx, |this, cx| this.status(&error.to_string(), cx));
-                        }
-                    })
-                    .detach();
-                }
-            }
             Act::Transcription => self.open_product(ProductRoute::Transcription, window, cx),
             Act::Intelligence => self.open_product(ProductRoute::Intelligence, window, cx),
             Act::Download => self.download_update(false, cx),
             Act::Install | Act::AutomaticRestart => self.apply_update(false, cx),
-            Act::WhatsNew => super::release_notes::open_whats_new(self, cx),
         }
     }
 
@@ -1039,8 +945,6 @@ mod tests {
 
     fn inputs<'a>(stt: (&'a str, &'a str), llm: (&'a str, &'a str)) -> Inputs<'a> {
         Inputs {
-            signed_in: None,
-            free: false,
             stt,
             llm,
             section: None,
@@ -1050,7 +954,6 @@ mod tests {
             installing: false,
             automatic: false,
             restart: false,
-            updated: None,
             locale: crate::i18n::SOURCE_LOCALE,
         }
     }
@@ -1081,44 +984,23 @@ mod tests {
             .is_empty()
         );
         assert_eq!(ids(&registry(&inputs(local, missing))), ["missing-llm"]);
-        assert!(registry(&inputs(cloud, ("anarlog", "auto"))).is_empty());
-        let signed_out = Inputs {
-            signed_in: Some(false),
-            ..inputs(cloud, byok)
-        };
+        for hosted in [cloud, ("hyprnote", "cloud")] {
+            assert_eq!(ids(&registry(&inputs(hosted, byok))), ["missing-stt"]);
+        }
         assert_eq!(
-            ids(&registry(&signed_out)),
-            ["sign-in-benefits", "missing-stt"]
+            ids(&registry(&inputs(local, ("anarlog", "auto")))),
+            ["missing-llm"]
         );
-        assert_eq!(
-            ids(&registry(&Inputs {
-                signed_in: Some(false),
-                ..inputs(("hyprnote", "cloud"), byok)
-            })),
-            ["sign-in-benefits", "missing-stt"]
-        );
-        let free = Inputs {
-            signed_in: Some(true),
-            free: true,
-            ..inputs(cloud, byok)
-        };
-        assert_eq!(ids(&registry(&free)), ["missing-stt"]);
         let update = UpdateMenu::Available("1.2.0".into());
         let downloads = [("Parakeet".to_owned(), 40)];
         let busy = Inputs {
-            signed_in: Some(false),
             downloads: &downloads,
             update: &update,
             ..inputs(local, byok)
         };
         assert_eq!(
             ids(&registry(&busy)),
-            [
-                "downloading-model",
-                "desktop-update:1.2.0:available",
-                "sign-in-benefits",
-                "upgrade-to-pro"
-            ]
+            ["downloading-model", "desktop-update:1.2.0:available"]
         );
         assert_eq!(registry(&busy)[0].message, "Downloading Parakeet");
         let live = Inputs {
@@ -1126,16 +1008,13 @@ mod tests {
             downloads: &[],
             ..busy
         };
-        assert_eq!(
-            ids(&registry(&live)),
-            ["sign-in-benefits", "upgrade-to-pro"]
-        );
+        assert!(registry(&live).is_empty());
 
         let mut notifications = Notifications::default();
         let now = now_ms();
         let notices = registry(&Inputs {
             update: &update,
-            ..signed_out
+            ..inputs(cloud, byok)
         });
         assert_eq!(
             notifications
@@ -1162,7 +1041,7 @@ mod tests {
                 .map(|notice| notice.id),
             Some("desktop-update:1.2.0:available".into())
         );
-        for next in [Some("sign-in-benefits"), Some("missing-stt"), None] {
+        for next in [Some("missing-stt"), None] {
             let shown = notifications.current(notices.clone(), now).unwrap();
             notifications.timed_out(shown.dismissal);
             assert_eq!(
@@ -1185,7 +1064,7 @@ mod tests {
     }
 
     #[test]
-    fn automatic_updates_show_only_a_downloaded_update_and_an_update_offers_whats_new() {
+    fn automatic_updates_show_only_a_downloaded_update() {
         let local = ("anarlog", "soniqo-parakeet-streaming");
         let byok = ("openai", "gpt-4o");
         for update in [
@@ -1204,30 +1083,6 @@ mod tests {
             };
             assert!(registry(&automatic).is_empty(), "{update:?}");
         }
-
-        let updated = Inputs {
-            automatic: true,
-            updated: Some("1.2.0"),
-            ..inputs(local, byok)
-        };
-        let notices = registry(&updated);
-        assert_eq!(ids(&notices), ["updated:1.2.0"]);
-        assert_eq!(notices[0].message, "Updated to Wavesync 1.2.0");
-        assert_eq!(
-            notices[0].action,
-            Some((
-                crate::i18n::LocalizedText::english("What's new"),
-                Act::WhatsNew
-            ))
-        );
-        assert_eq!(notices[0].lifecycle, Lifecycle::Session);
-        assert!(
-            registry(&Inputs {
-                live: true,
-                ..updated
-            })
-            .is_empty()
-        );
     }
 
     #[test]
@@ -1285,8 +1140,6 @@ mod tests {
         assert_eq!(notices[0].lifecycle, Lifecycle::UntilNewer);
 
         let busy = Inputs {
-            signed_in: Some(false),
-            updated: Some("1.1.0"),
             ..automatic(&older)
         };
         let notices = registry(&busy);

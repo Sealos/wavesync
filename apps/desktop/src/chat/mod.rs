@@ -1384,7 +1384,7 @@ mod tests {
                         let provider = provider.clone();
                         Box::pin(async move { Ok(Arc::new(provider) as Arc<dyn ProviderAdapter>) })
                     }),
-                    crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None),
+                    crate::meeting::tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -2609,7 +2609,7 @@ mod tests {
             edit_base: request.map(|_| summary_snapshot(runtime, session)),
             ..Default::default()
         };
-        let execute = crate::meeting::tools::executor(runtime.clone(), approvals, None);
+        let execute = crate::meeting::tools::executor(runtime.clone(), approvals);
         let tool = crate::meeting::ai::MeetingTool::EditSummary {
             session_id: None,
             enhanced_note_id: None,

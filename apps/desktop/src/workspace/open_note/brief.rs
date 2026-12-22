@@ -1023,14 +1023,6 @@ impl CrmSourceFilter {
         }
     }
 
-    pub(crate) fn requires_crm(&self) -> bool {
-        match self {
-            Self::None => false,
-            Self::AllConnected => true,
-            Self::Providers(ids) => !ids.is_empty(),
-        }
-    }
-
     fn allows(&self, provider_id: &str) -> bool {
         match self {
             Self::None => false,
@@ -1590,7 +1582,6 @@ pub(crate) enum BriefOutcome {
     SkippedNoContext,
     SkippedExpired,
     SkippedRescheduled,
-    DeferredMissingClient,
 }
 
 pub(in crate::workspace) fn is_empty_memo_body(body: &str, body_format: &str) -> bool {
@@ -2093,9 +2084,6 @@ async fn prepare_brief_for_session_inner(
     {
         return Ok(BriefOutcome::SkippedNonEmpty);
     }
-    if crm_filter.requires_crm() && client.is_none() {
-        return Ok(BriefOutcome::DeferredMissingClient);
-    }
     let brief = load_with_event(runtime, session.clone(), event_id.clone()).await?;
     let notes = source_notes(&brief.notes);
     let event = brief.event.as_ref().unwrap_or(&brief.fallback);
@@ -2198,9 +2186,6 @@ pub(crate) async fn prepare_brief_for_event(
         )
         .await?;
         return Ok((outcome, Some(session)));
-    }
-    if crm_filter.requires_crm() && client.is_none() {
-        return Ok((BriefOutcome::DeferredMissingClient, None));
     }
 
     let Some(brief) = load_for_event(runtime, event_id.clone(), cancellation.clone()).await? else {
@@ -2790,7 +2775,7 @@ impl NoteView {
                         let provider = provider.clone();
                         Box::pin(async move { Ok(provider) })
                     }),
-                    crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None),
+                    crate::meeting::tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -3078,7 +3063,7 @@ mod tests {
                         let provider = provider_handle.clone();
                         Box::pin(async move { Ok(provider as Arc<dyn ProviderAdapter>) })
                     }),
-                    crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None),
+                    crate::meeting::tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -3366,7 +3351,7 @@ mod tests {
                         let provider = provider_handle.clone();
                         Box::pin(async move { Ok(provider as Arc<dyn ProviderAdapter>) })
                     }),
-                    crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None),
+                    crate::meeting::tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -3543,7 +3528,7 @@ mod tests {
                         let provider = provider.clone();
                         Box::pin(async move { Ok(provider) })
                     }),
-                    crate::meeting::tools::executor(runtime.clone(), approvals.clone(), None),
+                    crate::meeting::tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -4052,7 +4037,6 @@ mod tests {
         let client = crate::workspace::automation_runner::AutomationClient::new(
             &server.uri(),
             "token".into(),
-            "me@anarlog.com".into(),
         )
         .unwrap();
         let event = BriefEvent {

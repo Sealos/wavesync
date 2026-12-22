@@ -38,8 +38,6 @@ pub struct LibraryView {
     scroll: ListState,
     focus: FocusHandle,
     title_row: Option<(Pixels, Pixels)>,
-    banner: Option<gpui::AnyElement>,
-    banner_shown: bool,
     top_focus: FocusHandle,
     calendar_focus: FocusHandle,
     scrolling_to_top: Option<(std::time::Instant, Pixels)>,
@@ -224,8 +222,6 @@ impl LibraryView {
             scroll,
             focus: cx.focus_handle(),
             title_row: None,
-            banner: None,
-            banner_shown: false,
             top_focus: cx.focus_handle().tab_stop(true),
             calendar_focus: cx.focus_handle().tab_stop(true),
             scrolling_to_top: None,
@@ -277,14 +273,6 @@ impl LibraryView {
             self.scroll.remeasure_items(0..self.keys.len().min(1));
             cx.notify();
         }
-    }
-
-    pub(super) fn set_banner(&mut self, banner: Option<gpui::AnyElement>) {
-        if self.banner_shown != banner.is_some() {
-            self.banner_shown = banner.is_some();
-            self.scroll.remeasure_items(0..self.keys.len().min(1));
-        }
-        self.banner = banner;
     }
 
     pub fn set_page(&mut self, page: Arc<LibraryPage>, cx: &mut Context<Self>) {
@@ -1261,11 +1249,7 @@ impl LibraryView {
     }
 
     fn list_top(&self) -> Pixels {
-        if self.banner_shown {
-            px(0.)
-        } else {
-            self.header_height()
-        }
+        self.header_height()
     }
 
     fn label_row(&self, label: Arc<str>, row: usize, colors: Theme) -> gpui::Div {
@@ -1298,10 +1282,7 @@ impl LibraryView {
         let mut next = self.timeline.label_after(index);
         while let Some((index, text)) = next {
             let Some(incoming) = line(index) else { break };
-            if self.banner_shown && incoming > px(0.) {
-                break;
-            }
-            if !self.banner_shown && incoming > pin {
+            if incoming > pin {
                 y = y.min(incoming - height);
                 fade = fade.min(((incoming - height) / px(FADE_HEIGHT)).clamp(0., 1.));
                 if incoming < height {
@@ -1364,12 +1345,7 @@ impl LibraryView {
         window.request_animation_frame();
     }
 
-    fn title_band(
-        &self,
-        colors: Theme,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> (gpui::Div, f32) {
+    fn title_band(&self, colors: Theme, window: &mut Window, cx: &mut Context<Self>) -> gpui::Div {
         let height = self.header_height();
         let scroll_top = self.shows_scroll_top();
         let (id, text, icon, focus, hidden) = if scroll_top {
@@ -1438,10 +1414,10 @@ impl LibraryView {
                     .child(heading)
                     .child(button),
             )
-            .when(opacity > 0. && !self.banner_shown, |band| {
+            .when(opacity > 0., |band| {
                 band.child(fade(colors.card, true).opacity(opacity))
             });
-        (band, opacity)
+        band
     }
 
     fn tab_to_header(
@@ -1524,8 +1500,7 @@ impl Render for LibraryView {
         self.step_scroll_to_top(window, cx);
         let colors = theme(window);
         let remaining = self.remaining_scroll();
-        let (band, edge) = self.title_band(colors, window, cx);
-        let banner = self.banner.take();
+        let band = self.title_band(colors, window, cx);
         let timeline = div()
             .id("timeline")
             .a11y_group(gpui::Role::List, "Timeline")
@@ -1609,16 +1584,6 @@ impl Render for LibraryView {
                 )
                 .size_full(),
             )
-            .when(self.banner_shown && edge > 0., |view| {
-                view.child(
-                    fade(colors.card, true)
-                        .opacity(edge)
-                        .absolute()
-                        .top_0()
-                        .left_0()
-                        .right_0(),
-                )
-            })
             .when(remaining > px(12.), |view| {
                 view.child(
                     fade(colors.card, false)
@@ -1684,10 +1649,6 @@ impl Render for LibraryView {
             .flex()
             .flex_col()
             .on_key_down(cx.listener(Self::tab_to_header))
-            .when_some(banner, |view, banner| {
-                view.child(div().h(self.header_height()).flex_shrink_0())
-                    .child(div().pt_2().flex_shrink_0().child(banner))
-            })
             .child(timeline)
             .child(band)
     }

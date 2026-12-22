@@ -7,7 +7,7 @@ use desktop_runtime::{
 };
 use serde_json::{Value, json};
 
-use super::{config::CloudResolver, model::failure};
+use super::model::failure;
 use crate::chat::search::{normalize, session_timestamp};
 
 pub(crate) const DEFAULT_MEETINGS_LIMIT: u32 = 5;
@@ -713,50 +713,6 @@ pub async fn calendar_events(
         })
         .collect::<Vec<_>>();
     Ok(json!({"query": query, "results": results}))
-}
-
-#[derive(Clone)]
-pub struct WebAccess {
-    pub api_url: String,
-    pub cloud: CloudResolver,
-}
-
-pub async fn web_search(web: Option<&WebAccess>, body: Value) -> Result<Value> {
-    let query = body["query"].clone();
-    let error = |message: String| {
-        Ok(json!({"status": "error", "message": message, "query": query, "results": []}))
-    };
-    let Some(web) = web else {
-        return error("Sign in to use web search.".into());
-    };
-    let Ok(access) = (web.cloud)().await else {
-        return error("Sign in to use web search.".into());
-    };
-    let url = format!("{}/research/search", web.api_url.trim_end_matches('/'));
-    let response = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(60))
-        .build()
-        .map_err(failure)?
-        .post(url)
-        .bearer_auth(access.access_token)
-        .json(&body)
-        .send()
-        .await
-        .map_err(|_| failure("Web search could not be reached."))?;
-    if !response.status().is_success() {
-        return error(format!(
-            "Web search failed with HTTP {}.",
-            response.status().as_u16()
-        ));
-    }
-    let mut result: Value = response
-        .json()
-        .await
-        .map_err(|_| failure("Web search returned an invalid response."))?;
-    if let Some(object) = result.as_object_mut() {
-        object.insert("status".into(), json!("ok"));
-    }
-    Ok(result)
 }
 
 #[cfg(test)]

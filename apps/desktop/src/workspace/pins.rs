@@ -86,7 +86,6 @@ pub fn decode(raw: &str) -> Result<Vec<Route>, serde_json::Error> {
             Some("folders") => Some(Route::Folders),
             Some("folder") => id.map(Route::Folder),
             Some("calendar") => Some(Route::Calendar),
-            Some("changelog") => Some(Route::Changelog),
             Some("onboarding") => Some(Route::Onboarding),
             Some("settings") => Some(Route::settings(
                 row["state"]["tab"].as_str().unwrap_or("app"),
@@ -124,7 +123,6 @@ pub fn encode(routes: &[Route]) -> Result<String, serde_json::Error> {
                 Route::Folders => ("folders", None),
                 Route::Folder(id) => ("folder", Some(id)),
                 Route::Calendar => ("calendar", None),
-                Route::Changelog => ("changelog", None),
                 Route::Settings(_) => ("settings", None),
                 Route::Onboarding => ("onboarding", None),
                 _ => unreachable!("persistent_pin allowlist"),

@@ -15,7 +15,6 @@ use crate::ui::theme::{Theme, radius};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Metric {
-    Signup,
     Onboarding,
     Conversations,
     Weeks,
@@ -36,15 +35,7 @@ macro_rules! art {
     };
 }
 
-pub const BADGES: [Badge; 9] = [
-    Badge {
-        id: "hello",
-        metric: Metric::Signup,
-        target: 1,
-        name: "Hello, Wavesync",
-        description: "Create your Wavesync account. A place for your conversations to call home.",
-        art: art!("hello"),
-    },
+pub const BADGES: [Badge; 8] = [
     Badge {
         id: "all-set",
         metric: Metric::Onboarding,
@@ -113,7 +104,6 @@ pub const BADGES: [Badge; 9] = [
 
 pub fn progress(
     records: &[Record],
-    signed_up: bool,
     onboarding_complete: bool,
     now: DateTime<Utc>,
     zone: Tz,
@@ -142,7 +132,6 @@ pub fn progress(
         .iter()
         .map(|badge| {
             let value = match badge.metric {
-                Metric::Signup => u32::from(signed_up),
                 Metric::Onboarding => u32::from(onboarding_complete),
                 Metric::Conversations => sessions.len() as u32,
                 Metric::Weeks => weeks.len() as u32,
@@ -343,7 +332,6 @@ pub fn progress_label(badge: &Badge, value: u32, cx: &gpui::App) -> SharedString
             cx,
         )
         .into(),
-        Metric::Signup => crate::i18n::t_shared("Create your account", cx),
         Metric::Onboarding => crate::i18n::t_shared("Complete onboarding", cx),
     }
 }
@@ -375,9 +363,8 @@ mod tests {
             record("demo", "2026-11-10", true),
             record("future", "2026-12-01", false),
         ];
-        let values = progress(&records, false, true, now, Tz::UTC, true);
+        let values = progress(&records, true, now, Tz::UTC, true);
         let value = |id: &str| values[BADGES.iter().position(|badge| badge.id == id).unwrap()];
-        assert_eq!(value("hello"), 0);
         assert_eq!(value("all-set"), 1);
         assert_eq!(value("first-words"), 1);
         assert_eq!(value("good-listener"), 2);
@@ -393,11 +380,11 @@ mod tests {
         .unwrap();
         futures::executor::block_on(async {
             ready.receive().await.unwrap();
-            collect(&runtime, "owner".into(), vec!["hello"])
+            collect(&runtime, "owner".into(), vec!["first-words"])
                 .await
                 .unwrap();
-            let first = load(&runtime, "owner".into()).await.unwrap().collected["hello"];
-            collect(&runtime, "owner".into(), vec!["hello", "all-set"])
+            let first = load(&runtime, "owner".into()).await.unwrap().collected["first-words"];
+            collect(&runtime, "owner".into(), vec!["first-words", "all-set"])
                 .await
                 .unwrap();
             runtime
@@ -417,7 +404,7 @@ mod tests {
                 .await
                 .unwrap();
             let collection = load(&runtime, "owner".into()).await.unwrap();
-            assert_eq!(collection.collected["hello"], first);
+            assert_eq!(collection.collected["first-words"], first);
             assert_eq!(collection.collected.len(), 2);
             assert!(
                 load(&runtime, "other".into())

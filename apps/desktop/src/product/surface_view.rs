@@ -73,10 +73,7 @@ impl SurfaceView {
             (Mounted::Cloud(view), subscriptions)
         } else if surface == Surface::Developers {
             let view = cx.new(DevelopersView::new);
-            let subscriptions = vec![cx.subscribe(&view, |_, _, _: &super::PlanRequired, cx| {
-                cx.emit(super::PlanRequired)
-            })];
-            (Mounted::Developers(view), subscriptions)
+            (Mounted::Developers(view), Vec::new())
         } else if matches!(
             surface,
             Surface::Onboarding
