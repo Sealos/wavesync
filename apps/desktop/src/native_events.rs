@@ -1137,7 +1137,7 @@ mod tests {
     fn a_launch_link_is_reported_until_it_opens() {
         let events = NativeEvents::default();
         assert!(!events.has_links());
-        assert!(events.open_urls(vec!["anarlog://auth/callback?code=1".into()]));
+        assert!(events.open_urls(vec!["wavesync://auth/callback?code=1".into()]));
         assert!(events.has_links());
         let Some(NativeEvent::DeepLink { id, .. }) = events.next() else {
             panic!("the link is queued");

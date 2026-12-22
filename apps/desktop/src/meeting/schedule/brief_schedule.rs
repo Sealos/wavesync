@@ -227,11 +227,6 @@ impl BriefScheduler {
                 .is_some_and(|failures| *failures >= MAX_FAILED_ATTEMPTS)
     }
 
-    pub fn reset_skipped_attempts(&mut self) {
-        self.skipped.clear();
-        self.retry_after.clear();
-    }
-
     pub fn reset_attempts(&mut self) {
         self.written.clear();
         self.skipped.clear();
@@ -375,46 +370,6 @@ mod tests {
     }
 
     #[test]
-    fn reset_skipped_attempts_revisits_skipped_and_retry_events_but_keeps_written_done() {
-        let now = DateTime::parse_from_rfc3339("2026-11-25T10:00:00Z")
-            .unwrap()
-            .timestamp_millis();
-        let attendees = json!([{"name": "Ada", "email": "ada@acme.com", "is_current_user": false}]);
-
-        let mut scheduler = BriefScheduler::default();
-        scheduler.replace(vec![
-            row(
-                "written",
-                "2026-11-25T10:05:00Z",
-                attendees.clone(),
-                false,
-                false,
-            ),
-            row(
-                "skipped-crm",
-                "2026-11-25T10:08:00Z",
-                attendees.clone(),
-                false,
-                false,
-            ),
-            row("retrying", "2026-11-25T10:10:00Z", attendees, false, false),
-        ]);
-
-        scheduler.mark_outcome("written", BriefAttemptOutcome::Written, now);
-        scheduler.mark_outcome("skipped-crm", BriefAttemptOutcome::Skipped, now);
-        scheduler.mark_outcome("retrying", BriefAttemptOutcome::RetryLater, now);
-        assert!(scheduler.select_due(now + 5_000, 15).is_empty());
-
-        scheduler.reset_skipped_attempts();
-        let revisited: Vec<String> = scheduler
-            .select_due(now + 5_000, 15)
-            .into_iter()
-            .map(|meeting| meeting.id.to_string())
-            .collect();
-        assert_eq!(revisited, ["skipped-crm", "retrying"]);
-    }
-
-    #[test]
     fn failed_generations_stop_after_three_attempts_but_other_retries_do_not_count() {
         let now = DateTime::parse_from_rfc3339("2026-11-25T10:00:00Z")
             .unwrap()
@@ -443,7 +398,6 @@ mod tests {
         assert!(scheduler.select_due(at, 60).is_empty());
         assert_eq!(scheduler.next_wake(at, 60), None);
 
-        scheduler.reset_skipped_attempts();
         scheduler.reset_attempts();
         assert!(scheduler.select_due(at, 60).is_empty());
         assert_eq!(scheduler.next_wake(at, 60), None);

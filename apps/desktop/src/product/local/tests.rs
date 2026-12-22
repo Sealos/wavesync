@@ -2337,11 +2337,7 @@ async fn onboarding_is_durable_and_reuses_the_welcome_session() {
         meeting.documents[0]["body"]
             .as_str()
             .unwrap()
-            .contains("Join &amp; record")
-            || meeting.documents[0]["body"]
-                .as_str()
-                .unwrap()
-                .contains("Join & record")
+            .contains("click the record button")
     );
     assert_eq!(
         data::setting_value(&runtime, "onboarding_needed".into())

@@ -331,13 +331,6 @@ mod tests {
         }
         assert_eq!(error_code(&ServiceError::Conflict), "conflict");
         assert_eq!(
-            failure_properties(
-                &ServiceError::Failed("Sign in to use Wavesync AI".into()),
-                "generation"
-            )[1],
-            ("error_code", json!("signed_out_cloud"))
-        );
-        assert_eq!(
             failure_properties(&Setup::Provider.into(), "capture_start"),
             [
                 ("failure_stage", json!("setup")),

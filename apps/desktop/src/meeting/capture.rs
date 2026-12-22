@@ -2298,14 +2298,13 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
     }
 
     #[test]
-    fn each_failed_finish_is_reported_to_sentry_once() {
-        use tracing_subscriber::layer::SubscriberExt as _;
-
-        fn reports(listener_error: Option<&str>, fail_final_write: bool) -> Vec<Vec<String>> {
-            let captured = crate::telemetry::capture_sanitized(|| {
-                let _subscriber = tracing::subscriber::set_default(
-                    tracing_subscriber::registry().with(crate::telemetry::sentry_tracing_layer()),
-                );
+    fn each_failed_finish_is_logged_as_an_error_once() {
+        fn reports(
+            listener_error: Option<&str>,
+            fail_final_write: bool,
+        ) -> Vec<crate::telemetry::LoggedError> {
+            let (dispatch, errors) = crate::telemetry::captured_errors();
+            tracing::dispatcher::with_default(&dispatch, || {
                 let executor = tokio::runtime::Builder::new_current_thread()
                     .enable_all()
                     .build()
@@ -2372,23 +2371,23 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
                     std::fs::remove_dir_all(directory).unwrap();
                 });
             });
-            crate::telemetry::fingerprints(&captured)
+            std::mem::take(&mut errors.lock().unwrap())
         }
 
-        let _consent = crate::telemetry::consent_test_guard();
-        crate::telemetry::set_crash_reporting_enabled(true);
         let listener_failed = reports(Some("audio_stream_failed"), false);
         let final_write_failed = reports(None, true);
-        crate::telemetry::set_crash_reporting_enabled(false);
 
         assert_eq!(listener_failed.len(), 1, "{listener_failed:?}");
         assert_eq!(
-            listener_failed[0][0], "transcription",
+            listener_failed[0].field("operation"),
+            Some("transcription"),
             "{listener_failed:?}"
         );
         assert_eq!(final_write_failed.len(), 1, "{final_write_failed:?}");
         assert!(
-            final_write_failed[0][0].starts_with("desktop_gpui::meeting::capture:"),
+            final_write_failed[0]
+                .location
+                .starts_with("desktop_gpui::meeting::capture:"),
             "{final_write_failed:?}"
         );
     }
@@ -4335,37 +4334,6 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         assert_eq!(row[0]["status"], "processing");
         assert_eq!(row[0]["availability"], "present");
 
-        let query_id = session_id.clone();
-        let share_attachments_processing = runtime
-            .submit(move |services| async move {
-                crate::product::cloud::shared_attachments::load_session_share_attachments(
-                    services.db.pool(),
-                    &query_id,
-                )
-                .await
-                .map_err(failure)
-            })
-            .unwrap()
-            .receive()
-            .await
-            .unwrap();
-        let share_audio_before_complete =
-            crate::product::sharing::share_audio_item(&share_attachments_processing, &[], None)
-                .expect(
-                    "cataloged recording must already qualify for Share audio while processing",
-                );
-        assert_eq!(
-            share_audio_before_complete.id.as_ref(),
-            expected_attachment_id
-        );
-        assert_eq!(
-            share_audio_before_complete.source_type.as_ref(),
-            "session_audio"
-        );
-        assert!(share_audio_before_complete.local_present);
-        assert!(share_audio_before_complete.available);
-        assert!(!share_audio_before_complete.included);
-
         let complete_state = prepare_listening_state(
             &runtime,
             &session,
@@ -4393,9 +4361,9 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         .unwrap();
 
         let query_id = session_id.clone();
-        let (status, share_attachments) = runtime
+        let status: String = runtime
             .submit(move |services| async move {
-                let status: String = sqlx::query_scalar(
+                sqlx::query_scalar(
                     "SELECT json_extract(metadata_json, '$.transcript_status')
                      FROM session_attachments
                      WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
@@ -4403,15 +4371,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
                 .bind(&query_id)
                 .fetch_one(services.db.pool())
                 .await
-                .map_err(failure)?;
-                let attachments =
-                    crate::product::cloud::shared_attachments::load_session_share_attachments(
-                        services.db.pool(),
-                        &query_id,
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok((status, attachments))
+                .map_err(failure)
             })
             .unwrap()
             .receive()
@@ -4419,23 +4379,15 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             .unwrap();
         assert_eq!(status, "complete");
 
-        let share_audio = crate::product::sharing::share_audio_item(&share_attachments, &[], None)
-            .expect("cataloged live recording must remain in Share audio toggle");
-        assert_eq!(share_audio.id.as_ref(), expected_attachment_id);
-        assert_eq!(share_audio.source_type.as_ref(), "session_audio");
-        assert!(share_audio.local_present);
-        assert!(share_audio.available);
-        assert!(!share_audio.included);
-
         super::super::upload::delete_audio(&runtime, audio_dir, session.clone())
             .await
             .unwrap();
         assert!(!audio_file.exists());
 
         let query_id = session_id.clone();
-        let (deleted_rows, share_attachments_after) = runtime
+        let deleted_rows = runtime
             .submit(move |services| async move {
-                let rows = services
+                services
                     .executor
                     .execute(
                         "SELECT a.deleted_at IS NOT NULL AS tombstoned, l.availability
@@ -4446,15 +4398,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
                         vec![json!(query_id)],
                     )
                     .await
-                    .map_err(failure)?;
-                let attachments =
-                    crate::product::cloud::shared_attachments::load_session_share_attachments(
-                        services.db.pool(),
-                        &query_id,
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok((rows, attachments))
+                    .map_err(failure)
             })
             .unwrap()
             .receive()
@@ -4463,16 +4407,11 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         assert_eq!(deleted_rows.len(), 1);
         assert_eq!(deleted_rows[0]["tombstoned"], 1);
         assert_eq!(deleted_rows[0]["availability"], "absent");
-        assert!(
-            crate::product::sharing::share_audio_item(&share_attachments_after, &[], None)
-                .is_none()
-        );
-
         runtime.shutdown().await.unwrap();
     }
 
     #[tokio::test]
-    async fn live_capture_in_nested_vault_folder_catalogs_audio_for_sharing_and_rejects_escape() {
+    async fn live_capture_in_nested_vault_folder_catalogs_audio_and_rejects_escape() {
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("nested-audio.sqlite"),
@@ -4569,26 +4508,18 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         .unwrap();
 
         let query_id = session_id.clone();
-        let (filename, size_bytes, status, share_attachments) = runtime
+        let (filename, size_bytes, status, id) = runtime
             .submit(move |services| async move {
-                let (filename, size_bytes, status): (String, i64, String) = sqlx::query_as(
+                sqlx::query_as::<_, (String, i64, String, String)>(
                     "SELECT filename, size_bytes,
-                            json_extract(metadata_json, '$.transcript_status')
+                            json_extract(metadata_json, '$.transcript_status'), id
                      FROM session_attachments
                      WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
                 )
                 .bind(&query_id)
                 .fetch_one(services.db.pool())
                 .await
-                .map_err(failure)?;
-                let attachments =
-                    crate::product::cloud::shared_attachments::load_session_share_attachments(
-                        services.db.pool(),
-                        &query_id,
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok((filename, size_bytes, status, attachments))
+                .map_err(failure)
             })
             .unwrap()
             .receive()
@@ -4598,14 +4529,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         assert_eq!(size_bytes, audio_bytes.len() as i64);
         assert_eq!(status, "complete");
 
-        let share_audio = crate::product::sharing::share_audio_item(&share_attachments, &[], None)
-            .expect("nested vault recording must appear in Share audio toggle");
-        assert_eq!(
-            share_audio.id.as_ref(),
-            format!("session-audio:{session_id}")
-        );
-        assert!(share_audio.local_present);
-        assert!(share_audio.available);
+        assert_eq!(id, format!("session-audio:{session_id}"));
 
         runtime.shutdown().await.unwrap();
     }
@@ -5614,25 +5538,6 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         runtime.shutdown().await.unwrap();
     }
 
-    type SentryReports = Arc<std::sync::Mutex<Vec<::sentry::protocol::Event<'static>>>>;
-
-    fn capture_sentry_reports() -> (SentryReports, Arc<::sentry::Hub>) {
-        let reports = SentryReports::default();
-        let sink = reports.clone();
-        let client = ::sentry::Client::from(::sentry::apply_defaults(::sentry::ClientOptions {
-            dsn: "https://public@example.ingest.sentry.io/123456"
-                .parse()
-                .ok(),
-            before_send: Some(Arc::new(move |event| {
-                sink.lock().unwrap().push(event);
-                None
-            })),
-            ..Default::default()
-        }));
-        let hub = Arc::new(::sentry::Hub::new(Some(Arc::new(client)), Arc::default()));
-        (reports, hub)
-    }
-
     async fn serve_unavailable_provider() -> (String, tokio::task::JoinHandle<()>) {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -5761,11 +5666,10 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
     async fn a_failed_finalizing_repair_sends_one_report_tagged_with_its_kind() {
-        use ::sentry::SentryFutureExt;
+        use tracing::instrument::WithSubscriber as _;
 
         let _lock = CAPTURE_TEST_LOCK.lock().await;
-        let _consent = crate::telemetry::consent_test_guard();
-        let (reports, hub) = capture_sentry_reports();
+        let (dispatch, errors) = crate::telemetry::captured_errors();
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("finalizing-failure.sqlite"),
@@ -5799,7 +5703,6 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         };
         write_silent_chunk(chunks.join(format!("{started}-0-1000-0.mp3")));
 
-        crate::telemetry::set_crash_reporting_enabled(true);
         let finished = async {
             for event in [
                 SessionLifecycleEvent::Finalizing {
@@ -5837,20 +5740,17 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             )
             .await
         }
-        .bind_hub(hub)
+        .with_subscriber(dispatch)
         .await;
-        crate::telemetry::set_crash_reporting_enabled(false);
         server_task.abort();
         runtime.shutdown().await.unwrap();
 
         assert!(finished.is_err());
-        let reports = std::mem::take(&mut *reports.lock().unwrap());
-        assert_eq!(reports.len(), 1);
-        assert_eq!(reports[0].message.as_deref(), Some("transcription"));
-        assert_eq!(
-            reports[0].tags.get("error.code").map(String::as_str),
-            Some("provider_unavailable")
-        );
+        let mut reports = std::mem::take(&mut *errors.lock().unwrap());
+        reports.retain(|report| report.field("operation").is_some());
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].field("operation"), Some("transcription"));
+        assert_eq!(reports[0].field("error_code"), Some("provider_unavailable"));
     }
 
     #[test]
@@ -5952,11 +5852,10 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
     #[tokio::test]
     #[allow(clippy::await_holding_lock)]
     async fn a_failed_inherited_repair_sends_one_report_tagged_with_its_kind() {
-        use ::sentry::SentryFutureExt;
+        use tracing::instrument::WithSubscriber as _;
 
         let _lock = CAPTURE_TEST_LOCK.lock().await;
-        let _consent = crate::telemetry::consent_test_guard();
-        let (reports, hub) = capture_sentry_reports();
+        let (dispatch, errors) = crate::telemetry::captured_errors();
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("inherited-failure.sqlite"),
@@ -6009,28 +5908,18 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         };
         write_silent_chunk(chunks.join(format!("{earlier}-0-1000-0.mp3")));
 
-        crate::telemetry::set_crash_reporting_enabled(true);
         repair_inherited_once(&runtime, &session, &repair, &primary)
-            .bind_hub(hub)
+            .with_subscriber(dispatch)
             .await;
-        crate::telemetry::set_crash_reporting_enabled(false);
         server_task.abort();
         runtime.shutdown().await.unwrap();
 
-        let reports = std::mem::take(&mut *reports.lock().unwrap());
-        assert_eq!(reports.len(), 1);
-        assert_eq!(
-            reports[0]
-                .tags
-                .get("anarlog.error.stage")
-                .map(String::as_str),
-            Some("inherited_repair")
-        );
-        assert_eq!(reports[0].tags.get("anarlog.stt.provider.name"), None);
-        assert_eq!(
-            reports[0].tags.get("error.code").map(String::as_str),
-            Some("provider_unavailable")
-        );
+        let mut reports = std::mem::take(&mut *errors.lock().unwrap());
+        reports.retain(|report| report.field("operation").is_some());
+        assert_eq!(reports.len(), 1, "{reports:?}");
+        assert_eq!(reports[0].field("stage"), Some("inherited_repair"));
+        assert_eq!(reports[0].field("provider"), None);
+        assert_eq!(reports[0].field("error_code"), Some("provider_unavailable"));
     }
 
     #[tokio::test]

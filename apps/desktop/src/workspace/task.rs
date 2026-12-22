@@ -229,19 +229,6 @@ impl Github for PublicGithub {
     }
 }
 
-pub async fn search_repositories(github: Arc<dyn Github>, query: String) -> Vec<String> {
-    let query: String = url::form_urlencoded::byte_serialize(query.as_bytes()).collect();
-    github
-        .get(format!("/search/repositories?q={query}&per_page=6"))
-        .await
-        .ok()
-        .and_then(|value| value["items"].as_array().cloned())
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|item| item["full_name"].as_str().map(str::to_owned))
-        .collect()
-}
-
 enum Load {
     Loading,
     Failed,

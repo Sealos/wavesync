@@ -1,7 +1,4 @@
-use std::{
-    path::PathBuf,
-    sync::{Arc, Mutex},
-};
+use std::sync::{Arc, Mutex};
 
 use anlg_calendar::CalendarProviderType;
 use anlg_desktop_identity::Channel;
@@ -15,21 +12,13 @@ use serde_json::json;
 
 use crate::{
     launch::Storage,
-    meeting::{
-        MeetingServices,
-        config::{CloudAccess, ProviderServices},
-    },
+    meeting::{MeetingServices, config::ProviderServices},
     platform::permissions::NativePermissions,
-    product::{
-        cloud::CloudServices,
-        local::{
-            HostEffects, LocalServices,
-            calendar::{AccessToken, CalendarAuth, CalendarService},
-            developers::DeveloperTools,
-            failure,
-            models::{EngineResources, ModelService},
-        },
-        services::{Mutation, Outcome, Panel, ProductServices, Request, Surface},
+    product::local::{
+        HostEffects, LocalServices,
+        calendar::{AccessToken, CalendarAuth, CalendarService},
+        failure,
+        models::{EngineResources, ModelService},
     },
 };
 
@@ -142,69 +131,42 @@ impl HostEffects for Effects {
     }
 }
 
-#[derive(Clone)]
-pub struct CloudConnection {
-    pub service: Option<CloudServices>,
-    pub error: ServiceError,
+/// Google and Outlook calendars connected through the hosted service, which Wavesync doesn't have.
+struct NoCloud;
+
+fn no_cloud<T: Send + 'static>() -> BoxFuture<'static, Result<T>> {
+    Box::pin(async {
+        Err(failure(
+            "Wavesync has no cloud account. Your notes stay on this Mac.",
+        ))
+    })
 }
 
-impl CloudConnection {
-    /// Wavesync keeps everything on this Mac, so no build or environment setting connects a cloud account.
-    pub fn disabled() -> Self {
-        Self {
-            service: None,
-            error: failure("Wavesync has no cloud account. Your notes stay on this Mac."),
-        }
+impl CalendarAuth for NoCloud {
+    fn token(&self, _: CancellationToken) -> BoxFuture<'static, Result<AccessToken>> {
+        no_cloud()
     }
 
-    fn configured(&self) -> Result<CloudServices> {
-        self.service.clone().ok_or_else(|| self.error.clone())
-    }
-}
-
-impl ProductServices for CloudConnection {
-    fn load(&self, surface: Surface, request: Request) -> BoxFuture<'static, Result<Panel>> {
-        let service = self.configured();
-        Box::pin(async move { service?.load(surface, request).await })
-    }
-    fn perform(
-        &self,
-        surface: Surface,
-        request: Request,
-        mutation: Mutation,
-    ) -> BoxFuture<'static, Result<Outcome>> {
-        let service = self.configured();
-        Box::pin(async move { service?.perform(surface, request, mutation).await })
-    }
-}
-
-impl CalendarAuth for CloudConnection {
-    fn token(&self, cancel: CancellationToken) -> BoxFuture<'static, Result<AccessToken>> {
-        let service = self.configured();
-        Box::pin(async move { service?.token(cancel).await })
-    }
     fn connect(
         &self,
-        provider: CalendarProviderType,
-        cancel: CancellationToken,
+        _: CalendarProviderType,
+        _: CancellationToken,
     ) -> BoxFuture<'static, Result<()>> {
-        let service = self.configured();
-        Box::pin(async move { service?.connect(provider, cancel).await })
+        no_cloud()
     }
+
     fn disconnect(
         &self,
-        provider: CalendarProviderType,
-        connection: String,
-        cancel: CancellationToken,
+        _: CalendarProviderType,
+        _: String,
+        _: CancellationToken,
     ) -> BoxFuture<'static, Result<()>> {
-        let service = self.configured();
-        Box::pin(async move { service?.disconnect(provider, connection, cancel).await })
+        no_cloud()
     }
 }
 
 pub struct NativeServices {
     pub local: Arc<LocalServices>,
-    pub cloud: CloudConnection,
     pub providers: ProviderServices,
 }
 
@@ -219,7 +181,6 @@ impl NativeServices {
         let identifier = storage
             .channel
             .map_or(SANDBOX_IDENTIFIER, Channel::identifier);
-        let cloud = CloudConnection::disabled();
         let resources = crate::platform::package::Resources::current();
         let executable = |name| {
             resources
@@ -227,10 +188,6 @@ impl NativeServices {
                 .map(|resources| resources.executable(name))
                 .unwrap_or_default()
         };
-        let home = std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(PathBuf::from)
-            .ok_or_else(|| failure("No home directory configured"))?;
         let capture_effects = Arc::downgrade(&effects);
         let languages_runtime = runtime.clone();
         let models = Arc::new(
@@ -260,19 +217,12 @@ impl NativeServices {
         let model_service = models.clone();
         let on_device_runtime = runtime.clone();
         let on_device_models = models.clone();
-        let provider_cloud = cloud.clone();
         let antigravity = desktop_antigravity::Antigravity::new(
             profile.join("antigravity"),
             crate::platform::package::VERSION,
         );
         let providers = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(move || {
-                let cloud = provider_cloud.configured();
-                Box::pin(async move { cloud?.provider_access().await })
-                    as BoxFuture<'static, Result<CloudAccess>>
-            }),
             local: Arc::new(move |request| {
                 let models = model_service.clone();
                 let runtime = model_runtime.clone();
@@ -352,28 +302,16 @@ impl NativeServices {
             .await?;
         let local = Arc::new(LocalServices {
             runtime,
-            cloud: Arc::new(cloud.clone()),
             host: effects,
             permissions: NativePermissions::new(Arc::new(anlg_audio_actual::ActualAudio)),
             models,
-            calendar: CalendarService::new("".into(), Arc::new(cloud.clone())),
-            developers: DeveloperTools {
-                bundled_cli: executable("anarlog-cli"),
-                home,
-                command_name: crate::platform::package::channel()
-                    .map_or("anarlog", anlg_desktop_identity::Channel::executable),
-                version: crate::platform::package::VERSION,
-            },
+            calendar: CalendarService::new("".into(), Arc::new(NoCloud)),
             storage_root: profile,
             database_dir: storage.database_dir.clone(),
             storage_pointer: storage.pointer,
             shipping_store,
         });
-        Ok(Self {
-            local,
-            cloud,
-            providers,
-        })
+        Ok(Self { local, providers })
     }
 }
 

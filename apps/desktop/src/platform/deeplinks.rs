@@ -170,7 +170,7 @@ mod tests {
             entry,
             "[Desktop Entry]\nType=Application\nName=Wavesync Staging\n\
              Exec=\"/home/me/Apps/Wavesync \\\\\"100%%\\\\\".AppImage\" %u\nTerminal=false\n\
-             MimeType=x-scheme-handler/anarlog-staging;x-scheme-handler/hyprnote-staging;\n\
+             MimeType=x-scheme-handler/wavesync-staging;\n\
              NoDisplay=true\n"
         );
         assert!(

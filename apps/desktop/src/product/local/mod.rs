@@ -1,6 +1,5 @@
 pub mod calendar;
 pub mod data;
-pub mod developers;
 pub mod developers_view;
 pub mod export;
 pub mod imports;
@@ -47,12 +46,10 @@ pub trait HostEffects: Send + Sync {
 #[derive(Clone)]
 pub struct LocalServices {
     pub runtime: RuntimeHandle,
-    pub cloud: Arc<dyn ProductServices>,
     pub host: Arc<dyn HostEffects>,
     pub permissions: NativePermissions,
     pub models: Arc<models::ModelService>,
     pub calendar: calendar::CalendarService,
-    pub developers: developers::DeveloperTools,
     pub storage_root: PathBuf,
     pub database_dir: PathBuf,
     pub storage_pointer: Option<PathBuf>,
@@ -68,9 +65,6 @@ impl ProductServices for LocalServices {
     }
 
     fn load(&self, surface: Surface, request: Request) -> BoxFuture<'static, Result<Panel>> {
-        if !owned(surface) {
-            return self.cloud.load(surface, request);
-        }
         let this = self.clone();
         Box::pin(async move {
             this.runtime
@@ -93,24 +87,6 @@ impl ProductServices for LocalServices {
         request: Request,
         mutation: Mutation,
     ) -> BoxFuture<'static, Result<Outcome>> {
-        if !owned(surface)
-            || matches!(
-                mutation.operation.action,
-                Action::ConnectImport
-                    | Action::SyncImport
-                    | Action::EnableCloudApi
-                    | Action::BackfillCloudApi
-                    | Action::CreateApiKey
-                    | Action::CopyApiKey
-                    | Action::RevokeApiKey
-                    | Action::CreateWebhook
-                    | Action::DeleteWebhook
-                    | Action::SetWebhookActive
-                    | Action::TestWebhook
-            )
-        {
-            return self.cloud.perform(surface, request, mutation);
-        }
         let this = self.clone();
         Box::pin(async move {
             this.runtime
@@ -122,20 +98,6 @@ impl ProductServices for LocalServices {
                 .await
         })
     }
-}
-
-fn owned(surface: Surface) -> bool {
-    matches!(
-        surface,
-        Surface::Onboarding
-            | Surface::Permissions
-            | Surface::Imports
-            | Surface::Exports
-            | Surface::Models
-            | Surface::Calendar
-            | Surface::Developers
-            | Surface::Storage
-    )
 }
 
 impl LocalServices {

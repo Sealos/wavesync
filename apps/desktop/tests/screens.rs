@@ -60,7 +60,6 @@ fn main() {
         cx.set_global(product::local::imports::InstalledAppsOverride(Arc::new(
             Apps(vec![]),
         )));
-        cx.set_global(product::ticket::RemindersOverride(Arc::new(Reminders)));
         cx.set_global(task::GithubOverride(Arc::new(Github)));
         cx.set_global(FilesGlobal(std::rc::Rc::new(NoFiles)));
     });
@@ -119,28 +118,12 @@ fn main() {
         chat_edits(&mut cx, window, &runtime, &out);
         return;
     }
-    if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("account") {
-        account_states(&mut cx, window, &out);
-        return;
-    }
     if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("ai-features") {
         ai_features(&mut cx, window, &runtime, profile.path(), &out);
         return;
     }
     if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("zoom") {
         zoom(&mut cx, window, &out);
-        return;
-    }
-    if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("processing-choice") {
-        processing_choice(&mut cx, window, &runtime, &out);
-        return;
-    }
-    if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("device-approval") {
-        device_approval(&mut cx, window, &out);
-        return;
-    }
-    if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("teams") {
-        teams_and_sync(&mut cx, window, &out);
         return;
     }
     if std::env::var("ANLG_SCREENS_ONLY").as_deref() == Ok("navigation") {
@@ -283,7 +266,6 @@ fn main() {
     contacts(&mut cx, window, &out);
     timeline_details(&mut cx, window, &out);
     calendar_depth(&mut cx, window, &out);
-    sharing(&mut cx, window, &out);
     note_depth(&mut cx, window, &out);
     toasts(&mut cx, window, &out);
     meeting_records(&mut cx, window, &runtime, profile.path(), &out);
@@ -320,13 +302,9 @@ fn main() {
     settings_pages(&mut cx, window, &runtime, &out);
     developers(&mut cx, window, &runtime, &out);
     chat_edits(&mut cx, window, &runtime, &out);
-    account_states(&mut cx, window, &out);
     detection(&mut cx, window, &out);
-    instruction(&mut cx, &out);
     polish(&mut cx, window, &out);
-    teams_and_sync(&mut cx, window, &out);
-    device_approval(&mut cx, window, &out);
-    imports_crm_ticket(&mut cx, window, &out);
+    imports_and_task(&mut cx, window, &out);
     app_links_and_transcript_selection(&mut cx, window, &out);
     ai_features(&mut cx, window, &runtime, profile.path(), &out);
     zoom(&mut cx, window, &out);
@@ -863,12 +841,7 @@ fn settings_pages(
 ) {
     let chrome = if cfg!(target_os = "windows") { 40. } else { 0. };
     for page in [
-        "profile",
-        "plan",
-        "referrals",
         "insights",
-        "team",
-        "sync",
         "appearance",
         "notifications",
         "shortcuts",
@@ -877,7 +850,6 @@ fn settings_pages(
         "dictation",
         "meetings",
         "imports",
-        "crm",
         "privacy",
         "permissions",
         "developers",
@@ -1035,7 +1007,7 @@ fn ai_features(
                             Ok(Arc::new(ScreensModel) as Arc<dyn ai::ProviderAdapter>)
                         })
                     }),
-                    tools::executor(runtime.clone(), approvals.clone(), None),
+                    tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -1482,90 +1454,6 @@ fn locks(
     settle(cx);
 }
 
-fn instruction(cx: &mut HeadlessAppContext, out: &std::path::Path) {
-    use desktop_gpui::{
-        application::instruction::{CARD, Instruction},
-        product::cloud::host::Handoff,
-    };
-    let url = reqwest::Url::parse("https://anarlog.so/app/checkout").unwrap();
-    for (name, handoff) in [
-        ("instruction-sign-in", Handoff::SignIn),
-        ("instruction-billing", Handoff::Billing),
-        (
-            "instruction-google-calendar",
-            Handoff::Integration("google-calendar".into()),
-        ),
-        ("instruction-slack", Handoff::Integration("slack".into())),
-    ] {
-        let url = url.clone();
-        let card = cx
-            .open_window(size(px(CARD.0), px(CARD.1)), move |window, cx| {
-                let main = window.window_handle();
-                cx.new(|cx| {
-                    let mut card = Instruction::new(main, cx);
-                    card.show(handoff, url, None, cx);
-                    card
-                })
-            })
-            .unwrap();
-        settle(cx);
-        capture_window(cx, card.into(), out, name);
-        if name == "instruction-sign-in" {
-            click_window(cx, card.into(), 170., 382.);
-            capture_window(cx, card.into(), out, "instruction-sign-in-paste");
-            cx.update_window(card.into(), |_, window, cx| {
-                window.dispatch_keystroke(gpui::Keystroke::parse("a").unwrap(), cx)
-            })
-            .unwrap();
-            settle(cx);
-            capture_window(cx, card.into(), out, "instruction-sign-in-pasted");
-        }
-        cx.update_window(card.into(), |_, window, _| window.remove_window())
-            .unwrap();
-    }
-}
-
-fn capture_window(
-    cx: &mut HeadlessAppContext,
-    window: AnyWindowHandle,
-    out: &std::path::Path,
-    name: &str,
-) {
-    cx.update_window(window, |_, window, cx| window.draw(cx).clear(cx))
-        .unwrap();
-    let image = cx.capture_screenshot(window).unwrap();
-    let path = out.join(format!("{name}.png"));
-    image.save(&path).unwrap();
-    println!("{}", path.display());
-}
-
-fn click_window(cx: &mut HeadlessAppContext, window: AnyWindowHandle, x: f32, y: f32) {
-    let position = point(px(x), px(y));
-    for event in [
-        PlatformInput::MouseDown(MouseDownEvent {
-            button: MouseButton::Left,
-            position,
-            modifiers: Modifiers::default(),
-            click_count: 1,
-            first_mouse: false,
-        }),
-        PlatformInput::MouseUp(MouseUpEvent {
-            button: MouseButton::Left,
-            position,
-            modifiers: Modifiers::default(),
-            click_count: 1,
-        }),
-    ] {
-        cx.update_window(window, |_, window, cx| {
-            window.draw(cx).clear(cx);
-            window.dispatch_event(event, cx);
-        })
-        .unwrap();
-        cx.run_until_parked();
-    }
-    settle(cx);
-}
-
 struct EditingModel;
 
 impl desktop_gpui::meeting::ai::ProviderAdapter for EditingModel {
@@ -1670,7 +1558,7 @@ fn chat_edits(
                             Ok(Arc::new(EditingModel) as Arc<dyn ai::ProviderAdapter>)
                         })
                     }),
-                    tools::executor(runtime.clone(), approvals.clone(), None),
+                    tools::executor(runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),
@@ -1783,7 +1671,6 @@ fn polish(
     window: WindowHandle<ApplicationView>,
     out: &std::path::Path,
 ) {
-    use desktop_gpui::product::account::{self, Account, Claims, User};
     open(cx, window, Route::Settings("insights".into()));
     pointer(cx, window, 600., 400.);
     input(
@@ -1809,108 +1696,7 @@ fn polish(
     capture(cx, window, out, "badge-dialog");
     type_text(cx, window, &["escape"]);
     click(cx, window, 94., 23.);
-    open(cx, window, Route::Changelog);
-    capture(cx, window, out, "changelog");
-    let now = account::now();
-    cx.update(|cx| {
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "polish-trial-user".into(),
-                    email: Some("sam@example.com".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    subscription_status: Some("trialing".into()),
-                    trial_end: Some(now + 5 * 86_400 - 60),
-                    has_payment_method: Some(false),
-                    ..Claims::default()
-                }),
-                workspaces: Some(vec![].into()),
-                trial_eligible: true,
-                devices: None,
-            },
-            cx,
-        )
-    });
-    cx.update(|cx| {
-        window
-            .update(cx, |root, _, cx| {
-                root.trial_dialogs()
-                    .clone()
-                    .update(cx, |dialogs, cx| dialogs.set_can_refer(true, cx))
-            })
-            .unwrap()
-    });
-    open(cx, window, Route::Settings("billing".into()));
-    click(cx, window, 455., 371.);
-    capture(cx, window, out, "trial-reminder-referral");
-    click(cx, window, 383., 310.);
-    cx.update(|cx| account::set(Account::default(), cx));
     click(cx, window, 94., 23.);
-}
-
-fn processing_choice(
-    cx: &mut HeadlessAppContext,
-    window: WindowHandle<ApplicationView>,
-    runtime: &RuntimeHandle,
-    out: &std::path::Path,
-) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User},
-        processing,
-    };
-    let user = "4d1e7b2a-9c3f-4a8e-b6d5-2f0e1c9a7b31";
-    futures::executor::block_on(processing::pin_sign_in(runtime, user, Some("DE"))).unwrap();
-    let now = account::now();
-    cx.update(|cx| {
-        account::set(
-            Account {
-                user: Some(User {
-                    id: user.into(),
-                    email: Some("lena@example.eu".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    subscription_status: Some("trialing".into()),
-                    trial_end: Some(now + 7 * 86_400 - 60),
-                    has_payment_method: Some(false),
-                    ..Claims::default()
-                }),
-                workspaces: Some(vec![].into()),
-                trial_eligible: false,
-                devices: None,
-            },
-            cx,
-        )
-    });
-    for _ in 0..400 {
-        settle(cx);
-        if cx.update(|cx| {
-            cx.try_global::<processing::Ask>()
-                .is_some_and(|ask| ask.0.is_some())
-        }) {
-            break;
-        }
-    }
-    capture(cx, window, out, "processing-trial-started");
-    click(cx, window, 455., 371.);
-    capture(cx, window, out, "processing-choice");
-    type_text(cx, window, &["tab", "tab"]);
-    capture(cx, window, out, "processing-choice-keyboard");
-    let enter = gpui::Keystroke::parse("enter").unwrap();
-    cx.update_window(window.into(), |_, window, cx| {
-        window.draw(cx).clear(cx);
-        window.dispatch_keystroke(enter.clone(), cx);
-        window.dispatch_event(
-            gpui::PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke: enter }),
-            cx,
-        );
-    })
-    .unwrap();
-    settle(cx);
-    click(cx, window, 383., 371.);
-    capture(cx, window, out, "processing-choice-settings");
 }
 
 struct Apps(Vec<&'static str>);
@@ -1927,18 +1713,6 @@ impl desktop_gpui::product::local::imports::InstalledApps for Apps {
                 name: (*name).into(),
             })
             .collect())
-    }
-}
-
-struct Reminders;
-
-impl desktop_gpui::product::ticket::Reminders for Reminders {
-    fn status(&self) -> desktop_gpui::product::ticket::Access {
-        desktop_gpui::product::ticket::Access::NotDetermined
-    }
-
-    fn request(&self) -> desktop_gpui::product::ticket::Access {
-        self.status()
     }
 }
 
@@ -1981,70 +1755,19 @@ impl desktop_gpui::workspace::task::Github for Github {
     }
 }
 
-fn imports_crm_ticket(
+fn imports_and_task(
     cx: &mut HeadlessAppContext,
     window: WindowHandle<ApplicationView>,
     out: &std::path::Path,
 ) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User},
-        integrations::{self, fake::FakeIntegrations},
-        local::imports,
-    };
-    let fake = Arc::new(FakeIntegrations::default());
-    *fake.connections.lock().unwrap() = vec![
-        FakeIntegrations::connection("fathom", "c-fathom", None),
-        FakeIntegrations::connection("hubspot", "c-hubspot", None),
-        FakeIntegrations::connection("salesforce", "c-salesforce", Some("reconnect_required")),
-        FakeIntegrations::connection("attio", "c-attio", None),
-    ];
-    fake.responses.lock().unwrap().extend([
-        (
-            "/fathom/import-meetings".to_owned(),
-            Ok(serde_json::json!({"files": [], "warnings": []})),
-        ),
-        (
-            "/crm/search-contacts".to_owned(),
-            Ok(serde_json::json!({"contacts": [{"name": "Maya Chen", "jobTitle": "Head of Product", "phone": "+1 555 0100", "url": "https://app.attio.com/maya"}]})),
-        ),
-    ]);
+    use desktop_gpui::product::local::imports;
     cx.update(|cx| {
-        cx.set_global(integrations::Installed(fake.clone()));
         cx.set_global(imports::InstalledAppsOverride(Arc::new(Apps(vec![
             "Granola", "Fathom", "Notion", "Krisp", "Otter", "Slack",
         ]))));
     });
     open(cx, window, Route::Settings("imports".into()));
-    capture(cx, window, out, "settings-imports-detected-signed-out");
-    let pro = Account {
-        user: Some(User {
-            id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-            email: Some("alex@example.com".into()),
-            created_at: None,
-        }),
-        claims: Some(Claims {
-            entitlements: vec!["hyprnote_pro".into()],
-            subscription_status: Some("active".into()),
-            current_period_end: Some(account::now() + 86_400),
-            ..Claims::default()
-        }),
-        workspaces: Some(vec![].into()),
-        ..Account::default()
-    };
-    cx.update(|cx| account::set(pro, cx));
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("imports".into()));
-    click(cx, window, 300., 126.);
     capture(cx, window, out, "settings-imports-detected");
-    click(cx, window, 858., 126.);
-    capture(cx, window, out, "settings-imports-menu");
-    click(cx, window, 500., 580.);
-    open(cx, window, Route::Settings("crm".into()));
-    capture(cx, window, out, "settings-crm-connected");
-    open(cx, window, Route::Settings("todo".into()));
-    capture(cx, window, out, "settings-ticket");
-    click(cx, window, 300., 108.);
-    capture(cx, window, out, "settings-ticket-github");
     click(cx, window, 90., 23.);
     open(
         cx,
@@ -2052,14 +1775,6 @@ fn imports_crm_ticket(
         Route::Task("github_issue:acme/app#42 github_pr:acme/app#43".into()),
     );
     capture(cx, window, out, "task");
-    open(cx, window, Route::Human("h-taylor".into()));
-    capture(cx, window, out, "contacts-enrich");
-    click(cx, window, 836., 24.);
-    capture(cx, window, out, "contacts-enrich-result");
-    cx.update(|cx| account::set(Account::default(), cx));
-    open(cx, window, Route::Settings("todo".into()));
-    click(cx, window, 300., 108.);
-    capture(cx, window, out, "settings-ticket-signed-out");
 }
 fn calendar_cell(day: chrono::NaiveDate) -> Option<(f32, f32)> {
     use chrono::Datelike;
@@ -2163,121 +1878,6 @@ fn timeline_details(
     pointer(cx, window, 335., 152.);
     capture(cx, window, out, "timeline-live-hover");
     set_live(cx, None);
-}
-
-fn sharing(
-    cx: &mut HeadlessAppContext,
-    window: WindowHandle<ApplicationView>,
-    out: &std::path::Path,
-) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User},
-        sharing::{self, AccessEntry, Capability, EntryKind, GeneralAccess, ManagedShare},
-    };
-    let critique = || SessionId("s-critique".into());
-    let signed_in = |claims: Claims| Account {
-        user: Some(User {
-            id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-            email: Some("alex@example.com".into()),
-            created_at: None,
-        }),
-        claims: Some(claims),
-        workspaces: Some(Arc::from([])),
-        ..Account::default()
-    };
-    let pro = || {
-        signed_in(Claims {
-            entitlements: vec!["hyprnote_pro".into()],
-            subscription_status: Some("active".into()),
-            current_period_end: Some(account::now() + 86_400),
-            ..Claims::default()
-        })
-    };
-    open(cx, window, Route::Session(critique()));
-    click(cx, window, 860., 23.);
-    capture(cx, window, out, "share-signed-out");
-    type_text(cx, window, &["escape"]);
-    cx.update(|cx| account::set(signed_in(Claims::default()), cx));
-    click(cx, window, 860., 23.);
-    capture(cx, window, out, "share-upgrade");
-    type_text(cx, window, &["escape"]);
-    cx.update(|cx| account::set(pro(), cx));
-    click(cx, window, 860., 23.);
-    capture(cx, window, out, "share-draft");
-    type_text(cx, window, &["escape"]);
-    let entry = |kind, id: &str, email: Option<&str>, capability| AccessEntry {
-        kind,
-        id: id.into(),
-        user_id: None,
-        email: email.map(Into::into),
-        capability,
-    };
-    cx.update(|cx| {
-        sharing::remember(
-            critique(),
-            Some(ManagedShare {
-                share_id: "73d1e15a-9117-4260-8c78-5081a0c5012e".into(),
-                general: GeneralAccess::Workspace("5d8f2c1a-7b3e-4f6a-9c2d-1e0b7a6f5c4d".into()),
-                has_active_link: false,
-                access: Arc::from([
-                    entry(
-                        EntryKind::Grant,
-                        "g-maya",
-                        Some("maya@northwind.example"),
-                        Capability::Commenter,
-                    ),
-                    entry(
-                        EntryKind::Invitation,
-                        "i-jordan",
-                        Some("jordan@contoso.example"),
-                        Capability::Viewer,
-                    ),
-                    entry(
-                        EntryKind::Request,
-                        "r-sam",
-                        Some("sam@contoso.example"),
-                        Capability::Editor,
-                    ),
-                ]),
-                conflict: false,
-            }),
-            cx,
-        )
-    });
-    click(cx, window, 860., 23.);
-    capture(cx, window, out, "share-managed");
-    type_text(cx, window, &["escape"]);
-    cx.update(|cx| {
-        sharing::remember(critique(), None, cx);
-        account::set(Account::default(), cx);
-    });
-    open(
-        cx,
-        window,
-        Route::SharedSession("2b6e4f1c-8a3d-4c7e-9f0a-5d1b3e7c9a2f".into()),
-    );
-    capture(cx, window, out, "shared-note-signed-out");
-    cx.update(|cx| account::set(pro(), cx));
-    settle(cx);
-    settle(cx);
-    capture(cx, window, out, "shared-note");
-    open(
-        cx,
-        window,
-        Route::SharedSession("9c3a7e2b-1d4f-4a6c-8e5b-0f2d6a9c3e1b".into()),
-    );
-    capture(cx, window, out, "shared-note-revoked");
-    open(cx, window, Route::Folders);
-    click(cx, window, 100., 186.);
-    capture(cx, window, out, "folder-default-access");
-    click(cx, window, 840., 24.);
-    capture(cx, window, out, "folder-share-pro");
-    click(cx, window, 10., 590.);
-    cx.update(|cx| account::set(signed_in(Claims::default()), cx));
-    click(cx, window, 840., 24.);
-    capture(cx, window, out, "folder-share-free");
-    click(cx, window, 10., 590.);
-    cx.update(|cx| account::set(Account::default(), cx));
 }
 
 fn note_depth(
@@ -2422,209 +2022,20 @@ fn note_menu(
     }
 }
 
-fn account_states(
-    cx: &mut HeadlessAppContext,
-    window: WindowHandle<ApplicationView>,
-    out: &std::path::Path,
-) {
-    use desktop_gpui::product::account::{
-        self, Account, Claims, Devices, Recorder, User, Workspace, WorkspaceTier,
-    };
-    let now = account::now();
-    let day = 86_400;
-    let user = || {
-        Some(User {
-            id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-            email: Some("alex@example.com".into()),
-            created_at: None,
-        })
-    };
-    let signed_in =
-        |claims: Claims, workspaces: Vec<Workspace>, devices: Option<Devices>| Account {
-            user: user(),
-            claims: Some(claims),
-            workspaces: Some(workspaces.into()),
-            trial_eligible: true,
-            devices,
-        };
-    let free = signed_in(Claims::default(), vec![], None);
-    let trial = signed_in(
-        Claims {
-            subscription_status: Some("trialing".into()),
-            trial_end: Some(now + 5 * day - 60),
-            has_payment_method: Some(false),
-            ..Claims::default()
-        },
-        vec![],
-        Some(Devices {
-            used: 1,
-            max: 3,
-            recorder: None,
-        }),
-    );
-    let pro = signed_in(
-        Claims {
-            entitlements: vec!["hyprnote_pro".into()],
-            subscription_status: Some("active".into()),
-            current_period_end: Some(now + 20 * day),
-            ..Claims::default()
-        },
-        vec![],
-        Some(Devices {
-            used: 2,
-            max: 3,
-            recorder: Some(Recorder {
-                fingerprint: "fp-macbook".into(),
-                name: "Alex's MacBook Pro".into(),
-            }),
-        }),
-    );
-    let seat = signed_in(
-        Claims::default(),
-        vec![Workspace {
-            id: "ws-acme".into(),
-            name: "Acme".into(),
-            tier: WorkspaceTier::Team,
-            seat_limit: Some(10),
-            used_seats: 4,
-        }],
-        None,
-    );
-    for (name, state, page) in [
-        ("profile-signed-in", free.clone(), "profile"),
-        ("plan-free", free.clone(), "plan"),
-        ("sync-free", free.clone(), "sync"),
-        ("team-free", free.clone(), "team"),
-        ("dictation-free", free.clone(), "dictation"),
-        ("plan-trial", trial, "plan"),
-        ("plan-pro", pro.clone(), "plan"),
-        ("profile-pro", pro.clone(), "profile"),
-        ("app-pro", pro.clone(), "app"),
-        ("shortcuts-pro", pro.clone(), "shortcuts"),
-        ("dictation-pro", pro.clone(), "dictation"),
-        ("meetings-pro", pro.clone(), "meetings"),
-        ("privacy-pro", pro.clone(), "privacy"),
-        ("plan-team-seat", seat.clone(), "plan"),
-        ("profile-team-seat", seat.clone(), "profile"),
-        ("meetings-team-seat", seat, "meetings"),
-    ] {
-        cx.update(|cx| account::set(state, cx));
-        open(cx, window, Route::Settings(page.into()));
-        if name == "plan-trial" {
-            capture(cx, window, out, "trial-started");
-            click(cx, window, 455., 371.);
-            capture(cx, window, out, "trial-reminder");
-            click(cx, window, 383., 371.);
-        }
-        capture(cx, window, out, &format!("settings-{name}"));
-    }
-    cx.update(|cx| account::set(pro, cx));
-    for page in ["app", "privacy"] {
-        open(cx, window, Route::Settings(page.into()));
-        scroll_content(cx, window, -600.);
-        capture(cx, window, out, &format!("settings-{page}-pro-scrolled"));
-    }
-    open(cx, window, Route::Settings("dictation".into()));
-    click(cx, window, 817., 222.);
-    capture(cx, window, out, "settings-dictation-recording");
-    type_text(cx, window, &["escape"]);
-    cx.update(|cx| account::set(free.clone(), cx));
-    open(cx, window, Route::Settings("dictation".into()));
-    click(cx, window, 600., 180.);
-    capture(cx, window, out, "settings-plan-required");
-    cx.update(|cx| account::set(free, cx));
-    open(cx, window, Route::Settings("profile".into()));
-    scroll_content(cx, window, -400.);
-    capture(cx, window, out, "settings-profile-sign-in");
-    click(cx, window, 837., 403.);
-    capture(cx, window, out, "settings-account-sign-out");
-    click(cx, window, 400., 338.);
-    capture(
-        cx,
-        window,
-        out,
-        "settings-account-sign-out-remove-recovery-key",
-    );
-    click(cx, window, 383., 392.);
-    cx.update(|cx| account::set(Account::default(), cx));
-}
-
 fn developers(
     cx: &mut HeadlessAppContext,
     window: WindowHandle<ApplicationView>,
     runtime: &RuntimeHandle,
     out: &std::path::Path,
 ) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User},
-        local::{developers::DeveloperTools, developers_view::Developers},
-    };
-    let home = tempfile::tempdir().unwrap();
-    let bundled = home.path().join("resources/anarlog");
-    std::fs::create_dir_all(bundled.parent().unwrap()).unwrap();
-    std::fs::write(&bundled, b"fixture-cli").unwrap();
-    std::fs::create_dir_all(home.path().join(".claude")).unwrap();
-    std::fs::create_dir_all(home.path().join(".codex/skills/anarlog")).unwrap();
-    std::fs::write(home.path().join(".codex/skills/anarlog/SKILL.md"), "skill").unwrap();
-    let tools = DeveloperTools {
-        bundled_cli: bundled,
-        home: home.path().into(),
-        command_name: "anarlog",
-        version: "0.1.0",
-    };
-    tools.install_cli().unwrap();
+    use desktop_gpui::product::local::developers_view::Developers;
     cx.update(|cx| {
         cx.set_global(Developers {
             runtime: runtime.clone(),
-            tools,
         })
     });
     open(cx, window, Route::Settings("developers".into()));
-    capture(cx, window, out, "developers-installed");
-    click(cx, window, 828., 245.);
-    capture(cx, window, out, "developers-skill-menu");
-    click(cx, window, 400., 120.);
-    click(cx, window, 400., 490.);
-    type_text(
-        cx,
-        window,
-        &[
-            "h", "t", "t", "p", "s", ":", "/", "/", "h", "o", "o", "k", "s", ".", "t", "e", "s",
-            "t",
-        ],
-    );
-    click(cx, window, 733., 488.);
-    capture(cx, window, out, "developers-webhook");
-    let user = Some(User {
-        id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-        email: Some("alex@example.com".into()),
-        created_at: None,
-    });
-    let free = Account {
-        user: user.clone(),
-        claims: Some(Claims::default()),
-        workspaces: Some(vec![].into()),
-        ..Account::default()
-    };
-    let pro = Account {
-        claims: Some(Claims {
-            entitlements: vec!["hyprnote_pro".into()],
-            subscription_status: Some("active".into()),
-            current_period_end: Some(account::now() + 86_400),
-            ..Claims::default()
-        }),
-        ..free.clone()
-    };
-    for (name, state) in [
-        ("developers-signed-out", Account::default()),
-        ("developers-free", free),
-        ("developers-pro", pro),
-    ] {
-        cx.update(|cx| account::set(state, cx));
-        open(cx, window, Route::Settings("developers".into()));
-        capture(cx, window, out, name);
-    }
-    cx.update(|cx| account::set(Account::default(), cx));
+    capture(cx, window, out, "developers");
 }
 
 fn meeting(
@@ -3229,7 +2640,7 @@ fn capture_onboarding(
     window: WindowHandle<ApplicationView>,
     out: &std::path::Path,
 ) {
-    use desktop_gpui::product::onboarding::{Access, OnboardingPreview, State, Step, TrialPhase};
+    use desktop_gpui::product::onboarding::{Access, OnboardingPreview, State, Step};
     let granted = State {
         microphone: Access::Authorized,
         system_audio: Access::Authorized,
@@ -3239,10 +2650,6 @@ fn capture_onboarding(
     };
     let skipped = State {
         skipped_login: true,
-        ..granted.clone()
-    };
-    let signed_in = State {
-        signed_in: true,
         ..granted.clone()
     };
     let preview = |cx: &mut HeadlessAppContext, step, state: State| {
@@ -3269,26 +2676,8 @@ fn capture_onboarding(
     );
     capture(cx, window, out, "onboarding-permissions-partial");
     for (name, step, state) in [
-        ("onboarding-login", Step::Login, granted.clone()),
-        (
-            "onboarding-login-checking",
-            Step::Login,
-            State {
-                trial: Some(TrialPhase::Checking),
-                ..signed_in.clone()
-            },
-        ),
-        (
-            "onboarding-login-trial",
-            Step::Login,
-            State {
-                trial: Some(TrialPhase::Started { days: Some(30) }),
-                ..signed_in.clone()
-            },
-        ),
+        ("onboarding-login", Step::Login, granted),
         ("onboarding-calendar", Step::Calendar, skipped.clone()),
-        ("onboarding-calendar-signed-in", Step::Calendar, signed_in),
-        ("onboarding-imports", Step::Imports, skipped.clone()),
         ("onboarding-final", Step::Final, skipped),
     ] {
         preview(cx, step, state);
@@ -3312,31 +2701,10 @@ fn templates_and_folders(
     capture(cx, window, out, "templates-sort");
     click(cx, window, 150., 23.);
     click(cx, window, 178., 23.);
-    capture(cx, window, out, "templates-pro-required");
-    cx.update(|cx| {
-        use desktop_gpui::product::account::{self, Account, Claims, User};
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-                    email: Some("alex@example.com".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    entitlements: vec!["hyprnote_pro".into()],
-                    subscription_status: Some("active".into()),
-                    current_period_end: Some(account::now() + 86_400),
-                    ..Claims::default()
-                }),
-                ..Account::default()
-            },
-            cx,
-        )
-    });
+    capture(cx, window, out, "templates-new");
     click(cx, window, 100., 126.);
     pointer(cx, window, 500., 200.);
-    capture(cx, window, out, "templates-pro");
-    cx.update(|cx| desktop_gpui::product::account::set(Default::default(), cx));
+    capture(cx, window, out, "templates-hover");
     open(cx, window, Route::Folders);
     click(cx, window, 178., 23.);
     capture(cx, window, out, "folders-new");
@@ -3346,9 +2714,6 @@ fn templates_and_folders(
     click(cx, window, 231., 24.);
     capture(cx, window, out, "folders-picker");
     click(cx, window, 231., 24.);
-    click(cx, window, 840., 24.);
-    capture(cx, window, out, "folders-share");
-    click(cx, window, 10., 590.);
     click(cx, window, 892., 24.);
     click(cx, window, 840., 66.);
     capture(cx, window, out, "folders-delete");
@@ -3406,34 +2771,13 @@ fn automations(
     );
     capture(cx, window, out, "automations-context");
     click(cx, window, 10., 590.);
-    cx.update(|cx| {
-        use desktop_gpui::product::account::{self, Account, Claims, User};
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-                    email: Some("alex@example.com".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    entitlements: vec!["hyprnote_pro".into()],
-                    subscription_status: Some("active".into()),
-                    current_period_end: Some(account::now() + 86_400),
-                    ..Claims::default()
-                }),
-                ..Account::default()
-            },
-            cx,
-        )
-    });
     click(cx, window, 100., 314.);
     click(cx, window, 840., 24.);
     pointer(cx, window, 500., 590.);
-    capture(cx, window, out, "automations-pro-disabled");
+    capture(cx, window, out, "automations-disabled");
     click(cx, window, 840., 24.);
     pointer(cx, window, 500., 590.);
-    capture(cx, window, out, "automations-pro-enabled");
-    cx.update(|cx| desktop_gpui::product::account::set(Default::default(), cx));
+    capture(cx, window, out, "automations-enabled");
     click(cx, window, 100., 452.);
     pointer(cx, window, 500., 590.);
     capture(cx, window, out, "automations-chat");
@@ -4051,67 +3395,12 @@ fn sync_versions(
     window: WindowHandle<ApplicationView>,
     out: &std::path::Path,
 ) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User},
-        cloud::calls::{AccountCloud, SyncState, SyncStatus},
-    };
-    let fake = Arc::new(FakeCloud::default());
-    let now = chrono::Utc::now();
-    let ago = |minutes: i64| (now - chrono::Duration::minutes(minutes)).to_rfc3339();
-    fake.set(
-        "GET /sync/devices",
-        serde_json::json!({"maxDevices": 3,
-            "devices": [
-                {"deviceFingerprint": "fp-macbook-0001", "deviceName": "MacBook Pro", "lastSeenAt": ago(1)},
-                {"deviceFingerprint": "fp-mini-0002", "deviceName": "Mac mini", "lastSeenAt": ago(4)},
-            ],
-            "pendingDevices": []}),
-    );
-    *fake.sync.lock().unwrap() = SyncState {
-        enabled: true,
-        status: SyncStatus {
-            configured: true,
-            running: true,
-            last_sync_at_ms: Some((now.timestamp_millis() - 60_000) as u64),
-            ..SyncStatus::default()
-        },
-        fingerprint: "fp-macbook-0001".into(),
-        ..SyncState::default()
-    };
-    cx.update(|cx| {
-        cx.set_global(AccountCloud(fake.clone()));
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-                    email: Some("alex@example.com".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    entitlements: vec!["hyprnote_pro".into()],
-                    subscription_status: Some("active".into()),
-                    current_period_end: Some(account::now() + 20 * 86_400),
-                    ..Claims::default()
-                }),
-                workspaces: Some(vec![].into()),
-                trial_eligible: false,
-                devices: None,
-            },
-            cx,
-        )
-    });
     open(cx, window, Route::Session(SessionId("s-offsite".into())));
     capture(cx, window, out, "sync-versions-notice");
     click(cx, window, KEPT_VERSION_VIEW.0, KEPT_VERSION_VIEW.1);
     capture(cx, window, out, "sync-versions-view");
 
     open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("sync".into()));
-    capture(cx, window, out, "sync-versions-settings");
-    cx.update(|cx| {
-        cx.remove_global::<AccountCloud>();
-        account::set(Account::default(), cx);
-    });
 }
 
 const KEPT_VERSION_VIEW: Point = (238., 106.);
@@ -4157,537 +3446,7 @@ fn press(cx: &mut HeadlessAppContext, window: AnyWindowHandle, x: f32, y: f32) {
     settle(cx);
 }
 
-fn teams_and_sync(
-    cx: &mut HeadlessAppContext,
-    window: WindowHandle<ApplicationView>,
-    out: &std::path::Path,
-) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User, Workspace, WorkspaceTier},
-        cloud::calls::{AccountCloud, SyncBlock, SyncHealth, SyncState, SyncStatus},
-    };
-    let viewer = "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b";
-    let fake = Arc::new(FakeCloud::default());
-    let northwind = "5d8f2c1a-7b3e-4f6a-9c2d-1e0b7a6f5c4d";
-    let contoso = "2c4e6a8b-1d3f-4a5b-8c7d-9e0f1a2b3c4d";
-    let workspace = |id: &str, name: &str, owner: &str, role: &str| {
-        serde_json::json!({"id": id, "name": name, "kind": "shared", "owner_user_id": owner,
-            "share_slug": null, "logo_data": null, "workspace_memberships": [{"role": role}]})
-    };
-    let member = |id: &str, email: &str, name: &str, role: &str| serde_json::json!({"user_id": id, "user_email": email, "user_name": name, "role": role, "deleted_at": null});
-    fake.set(
-        "workspaces",
-        serde_json::json!([
-            workspace(northwind, "Northwind", viewer, "owner"),
-            workspace(
-                contoso,
-                "Contoso Design",
-                "4b2d6f8a-0c1e-4d3f-9a5b-7c8d9e0f1a2b",
-                "member"
-            ),
-        ]),
-    );
-    fake.set("list_my_workspace_invitations", serde_json::json!([]));
-    fake.set(
-        &format!("get_workspace_access:{northwind}"),
-        serde_json::json!([{"workspace_role": "owner", "workspace_tier": "enterprise", "used_seats": 3, "seat_limit": 10,
-            "capabilities": ["team.manage_workspace", "team.manage_members", "team.manage_policies", "team.view_usage",
-                "team.custom_subdomain", "enterprise.sso", "enterprise.scim", "enterprise.retention"]}]),
-    );
-    fake.set(
-        &format!("get_workspace_access:{contoso}"),
-        serde_json::json!([{"workspace_role": "member", "workspace_tier": "team", "used_seats": 4, "seat_limit": 5,
-            "capabilities": ["team.shared_notes"]}]),
-    );
-    fake.set(
-        &format!("list_workspace_members_with_profiles:{northwind}"),
-        serde_json::json!([
-            member(viewer, "alex@example.com", "Alex Rivera", "owner"),
-            member(
-                "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
-                "maya@northwind.example",
-                "Maya Chen",
-                "admin"
-            ),
-            member(
-                "1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e",
-                "sam@northwind.example",
-                "Sam Patel",
-                "member"
-            ),
-        ]),
-    );
-    fake.set(
-        &format!("list_workspace_members_with_profiles:{contoso}"),
-        serde_json::json!([
-            member(
-                "4b2d6f8a-0c1e-4d3f-9a5b-7c8d9e0f1a2b",
-                "jordan@contoso.example",
-                "Jordan Lee",
-                "owner"
-            ),
-            member(viewer, "alex@example.com", "Alex Rivera", "member"),
-        ]),
-    );
-    fake.set(
-        &format!("list_workspace_invitations:{northwind}"),
-        serde_json::json!([{"invitation_id": "6e7f8a9b-0c1d-4e2f-8a3b-4c5d6e7f8a9b", "invitee_email": "priya@fabrikam.example",
-            "expires_at": "2026-12-01T00:00:00Z", "accepted_at": null, "revoked_at": null}]),
-    );
-    fake.set(
-        &format!("get_workspace_usage_overview:{northwind}"),
-        serde_json::json!([{"member_count": 3, "enrolled_devices": 5, "shares_created_30d": 12, "seat_limit": 10, "used_seats": 3}]),
-    );
-    fake.set(
-        &format!("get_workspace_policy:{northwind}"),
-        serde_json::json!([{"allowed_share_scopes": ["restricted", "workspace", "link"], "default_share_scope": "workspace",
-            "retention_days": 365, "model_training_opt_out": true, "consent_notification_enabled": true, "require_sso": false}]),
-    );
-    fake.set(
-        &format!("get_workspace_email_auto_join:{northwind}"),
-        serde_json::json!([{"domain": "northwind.example", "enabled": true, "verified": true}]),
-    );
-    let now = chrono::Utc::now();
-    let ago = |minutes: i64| (now - chrono::Duration::minutes(minutes)).to_rfc3339();
-    fake.set(
-        "GET /sync/devices",
-        serde_json::json!({"maxDevices": 3,
-            "devices": [
-                {"deviceFingerprint": "fp-macbook-0001", "deviceName": "Alex's MacBook Pro", "lastSeenAt": ago(1)},
-                {"deviceFingerprint": "fp-iphone-0002", "deviceName": "Alex's iPhone", "lastSeenAt": ago(125)},
-            ],
-            "pendingDevices": [
-                {"requestId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "deviceFingerprint": "fp-studio-0003",
-                    "deviceName": "Studio Mac mini", "status": "pending"},
-            ]}),
-    );
-    let synced = SyncState {
-        enabled: true,
-        managed: false,
-        block: None,
-        status: SyncStatus {
-            configured: true,
-            running: true,
-            last_sync_at_ms: Some((now.timestamp_millis() - 3 * 60_000) as u64),
-            ..SyncStatus::default()
-        },
-        health: SyncHealth::default(),
-        fingerprint: "fp-macbook-0001".into(),
-        log: vec![
-            format!("{} INFO cloudsync: manual sync requested", ago(3)),
-            format!("{} INFO cloudsync: encrypted sync started", ago(42)),
-        ],
-        approval: None,
-    };
-    *fake.sync.lock().unwrap() = synced.clone();
-    cx.update(|cx| cx.set_global(AccountCloud(fake.clone())));
-
-    let account = |claims: Claims, workspaces: Vec<Workspace>| Account {
-        user: Some(User {
-            id: viewer.into(),
-            email: Some("alex@example.com".into()),
-            created_at: None,
-        }),
-        claims: Some(claims),
-        workspaces: Some(workspaces.into()),
-        trial_eligible: false,
-        devices: None,
-    };
-    let pro = || Claims {
-        entitlements: vec!["hyprnote_pro".into()],
-        subscription_status: Some("active".into()),
-        current_period_end: Some(account::now() + 20 * 86_400),
-        ..Claims::default()
-    };
-    let seat = |id: &str, name: &str, tier| Workspace {
-        id: id.into(),
-        name: name.into(),
-        tier,
-        seat_limit: Some(10),
-        used_seats: 3,
-    };
-    cx.update(|cx| {
-        account::set(
-            account(
-                pro(),
-                vec![
-                    seat(northwind, "Northwind", WorkspaceTier::Enterprise),
-                    seat(contoso, "Contoso Design", WorkspaceTier::Team),
-                ],
-            ),
-            cx,
-        )
-    });
-    let team = |cx: &mut HeadlessAppContext| {
-        open(cx, window, Route::Settings("app".into()));
-        open(cx, window, Route::Settings("team".into()));
-    };
-    team(cx);
-    capture(cx, window, out, "settings-team-owner");
-    for (index, y) in [560., 1120., 1680.].into_iter().enumerate() {
-        scroll_content(cx, window, -y);
-        capture(
-            cx,
-            window,
-            out,
-            &format!("settings-team-owner-{}", index + 1),
-        );
-        scroll_content(cx, window, y);
-    }
-    for (name, scroll, (x, y), then) in TEAMS_CLICKS {
-        team(cx);
-        scroll_content(cx, window, -scroll);
-        click(cx, window, x, y);
-        if let Some((x, y)) = then {
-            click(cx, window, x, y);
-        }
-        capture(cx, window, out, &format!("settings-team-{name}"));
-    }
-    let verify = format!("POST /subscription/workspaces/{northwind}/domains/verify");
-    let claim = |status: &str| {
-        serde_json::json!({"domain": "northwind.example", "status": status,
-            "txt_record_name": "_anarlog-challenge.northwind.example",
-            "txt_record_value": "anarlog-domain-verification=3f9c2a7d41e85b06c1d7e2a9b4f60c38"})
-    };
-    fake.set(&verify, claim("unverified"));
-    team(cx);
-    scroll_content(cx, window, -TEAMS_DOMAIN.0);
-    click(cx, window, TEAMS_DOMAIN.1.0, TEAMS_DOMAIN.1.1);
-    type_text(
-        cx,
-        window,
-        &[
-            "n", "o", "r", "t", "h", "w", "i", "n", "d", ".", "e", "x", "a", "m", "p", "l", "e",
-        ],
-    );
-    click(cx, window, TEAMS_DOMAIN.2.0, TEAMS_DOMAIN.2.1);
-    capture(cx, window, out, "settings-team-domain-record");
-    fake.set(&verify, claim("verified"));
-    click(cx, window, TEAMS_DOMAIN.2.0, TEAMS_DOMAIN.2.1);
-    capture(cx, window, out, "settings-team-domain-verified");
-
-    let access = format!("get_workspace_access:{northwind}");
-    let auto_join = format!("get_workspace_email_auto_join:{northwind}");
-    let domains = format!("list_workspace_domains:{northwind}");
-    fake.set(
-        &access,
-        serde_json::json!([{"workspace_role": "owner", "workspace_tier": "team", "used_seats": 3, "seat_limit": 10,
-            "capabilities": ["team.shared_notes", "team.shared_resources", "team.manage_workspace", "team.manage_members"]}]),
-    );
-    let tiers = |northwind_tier| {
-        vec![
-            seat(northwind, "Northwind", northwind_tier),
-            seat(contoso, "Contoso Design", WorkspaceTier::Team),
-        ]
-    };
-    cx.update(|cx| account::set(account(pro(), tiers(WorkspaceTier::Team)), cx));
-    fake.set(&verify, claim("unverified"));
-    let advanced = |cx: &mut HeadlessAppContext| {
-        team(cx);
-        scroll_content(cx, window, -4000.);
-        click(cx, window, TEAMS_ADVANCED.0, TEAMS_ADVANCED.1);
-        scroll_content(cx, window, -4000.);
-    };
-    let domain = |name: &str, status: &str| serde_json::json!({"domain": name, "status": status});
-    for (name, enabled, listed) in [
-        ("off", false, vec![]),
-        (
-            "paused",
-            true,
-            vec![domain("northwind.example", "unverified")],
-        ),
-        (
-            "verified",
-            true,
-            vec![domain("northwind.example", "verified")],
-        ),
-        (
-            "two-domains",
-            true,
-            vec![
-                domain("northwind.example", "verified"),
-                domain("northwind.dev", "unverified"),
-            ],
-        ),
-    ] {
-        fake.set(
-            &auto_join,
-            serde_json::json!([{"domain": "northwind.example", "enabled": enabled, "verified": false}]),
-        );
-        fake.set(&domains, serde_json::Value::Array(listed));
-        advanced(cx);
-        capture(cx, window, out, &format!("settings-team-auto-join-{name}"));
-    }
-    fake.set(
-        &domains,
-        serde_json::json!([domain("northwind.example", "unverified")]),
-    );
-    advanced(cx);
-    click(
-        cx,
-        window,
-        TEAMS_AUTO_JOIN_VERIFY.0,
-        TEAMS_AUTO_JOIN_VERIFY.1,
-    );
-    scroll_content(cx, window, -4000.);
-    capture(cx, window, out, "settings-team-auto-join-record");
-    fake.set(
-        &access,
-        serde_json::json!([{"workspace_role": "owner", "workspace_tier": "enterprise", "used_seats": 3, "seat_limit": 10,
-            "capabilities": ["team.manage_workspace", "team.manage_members", "team.manage_policies", "team.view_usage",
-                "team.custom_subdomain", "enterprise.sso", "enterprise.scim", "enterprise.retention"]}]),
-    );
-    fake.set(
-        &auto_join,
-        serde_json::json!([{"domain": "northwind.example", "enabled": true, "verified": true}]),
-    );
-    cx.update(|cx| account::set(account(pro(), tiers(WorkspaceTier::Enterprise)), cx));
-
-    team(cx);
-    click(cx, window, TEAMS_CONTOSO_TAB.0, TEAMS_CONTOSO_TAB.1);
-    capture(cx, window, out, "settings-team-member");
-
-    fake.set("workspaces", serde_json::json!([]));
-    fake.set(
-        "list_my_workspace_invitations",
-        serde_json::json!([{"invitation_id": "3f4e5d6c-7b8a-4c9d-8e0f-1a2b3c4d5e6f", "workspace_id": contoso,
-            "workspace_name": "Contoso Design", "workspace_logo_data": null, "invited_by_email": "jordan@contoso.example",
-            "expires_at": "2026-12-01T00:00:00Z"}]),
-    );
-    cx.update(|cx| account::set(account(pro(), vec![]), cx));
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("team".into()));
-    capture(cx, window, out, "settings-team-invited");
-    cx.update(|cx| account::set(account(Claims::default(), vec![]), cx));
-    capture(cx, window, out, "settings-team-invited-free");
-
-    cx.update(|cx| account::set(account(pro(), vec![]), cx));
-    let sync = |cx: &mut HeadlessAppContext| {
-        open(cx, window, Route::Settings("app".into()));
-        open(cx, window, Route::Settings("sync".into()));
-    };
-    sync(cx);
-    capture(cx, window, out, "settings-sync-pro");
-    for (name, (x, y)) in SYNC_CLICKS {
-        sync(cx);
-        click(cx, window, x, y);
-        capture(cx, window, out, &format!("settings-sync-{name}"));
-    }
-
-    *fake.sync.lock().unwrap() = SyncState {
-        block: Some(SyncBlock::DeviceLimit),
-        health: SyncHealth {
-            pending_update: 1,
-            too_large: 0,
-        },
-        ..synced.clone()
-    };
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("sync".into()));
-    capture(cx, window, out, "settings-sync-device-limit");
-    *fake.sync.lock().unwrap() = SyncState {
-        enabled: false,
-        block: Some(SyncBlock::SetupRequired),
-        ..synced
-    };
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("sync".into()));
-    capture(cx, window, out, "settings-sync-paused");
-    click(cx, window, SYNC_SWITCH.0, SYNC_SWITCH.1);
-    capture(cx, window, out, "settings-sync-setup");
-    click(cx, window, SYNC_SETUP_CREATE.0, SYNC_SETUP_CREATE.1);
-    capture(cx, window, out, "settings-sync-setup-key");
-
-    cx.update(|cx| {
-        cx.remove_global::<AccountCloud>();
-        account::set(Account::default(), cx);
-    });
-    open(cx, window, Route::Settings("app".into()));
-}
-
 type Point = (f32, f32);
-
-const TEAMS_CLICKS: [(&str, f32, Point, Option<Point>); 6] = [
-    ("invite", 0., (826., 413.), None),
-    ("role-menu", 453., (725., 118.), None),
-    ("transfer", 453., (725., 118.), Some((725., 158.))),
-    ("member-menu", 453., (853., 118.), None),
-    ("remove", 453., (853., 118.), Some((773., 158.))),
-    ("cancel-invitation", 453., (853., 232.), Some((773., 304.))),
-];
-const TEAMS_CONTOSO_TAB: Point = (435., 110.);
-const TEAMS_ADVANCED: Point = (275., 478.);
-const TEAMS_AUTO_JOIN_VERIFY: Point = (756., 408.);
-const TEAMS_DOMAIN: (f32, Point, Point) = (1013., (387., 165.), (281., 205.));
-const SYNC_CLICKS: [(&str, Point); 2] = [("log", (550., 227.)), ("add-device", (833., 303.))];
-const SYNC_SWITCH: Point = (864., 105.);
-const SYNC_SETUP_CREATE: Point = (455., 320.);
-
-fn device_approval(
-    cx: &mut HeadlessAppContext,
-    window: WindowHandle<ApplicationView>,
-    out: &std::path::Path,
-) {
-    use desktop_gpui::product::{
-        account::{self, Account, Claims, User},
-        cloud::{
-            calls::{
-                AccountCloud, ApprovalCode, DeviceRequest, SyncBlock, SyncHealth, SyncState,
-                SyncStatus,
-            },
-            device_approval_view,
-        },
-    };
-    let fake = Arc::new(FakeCloud::default());
-    let now = chrono::Utc::now();
-    let ago = |minutes: i64| (now - chrono::Duration::minutes(minutes)).to_rfc3339();
-    let requested = (now - chrono::Duration::minutes(2)).to_rfc3339();
-    let request = serde_json::json!({"requestId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
-        "deviceFingerprint": "fp-iphone-0003", "deviceName": "Alex's iPhone", "platform": "ios",
-        "publicKey": "p".repeat(43), "commitment": "c".repeat(43), "approverPublicKey": null,
-        "revealedNonce": null, "createdAt": requested, "expiresAt": ago(-10), "status": "pending"});
-    fake.set(
-        "GET /sync/devices",
-        serde_json::json!({"maxDevices": 3,
-            "devices": [
-                {"deviceFingerprint": "fp-macbook-0001", "deviceName": "Alex's MacBook Pro", "lastSeenAt": ago(1)},
-            ],
-            "pendingDevices": [request.clone()]}),
-    );
-    let synced = SyncState {
-        enabled: true,
-        managed: false,
-        block: None,
-        status: SyncStatus {
-            configured: true,
-            running: true,
-            last_sync_at_ms: Some((now.timestamp_millis() - 3 * 60_000) as u64),
-            ..SyncStatus::default()
-        },
-        health: SyncHealth::default(),
-        fingerprint: "fp-macbook-0001".into(),
-        log: vec![],
-        approval: None,
-    };
-    *fake.sync.lock().unwrap() = synced.clone();
-    cx.update(|cx| {
-        cx.set_global(AccountCloud(fake.clone()));
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "7f1c2a9e-3b4d-4e5f-8a6b-9c0d1e2f3a4b".into(),
-                    email: Some("alex@example.com".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    entitlements: vec!["hyprnote_pro".into()],
-                    subscription_status: Some("active".into()),
-                    current_period_end: Some(account::now() + 20 * 86_400),
-                    ..Claims::default()
-                }),
-                workspaces: Some(vec![].into()),
-                trial_eligible: false,
-                devices: None,
-            },
-            cx,
-        )
-    });
-    open(cx, window, Route::Session(SessionId("s-sync".into())));
-    let parsed = DeviceRequest::parse(&request).unwrap();
-    cx.update(|cx| device_approval_view::ask(vec![parsed], cx));
-    settle(cx);
-    capture(cx, window, out, "desktop-01-approve-new-device");
-    click(
-        cx,
-        window,
-        DEVICE_APPROVAL_CONTINUE.0,
-        DEVICE_APPROVAL_CONTINUE.1,
-    );
-    capture(cx, window, out, "desktop-02-approver-code");
-    click(
-        cx,
-        window,
-        DEVICE_APPROVAL_NOT_NOW.0,
-        DEVICE_APPROVAL_NOT_NOW.1,
-    );
-
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("sync".into()));
-    capture(cx, window, out, "desktop-03-sync-page-review");
-
-    fake.set(
-        "GET /sync/devices",
-        serde_json::json!({"maxDevices": 3,
-            "devices": [
-                {"deviceFingerprint": "fp-macbook-0001", "deviceName": "Alex's MacBook Pro", "lastSeenAt": ago(1)},
-            ],
-            "pendingDevices": [request]}),
-    );
-    let waiting = SyncState {
-        block: Some(SyncBlock::ApprovalPending),
-        status: SyncStatus::default(),
-        fingerprint: "fp-iphone-0003".into(),
-        ..synced.clone()
-    };
-    for (approval, name) in [
-        (None, "desktop-04-new-device-waiting"),
-        (Some(false), "desktop-05-new-device-code"),
-        (Some(true), "desktop-06-new-device-confirmed"),
-    ] {
-        *fake.sync.lock().unwrap() = SyncState {
-            approval: approval.map(|confirmed| ApprovalCode {
-                code: "042917".into(),
-                confirmed,
-            }),
-            ..waiting.clone()
-        };
-        open(cx, window, Route::Settings("app".into()));
-        open(cx, window, Route::Settings("sync".into()));
-        capture(cx, window, out, name);
-    }
-    fake.set(
-        "GET /sync/devices",
-        serde_json::json!({"maxDevices": 3, "pendingDevices": [], "devices": [
-            {"deviceFingerprint": "fp-macbook-0001", "deviceName": "Alex's MacBook Pro", "lastSeenAt": ago(1)},
-        ]}),
-    );
-    *fake.sync.lock().unwrap() = SyncState {
-        block: Some(SyncBlock::ApprovalDenied),
-        status: SyncStatus::default(),
-        fingerprint: "fp-iphone-0003".into(),
-        ..synced.clone()
-    };
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("sync".into()));
-    capture(cx, window, out, "desktop-07-new-device-denied");
-    *fake.sync.lock().unwrap() = SyncState {
-        enabled: false,
-        block: Some(SyncBlock::SetupRequired),
-        status: SyncStatus::default(),
-        fingerprint: "fp-iphone-0003".into(),
-        ..synced
-    };
-    open(cx, window, Route::Settings("app".into()));
-    open(cx, window, Route::Settings("sync".into()));
-    click(
-        cx,
-        window,
-        DEVICE_APPROVAL_SYNC_SWITCH.0,
-        DEVICE_APPROVAL_SYNC_SWITCH.1,
-    );
-    capture(cx, window, out, "desktop-08-new-device-setup");
-
-    cx.update(|cx| {
-        cx.remove_global::<AccountCloud>();
-        account::set(Account::default(), cx);
-    });
-    open(cx, window, Route::Settings("app".into()));
-}
-
-const DEVICE_APPROVAL_CONTINUE: Point = (576., 354.);
-const DEVICE_APPROVAL_NOT_NOW: Point = (485., 382.);
-const DEVICE_APPROVAL_SYNC_SWITCH: Point = (864., 142.);
-
 fn scroll_content(cx: &mut HeadlessAppContext, window: WindowHandle<ApplicationView>, y: f32) {
     input(
         cx,
@@ -4700,112 +3459,4 @@ fn scroll_content(cx: &mut HeadlessAppContext, window: WindowHandle<ApplicationV
             source: ScrollSource::Pointer,
         })],
     );
-}
-
-#[derive(Default)]
-struct FakeCloud {
-    answers: std::sync::Mutex<std::collections::HashMap<String, serde_json::Value>>,
-    sync: std::sync::Mutex<desktop_gpui::product::cloud::calls::SyncState>,
-}
-
-impl FakeCloud {
-    fn set(&self, key: &str, value: serde_json::Value) {
-        self.answers.lock().unwrap().insert(key.into(), value);
-    }
-
-    fn answer(&self, key: &str, workspace: Option<&str>) -> serde_json::Value {
-        let answers = self.answers.lock().unwrap();
-        workspace
-            .and_then(|workspace| answers.get(&format!("{key}:{workspace}")))
-            .or_else(|| answers.get(key))
-            .cloned()
-            .unwrap_or_else(|| serde_json::json!([]))
-    }
-}
-
-impl desktop_gpui::product::cloud::calls::CloudCalls for FakeCloud {
-    fn rpc(
-        &self,
-        name: &'static str,
-        body: serde_json::Value,
-    ) -> futures::future::BoxFuture<'static, desktop_runtime::Result<serde_json::Value>> {
-        let value = self.answer(name, body["p_workspace_id"].as_str());
-        Box::pin(async move { Ok(value) })
-    }
-    fn api(
-        &self,
-        method: reqwest::Method,
-        path: String,
-        _: Option<serde_json::Value>,
-    ) -> futures::future::BoxFuture<'static, desktop_runtime::Result<serde_json::Value>> {
-        let value = self.answer(&format!("{method} {path}"), None);
-        Box::pin(async move { Ok(value) })
-    }
-    fn select(
-        &self,
-        table: &'static str,
-        _: Vec<(&'static str, String)>,
-    ) -> futures::future::BoxFuture<'static, desktop_runtime::Result<serde_json::Value>> {
-        let value = self.answer(table, None);
-        Box::pin(async move { Ok(value) })
-    }
-    fn open_web(
-        &self,
-        _: &'static str,
-        _: Vec<(&'static str, String)>,
-        _: Option<&'static str>,
-    ) -> futures::future::BoxFuture<'static, desktop_runtime::Result<()>> {
-        Box::pin(async { Ok(()) })
-    }
-    fn copy_text(
-        &self,
-        _: zeroize::Zeroizing<String>,
-    ) -> futures::future::BoxFuture<'static, desktop_runtime::Result<()>> {
-        Box::pin(async { Ok(()) })
-    }
-    fn invitation_url(&self, invitation: &str, token: &str) -> desktop_runtime::Result<String> {
-        Ok(format!(
-            "https://anarlog.so/team/invite/{invitation}/#token={token}"
-        ))
-    }
-    fn devices(
-        &self,
-    ) -> futures::future::BoxFuture<'static, desktop_runtime::Result<serde_json::Value>> {
-        let value = self.answer("GET /sync/devices", None);
-        Box::pin(async move { Ok(value) })
-    }
-    fn sync_state(
-        &self,
-    ) -> futures::future::BoxFuture<
-        'static,
-        desktop_runtime::Result<desktop_gpui::product::cloud::calls::SyncState>,
-    > {
-        let state = self.sync.lock().unwrap().clone();
-        Box::pin(async move { Ok(state) })
-    }
-    fn sync(
-        &self,
-        command: desktop_gpui::product::cloud::calls::SyncCommand,
-    ) -> futures::future::BoxFuture<
-        'static,
-        desktop_runtime::Result<Option<zeroize::Zeroizing<String>>>,
-    > {
-        use desktop_gpui::product::cloud::calls::{SyncBlock, SyncCommand};
-        let mut state = self.sync.lock().unwrap();
-        let key = match command {
-            SyncCommand::CreateRecoveryKey => Some(zeroize::Zeroizing::new(
-                "anarlog-e2ee-v1:Q2xvdWRTeW5jRml4dHVyZVJlY292ZXJ5S2V5Rm9yU2NyZWVuc2hvdHM"
-                    .to_owned(),
-            )),
-            SyncCommand::SetEnabled(true) if state.block == Some(SyncBlock::SetupRequired) => None,
-            SyncCommand::SetEnabled(enabled) => {
-                state.enabled = enabled;
-                None
-            }
-            SyncCommand::DeviceCode(_) => Some(zeroize::Zeroizing::new("042917".to_owned())),
-            _ => None,
-        };
-        Box::pin(async move { Ok(key) })
-    }
-    fn refresh_account(&self, _: &mut gpui::App) {}
 }

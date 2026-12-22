@@ -904,7 +904,9 @@ mod tests {
         };
         let item_staging = LoginItem {
             name: scoped_login_item_name(Some(Channel::Staging), None),
-            program: PathBuf::from("/Applications/Wavesync Staging.app/Contents/MacOS/desktop-gpui"),
+            program: PathBuf::from(
+                "/Applications/Wavesync Staging.app/Contents/MacOS/desktop-gpui",
+            ),
             args: Vec::new(),
             directory: agents.clone(),
             channel: Some(Channel::Staging),

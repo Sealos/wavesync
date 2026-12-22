@@ -62,7 +62,6 @@ pub struct LocalSettingsView {
 
 impl EventEmitter<ProductEvent> for LocalSettingsView {}
 impl EventEmitter<ModelsChanged> for LocalSettingsView {}
-impl EventEmitter<Scope> for LocalSettingsView {}
 
 impl LocalSettingsView {
     pub fn new(
@@ -120,15 +119,6 @@ impl LocalSettingsView {
         self.suspended = true;
         self.load_state = LoadState::Idle;
         self.gate.next(self.scope.clone());
-    }
-
-    pub fn change_scope(&mut self, scope: Scope, cx: &mut Context<Self>) {
-        self.gate.next(scope.clone());
-        self.scope = scope;
-        self.panel = None;
-        self.fields.clear();
-        self.confirmation = None;
-        self.reload(cx);
     }
 
     pub fn reload(&mut self, cx: &mut Context<Self>) {
@@ -328,13 +318,6 @@ impl LocalSettingsView {
                 }
                 match result {
                     Ok(Outcome::OpenSession(id)) => cx.emit(ProductEvent::OpenSession(id)),
-                    Ok(Outcome::IdentityChanged(scope)) => {
-                        this.scope = scope.clone();
-                        this.panel = None;
-                        this.fields.clear();
-                        cx.emit(scope);
-                        this.reload(cx);
-                    }
                     Ok(Outcome::Refresh) => {
                         if this.surface == Surface::Models {
                             cx.emit(ModelsChanged);

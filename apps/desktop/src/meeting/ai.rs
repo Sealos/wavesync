@@ -17,8 +17,6 @@ use super::store::{statement, string};
 
 mod condense;
 
-const WELCOME_TRACKING_ID: &str = "anarlog-onboarding-demo-v1";
-
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Part {
@@ -535,49 +533,13 @@ impl AiServices {
         if cancellation.is_cancelled() {
             return Err(ServiceError::Cancelled);
         }
-        let session = base.session_id.clone();
         let saved = self
             .runtime
             .save_document(SaveDocument { base, body })?
             .receive()
             .await?;
-        if crate::telemetry::telemetry_enabled()
-            && let Some(event) = meeting_note_completion_event(&self.runtime, session).await
-        {
-            crate::telemetry::track(event, &[]);
-        }
         Ok((saved, provider))
     }
-}
-
-pub(super) async fn meeting_note_completion_event(
-    runtime: &RuntimeHandle,
-    session: SessionId,
-) -> Option<&'static str> {
-    let welcome = async {
-        runtime
-            .read(CancellationToken::new(), move |services| async move {
-                let rows = services
-                    .executor
-                    .execute(
-                        "SELECT CASE WHEN json_valid(event_json) THEN json_extract(event_json, '$.tracking_id') END = ? AS welcome FROM sessions WHERE id = ?".into(),
-                        vec![json!(WELCOME_TRACKING_ID), json!(session)],
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok(rows.first().map(|row| row["welcome"] == json!(1)))
-            })?
-            .receive()
-            .await
-    }
-    .await
-    .ok()
-    .flatten()?;
-    Some(if welcome {
-        "welcome_meeting_note_completed"
-    } else {
-        "meeting_note_completed"
-    })
 }
 
 pub(super) fn summary_document(markdown: &str) -> Result<Value> {

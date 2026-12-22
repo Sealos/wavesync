@@ -9,8 +9,6 @@ pub(crate) const NOTE_SURFACE_MIN_WIDTH: f32 = 500.;
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum Route {
     Session(SessionId),
-    SharedSession(Arc<str>),
-    SharedPreview(Arc<str>),
     Contacts,
     Templates,
     Automations,
@@ -41,7 +39,7 @@ impl Route {
             "data" => Self::Settings("imports".into()),
             "stats" | "insights" | "app" | "meetings" | "appearance" | "notifications"
             | "imports" | "developers" | "privacy" | "permissions" | "transcription"
-            | "intelligence" | "dictation" | "shortcuts" | "todo" => Self::Settings(section.into()),
+            | "intelligence" | "dictation" | "shortcuts" => Self::Settings(section.into()),
             _ => Self::Settings("app".into()),
         }
     }
@@ -74,29 +72,20 @@ impl Route {
     }
 
     pub fn note(&self) -> bool {
-        matches!(
-            self,
-            Self::Session(_) | Self::SharedSession(_) | Self::SharedPreview(_)
-        )
-    }
-
-    pub fn pinnable(&self) -> bool {
-        !matches!(self, Self::SharedSession(_) | Self::SharedPreview(_))
+        matches!(self, Self::Session(_))
     }
 
     pub fn persistent_pin(&self) -> bool {
-        self.pinnable() && !matches!(self, Self::Home | Self::Task(_) | Self::DailySummary(_))
+        !matches!(self, Self::Home | Self::Task(_) | Self::DailySummary(_))
     }
 
     fn historic(&self) -> bool {
-        !matches!(self, Self::Home | Self::SharedPreview(_))
+        !matches!(self, Self::Home)
     }
 
     pub fn label(&self) -> &'static str {
         match self {
             Self::Session(_) => "Note",
-            Self::SharedSession(_) => "Shared note",
-            Self::SharedPreview(_) => "Shared preview",
             Self::Contacts | Self::Human(_) | Self::Organization(_) => "Contacts",
             Self::Templates => "Templates",
             Self::Automations => "Automations",
@@ -122,8 +111,7 @@ impl Route {
                     resolved
                 }
             }
-            Self::SharedSession(_)
-            | Self::Contacts
+            Self::Contacts
             | Self::Human(_)
             | Self::Organization(_)
             | Self::Templates
@@ -134,7 +122,7 @@ impl Route {
             | Self::Settings(_)
             | Self::Edit(_)
             | Self::Home => crate::i18n::t_resolved(self.label(), cx),
-            Self::SharedPreview(_) | Self::Onboarding | Self::Task(_) | Self::DailySummary(_) => {
+            Self::Onboarding | Self::Task(_) | Self::DailySummary(_) => {
                 crate::i18n::LocalizedText::english(self.label())
             }
         }
@@ -143,7 +131,6 @@ impl Route {
     pub fn analytics_view(&self) -> Option<&'static str> {
         Some(match self {
             Self::Session(_) => "sessions",
-            Self::SharedSession(_) | Self::SharedPreview(_) => "shared_sessions",
             Self::Contacts | Self::Human(_) | Self::Organization(_) => "contacts",
             Self::Templates => "templates",
             Self::Automations => "automations",
@@ -303,11 +290,9 @@ impl Navigation {
             return false;
         };
         let tab = self.tabs.remove(index);
-        if !matches!(tab.route, Route::SharedPreview(_)) {
-            self.closed.push_back(tab.route);
-            if self.closed.len() > MAX_CLOSED {
-                self.closed.pop_front();
-            }
+        self.closed.push_back(tab.route);
+        if self.closed.len() > MAX_CLOSED {
+            self.closed.pop_front();
         }
         self.clear_origins(slot);
         if self.active == Some(slot) {
@@ -351,7 +336,7 @@ impl Navigation {
         let Some(index) = self.tabs.iter().position(|tab| tab.slot == slot) else {
             return false;
         };
-        if !self.tabs[index].route.pinnable() || self.tabs[index].pinned == pinned {
+        if self.tabs[index].pinned == pinned {
             return false;
         }
         let mut tab = self.tabs.remove(index);
@@ -470,20 +455,6 @@ mod tests {
         assert_eq!(nav.closed.len(), MAX_CLOSED);
         nav.restore();
         assert_eq!(nav.current().unwrap().route, note("closed-29"));
-    }
-
-    #[test]
-    fn previews_never_enter_history_restore_or_pins() {
-        let mut nav = Navigation::default();
-        let slot = nav.open(note("a"), true, false);
-        nav.open(Route::SharedPreview("preview".into()), false, false);
-        assert_eq!(nav.current().unwrap().history.len(), 1);
-        assert!(!nav.pin(slot, true));
-        nav.close(slot);
-        assert!(nav.restore().is_none());
-        let shared = nav.open(Route::SharedSession("a".into()), true, false);
-        assert!(!nav.pin(shared, true));
-        assert!(!note("a").same_resource(&Route::SharedSession("a".into())));
     }
 
     #[test]

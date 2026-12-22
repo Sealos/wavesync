@@ -57,8 +57,7 @@ pub fn supports_live_models(kind: ProviderKind, provider: &str) -> bool {
     match kind {
         ProviderKind::Llm => matches!(
             provider,
-            "anarlog"
-                | "claude"
+            "claude"
                 | "chatgpt"
                 | "grok"
                 | "github_copilot"
@@ -156,13 +155,6 @@ fn fallback_models_in(
             .collect()
     };
     let builtin: Vec<ModelEntry> = match (kind, provider) {
-        (ProviderKind::Llm, "anarlog") => provider_catalog::ANARLOG_LLM_MODELS
-            .iter()
-            .map(|(id, label)| ModelEntry {
-                id: (*id).to_owned(),
-                label: (*label).to_owned(),
-            })
-            .collect(),
         (ProviderKind::Llm, "claude") => ids_as_entries(CLAUDE_SUBSCRIPTION_FALLBACK_MODELS),
         (ProviderKind::Llm, "grok") => ids_as_entries(GROK_SUBSCRIPTION_FALLBACK_MODELS),
         (ProviderKind::Llm, "github_copilot") => {
@@ -193,7 +185,6 @@ pub async fn fetch_models(
     provider: &str,
     base_url: &str,
     api_key: Option<&str>,
-    cloud_token: Option<&str>,
 ) -> Vec<ModelEntry> {
     if !supports_live_models(kind, provider) {
         return Vec::new();
@@ -204,23 +195,6 @@ pub async fn fetch_models(
 
     match kind {
         ProviderKind::Llm => match provider {
-            "anarlog" => {
-                if let (false, Some(token)) = (
-                    trimmed_base.is_empty(),
-                    cloud_token.map(str::trim).filter(|t| !t.is_empty()),
-                ) {
-                    let url = format!("{trimmed_base}/llm/models");
-                    if let Some(body) =
-                        get_json(&url, &[("authorization", &format!("Bearer {token}"))]).await
-                    {
-                        let live = parse_anarlog_models(&body);
-                        if !live.is_empty() {
-                            return live;
-                        }
-                    }
-                }
-                Vec::new()
-            }
             "google_vertex_ai" => {
                 if let (false, Some(key)) = (trimmed_base.is_empty(), trimmed_key) {
                     let normalized = normalize_vertex_base(trimmed_base);
@@ -988,36 +962,6 @@ fn parse_copilot_models(body: &Value) -> Vec<ModelEntry> {
     dedupe_entries(entries)
 }
 
-fn parse_anarlog_models(body: &Value) -> Vec<ModelEntry> {
-    let Some(items) = body
-        .get("data")
-        .or_else(|| body.get("models"))
-        .and_then(Value::as_array)
-    else {
-        return Vec::new();
-    };
-    let entries = items
-        .iter()
-        .filter_map(|item| {
-            let id = item.get("id").and_then(Value::as_str)?.trim();
-            if id.is_empty() {
-                return None;
-            }
-            let label = item
-                .get("label")
-                .and_then(Value::as_str)
-                .map(str::trim)
-                .filter(|label| !label.is_empty())
-                .unwrap_or(id);
-            Some(ModelEntry {
-                id: id.to_owned(),
-                label: label.to_owned(),
-            })
-        })
-        .collect();
-    dedupe_entries(entries)
-}
-
 fn is_vertex_non_chat_id(id: &str) -> bool {
     let lower = id.to_ascii_lowercase();
     [
@@ -1622,67 +1566,11 @@ mod tests {
     };
 
     #[tokio::test]
-    async fn anarlog_llm_fetches_live_models_and_returns_none_on_error() {
-        let server = MockServer::start().await;
-        Mock::given(method("GET"))
-            .and(path("/llm/models"))
-            .and(header("authorization", "Bearer tok-1"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
-                "object": "list",
-                "data": [
-                    { "id": "Auto", "label": "Pro (Cloud)" },
-                    { "id": "~openai/gpt-live-new", "label": "GPT Live New" }
-                ]
-            })))
-            .expect(1)
-            .mount(&server)
-            .await;
-
-        let live = fetch_models(
-            ProviderKind::Llm,
-            "anarlog",
-            &server.uri(),
-            None,
-            Some("tok-1"),
-        )
-        .await;
-        assert_eq!(
-            live,
-            vec![
-                ModelEntry {
-                    id: "Auto".into(),
-                    label: "Pro (Cloud)".into()
-                },
-                ModelEntry {
-                    id: "~openai/gpt-live-new".into(),
-                    label: "GPT Live New".into()
-                }
-            ]
-        );
-
-        let failed = fetch_models(
-            ProviderKind::Llm,
-            "anarlog",
-            "http://127.0.0.1:9",
-            None,
-            Some("tok-1"),
-        )
-        .await;
-        assert!(failed.is_empty());
-    }
-
-    #[tokio::test]
     async fn openai_and_anthropic_llm_require_key_and_parse_models() {
         assert!(
-            fetch_models(
-                ProviderKind::Llm,
-                "openai",
-                "http://127.0.0.1:9/v1",
-                None,
-                None,
-            )
-            .await
-            .is_empty()
+            fetch_models(ProviderKind::Llm, "openai", "http://127.0.0.1:9/v1", None)
+                .await
+                .is_empty()
         );
 
         let server = MockServer::start().await;
@@ -1703,7 +1591,6 @@ mod tests {
             "openai",
             &format!("{}/v1", server.uri()),
             Some("oa-key"),
-            None,
         )
         .await;
         assert_eq!(
@@ -1732,7 +1619,6 @@ mod tests {
             "anthropic",
             &format!("{}/v1", anth_server.uri()),
             Some("sk-ant"),
-            None,
         )
         .await;
         assert_eq!(
@@ -1784,8 +1670,7 @@ mod tests {
                 ProviderKind::Stt,
                 "deepgram",
                 &format!("{}/v1", server.uri()),
-                Some("dg-key"),
-                None,
+                Some("dg-key")
             )
             .await
             .into_iter()
@@ -1798,7 +1683,6 @@ mod tests {
             "elevenlabs",
             &server.uri(),
             Some("xi-key"),
-            None,
         )
         .await;
         assert_eq!(
@@ -1825,17 +1709,11 @@ mod tests {
             ]
         );
         assert_eq!(
-            fetch_models(
-                ProviderKind::Stt,
-                "soniox",
-                &server.uri(),
-                Some("sx-key"),
-                None,
-            )
-            .await
-            .into_iter()
-            .map(|m| m.id)
-            .collect::<Vec<_>>(),
+            fetch_models(ProviderKind::Stt, "soniox", &server.uri(), Some("sx-key"))
+                .await
+                .into_iter()
+                .map(|m| m.id)
+                .collect::<Vec<_>>(),
             vec!["stt-rt-v5"]
         );
     }
@@ -1883,8 +1761,7 @@ mod tests {
                 ProviderKind::Llm,
                 "openai",
                 &format!("{}/v1", server.uri()),
-                Some("oa-key"),
-                None,
+                Some("oa-key")
             )
             .await
             .is_empty()
@@ -1924,7 +1801,6 @@ mod tests {
                 server.uri()
             ),
             Some("vtx-key"),
-            None,
         )
         .await;
         assert_eq!(
@@ -1974,7 +1850,6 @@ mod tests {
             ProviderKind::Llm,
             "ollama",
             &format!("{}/v1", server.uri()),
-            None,
             None,
         )
         .await;
@@ -2031,14 +1906,7 @@ mod tests {
             .mount(&server)
             .await;
 
-        let models = fetch_models(
-            ProviderKind::Llm,
-            "mistral",
-            &server.uri(),
-            Some("m-key"),
-            None,
-        )
-        .await;
+        let models = fetch_models(ProviderKind::Llm, "mistral", &server.uri(), Some("m-key")).await;
         assert_eq!(
             models,
             vec![ModelEntry {
@@ -2088,14 +1956,8 @@ mod tests {
             .mount(&server)
             .await;
 
-        let models = fetch_models(
-            ProviderKind::Llm,
-            "together",
-            &server.uri(),
-            Some("tg-key"),
-            None,
-        )
-        .await;
+        let models =
+            fetch_models(ProviderKind::Llm, "together", &server.uri(), Some("tg-key")).await;
         assert_eq!(
             models,
             vec![
@@ -2116,15 +1978,9 @@ mod tests {
         let server = MockServer::start().await;
         for kind in [ProviderKind::Llm, ProviderKind::Stt] {
             assert!(
-                fetch_models(
-                    kind,
-                    "scaleway",
-                    &server.uri(),
-                    Some("  "),
-                    Some("cloud-token")
-                )
-                .await
-                .is_empty()
+                fetch_models(kind, "scaleway", &server.uri(), Some("  "))
+                    .await
+                    .is_empty()
             );
         }
         assert!(server.received_requests().await.unwrap().is_empty());
@@ -2151,7 +2007,6 @@ mod tests {
             "scaleway",
             &server.uri(),
             Some("scw-key"),
-            None,
         )
         .await;
         assert_eq!(
@@ -2170,7 +2025,6 @@ mod tests {
             "scaleway",
             &server.uri(),
             Some("scw-key"),
-            None,
         )
         .await;
         assert_eq!(
@@ -2202,7 +2056,6 @@ mod tests {
             ProviderKind::Llm,
             "lmstudio",
             &format!("{}/v1", native_server.uri()),
-            None,
             None,
         )
         .await;
@@ -2236,8 +2089,7 @@ mod tests {
                 ProviderKind::Llm,
                 "lmstudio",
                 &format!("{}/v1", embed_only_server.uri()),
-                None,
-                None,
+                None
             )
             .await
             .is_empty()
@@ -2258,7 +2110,6 @@ mod tests {
             ProviderKind::Llm,
             "lmstudio",
             &format!("{}/v1", compat_server.uri()),
-            None,
             None,
         )
         .await;
@@ -2304,7 +2155,6 @@ mod tests {
             ProviderKind::Llm,
             "lmstudio",
             &format!("{}/v1", alias_server.uri()),
-            None,
             None,
         )
         .await;
@@ -2358,8 +2208,7 @@ mod tests {
                     ProviderKind::Llm,
                     "lmstudio",
                     &format!("{}/v1", server.uri()),
-                    None,
-                    None,
+                    None
                 )
                 .await
                 .is_empty()
@@ -2444,8 +2293,7 @@ mod tests {
                 ProviderKind::Llm,
                 "chatgpt",
                 &server.uri(),
-                Some(&chatgpt_cred),
-                None,
+                Some(&chatgpt_cred)
             )
             .await,
             vec![ModelEntry {
@@ -2480,8 +2328,7 @@ mod tests {
                 ProviderKind::Llm,
                 "chatgpt",
                 &format!("{}/v1", plan_server.uri()),
-                Some(&plan_cred),
-                None,
+                Some(&plan_cred)
             )
             .await,
             vec![ModelEntry {
@@ -2517,8 +2364,7 @@ mod tests {
                 ProviderKind::Llm,
                 "claude",
                 &claude_server.uri(),
-                Some(&claude_cred),
-                None,
+                Some(&claude_cred)
             )
             .await,
             vec![ModelEntry {
@@ -2556,8 +2402,7 @@ mod tests {
                 ProviderKind::Llm,
                 "github_copilot",
                 &copilot_server.uri(),
-                Some(&copilot_cred),
-                None,
+                Some(&copilot_cred)
             )
             .await,
             vec![ModelEntry {
@@ -2595,7 +2440,6 @@ mod tests {
             "custom",
             &format!("{}/openai/v1/", keyed_server.uri()),
             Some("gw-key"),
-            None,
         )
         .await;
         assert_eq!(
@@ -2634,7 +2478,6 @@ mod tests {
             ProviderKind::Llm,
             "custom",
             &format!("{}/v1///", keyless_server.uri()),
-            None,
             None,
         )
         .await;
@@ -2680,7 +2523,6 @@ mod tests {
             "custom",
             &format!("{}/v1/chat/completions/", array_server.uri()),
             None,
-            None,
         )
         .await;
         assert_eq!(
@@ -2724,8 +2566,7 @@ mod tests {
                     ProviderKind::Llm,
                     "custom",
                     &format!("{}{suffix}", error_server.uri()),
-                    None,
-                    None,
+                    None
                 )
                 .await
                 .is_empty(),
@@ -2737,8 +2578,7 @@ mod tests {
                 ProviderKind::Llm,
                 "custom",
                 "http://remote.example/v1",
-                Some("sk-must-not-leak"),
-                None,
+                Some("sk-must-not-leak")
             )
             .await
             .is_empty()
@@ -3035,7 +2875,6 @@ mod tests {
             "litellm",
             &base,
             Some("sk-virtual-fixture"),
-            None,
         )
         .await;
         assert_eq!(ids(chat), ["team-summary", "legacy-alias"]);
@@ -3044,12 +2883,11 @@ mod tests {
             "litellm",
             &base,
             Some("sk-virtual-fixture"),
-            None,
         )
         .await;
         assert_eq!(ids(voice), ["team-transcribe"]);
         assert!(
-            fetch_models(ProviderKind::Llm, "litellm", &base, None, None)
+            fetch_models(ProviderKind::Llm, "litellm", &base, None)
                 .await
                 .is_empty()
         );

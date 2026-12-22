@@ -5,7 +5,6 @@ pub struct Page {
     pub label: &'static str,
     pub icon: &'static str,
     pub terms: &'static [&'static str],
-    pub requires_pro: bool,
 }
 
 const fn page_entry(
@@ -14,7 +13,6 @@ const fn page_entry(
     label: &'static str,
     icon: &'static str,
     terms: &'static [&'static str],
-    requires_pro: bool,
 ) -> Page {
     Page {
         id,
@@ -22,7 +20,6 @@ const fn page_entry(
         label,
         icon,
         terms,
-        requires_pro,
     }
 }
 
@@ -59,7 +56,6 @@ pub const PAGES: &[Page] = &[
             #[cfg(target_os = "linux")]
             "Quit Wavesync",
         ],
-        false,
     ),
     page_entry(
         "notifications",
@@ -82,7 +78,6 @@ pub const PAGES: &[Page] = &[
             "Stay quiet during Do Not Disturb",
             "Respect Do-Not-Disturb mode",
         ],
-        false,
     ),
     page_entry(
         "shortcuts",
@@ -127,7 +122,6 @@ pub const PAGES: &[Page] = &[
             "Checklist",
             "Quote",
         ],
-        false,
     ),
     page_entry(
         "meetings",
@@ -165,7 +159,6 @@ pub const PAGES: &[Page] = &[
             "Apps to ignore",
             "Exclude apps from detection",
         ],
-        false,
     ),
     page_entry(
         "dictation",
@@ -181,7 +174,6 @@ pub const PAGES: &[Page] = &[
             "Click here, then use your dictation shortcut.",
             "Last dictation",
         ],
-        true,
     ),
     page_entry(
         "transcription",
@@ -205,7 +197,6 @@ pub const PAGES: &[Page] = &[
             "Local models",
             "Manage local models",
         ],
-        false,
     ),
     page_entry(
         "intelligence",
@@ -226,7 +217,6 @@ pub const PAGES: &[Page] = &[
             "On-device models",
             "Local models",
         ],
-        false,
     ),
     page_entry(
         "privacy",
@@ -254,7 +244,6 @@ pub const PAGES: &[Page] = &[
             "Accessibility",
             "Calendar",
         ],
-        false,
     ),
     page_entry(
         "developers",
@@ -270,7 +259,6 @@ pub const PAGES: &[Page] = &[
             "Developers",
             "Webhooks",
         ],
-        false,
     ),
     page_entry(
         "folders",
@@ -278,7 +266,6 @@ pub const PAGES: &[Page] = &[
         "Folders",
         "workspace/Folder01Icon.svg",
         &[],
-        false,
     ),
     page_entry(
         "calendar",
@@ -286,7 +273,6 @@ pub const PAGES: &[Page] = &[
         "Calendar",
         "workspace/Calendar03Icon.svg",
         &[],
-        false,
     ),
     page_entry(
         "contacts",
@@ -294,7 +280,6 @@ pub const PAGES: &[Page] = &[
         "Contacts",
         "workspace/UsersIcon.svg",
         &[],
-        false,
     ),
     page_entry(
         "templates",
@@ -302,7 +287,6 @@ pub const PAGES: &[Page] = &[
         "Templates",
         "workspace/FileTextIcon.svg",
         &[],
-        false,
     ),
     page_entry(
         "insights",
@@ -310,7 +294,6 @@ pub const PAGES: &[Page] = &[
         "Insights",
         "product/ChartLineData01Icon.svg",
         &["Hours transcribed", "Daily conversations"],
-        false,
     ),
     page_entry(
         "automations",
@@ -318,7 +301,6 @@ pub const PAGES: &[Page] = &[
         "Automations",
         "workspace/ZapIcon.svg",
         &[],
-        true,
     ),
     page_entry(
         "imports",
@@ -326,7 +308,6 @@ pub const PAGES: &[Page] = &[
         "Imports",
         "product/Download01Icon.svg",
         &[],
-        false,
     ),
 ];
 
@@ -406,9 +387,6 @@ pub fn opens_workspace(page: Page) -> bool {
 }
 
 pub fn page(id: &str) -> Page {
-    if id == "todo" {
-        return page_entry("todo", "Workspace", "Todo", "", &[], false);
-    }
     let id = match id {
         "data" => "imports",
         "ai" | "voice" | "dictionary" | "personalization" => "transcription",
@@ -526,13 +504,7 @@ mod tests {
         assert_eq!(found("dictionary"), ["transcription"]);
         assert_eq!(found("reasoning effort"), ["intelligence"]);
         assert_eq!(found("summaries"), ["intelligence"]);
-        for hosted in [
-            "teams",
-            "sign out",
-            "manage billing",
-            "notes and sync",
-            "policies",
-        ] {
+        for hosted in ["teams", "sign out", "manage billing", "policies"] {
             assert!(found(hosted).is_empty(), "{hosted}");
         }
         assert_eq!(found("global shortcut"), ["shortcuts"]);
@@ -561,7 +533,7 @@ mod tests {
         ));
         assert!(opens_advanced(
             general,
-            "app icon",
+            "notes list",
             crate::i18n::SOURCE_LOCALE
         ));
         assert!(!opens_advanced(general, "tray", crate::i18n::SOURCE_LOCALE));
