@@ -1804,17 +1804,6 @@ mod tests {
             view.read_with(cx, |view, cx| !view.has_unsaved(cx))
         });
         view.update(cx, |view, cx| {
-            view.save_recording_shortcut("Control+Alt+Space".into(), cx)
-        });
-        settle(cx, |cx| {
-            view.read_with(cx, |view, cx| !view.has_unsaved(cx))
-        });
-        view.read_with(cx, |view, cx| {
-            assert_eq!(view.text("recording_shortcut"), "Control+Alt+Space");
-            assert!(!invalid(cx));
-        });
-
-        view.update(cx, |view, cx| {
             view.save_recording_shortcut("Control+Alt+KeyR".into(), cx)
         });
         settle(cx, |cx| {

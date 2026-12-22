@@ -2936,7 +2936,7 @@ mod tests {
     fn dictation_names_the_model_a_start_would_use() {
         assert_eq!(
             dictation_model_label("deepgram", "nova-3-general").as_deref(),
-            Some("Deepgram · Nova 3 General")
+            Some("Deepgram · Nova 3")
         );
         assert_eq!(dictation_model_label("deepgram", ""), None);
         assert_eq!(dictation_model_label("", "nova-3"), None);
@@ -2959,7 +2959,7 @@ mod tests {
     fn dictionary_terms_normalize_like_shipping() {
         assert_eq!(
             normalize_terms(
-                ["  Wavesync ", "anarlog", "a", "Linear   issue", "GPUI"].map(String::from)
+                ["  Wavesync ", "wavesync", "a", "Linear   issue", "GPUI"].map(String::from)
             ),
             ["Wavesync", "Linear issue", "GPUI"]
         );

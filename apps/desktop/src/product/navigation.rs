@@ -504,13 +504,7 @@ mod tests {
         assert_eq!(found("dictionary"), ["transcription"]);
         assert_eq!(found("reasoning effort"), ["intelligence"]);
         assert_eq!(found("summaries"), ["intelligence"]);
-        for hosted in [
-            "teams",
-            "sign out",
-            "manage billing",
-            "notes and sync",
-            "policies",
-        ] {
+        for hosted in ["teams", "sign out", "manage billing", "policies"] {
             assert!(found(hosted).is_empty(), "{hosted}");
         }
         assert_eq!(found("global shortcut"), ["shortcuts"]);
@@ -539,7 +533,7 @@ mod tests {
         ));
         assert!(opens_advanced(
             general,
-            "app icon",
+            "notes list",
             crate::i18n::SOURCE_LOCALE
         ));
         assert!(!opens_advanced(general, "tray", crate::i18n::SOURCE_LOCALE));

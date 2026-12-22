@@ -231,7 +231,7 @@ mod tests {
                     "--updater2-skip-startup-migration=1",
                     "-psn_0_12345",
                     "--unknown",
-                    "anarlog://auth/callback?code=1",
+                    "wavesync://auth/callback?code=1",
                     "C:\\Users\\me",
                     "mailto:me@example.com",
                 ],
@@ -241,7 +241,7 @@ mod tests {
             .unwrap(),
             Launch::Run {
                 mode: Mode::Channel(Channel::Stable),
-                urls: vec!["anarlog://auth/callback?code=1".into()],
+                urls: vec!["wavesync://auth/callback?code=1".into()],
             }
         );
         assert_eq!(
@@ -256,7 +256,7 @@ mod tests {
             relaunch_args(args(&[
                 "--profile",
                 "/tmp/p",
-                "anarlog://auth/callback?code=1",
+                "wavesync://auth/callback?code=1",
                 "--background",
             ])),
             args(&["--profile", "/tmp/p", "--background"])

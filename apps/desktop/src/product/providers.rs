@@ -8945,10 +8945,10 @@ mod tests {
             .view
             .update(cx, |view, cx| view.select_kind(ProviderKind::Llm, cx));
         fixture.settle(cx);
-        fixture.pick("lmstudio", cx);
-        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "lmstudio");
+        fixture.pick("openai", cx);
+        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "openai");
         fixture.pick("apple_foundation", cx);
-        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "lmstudio");
+        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "openai");
         fixture.view.read_with(cx, |view, _| {
             assert!(
                 view.status.contains("Enable Apple Intelligence"),
@@ -10076,7 +10076,7 @@ mod tests {
             view.fetched_models.insert(
                 (ProviderKind::Llm, "openai".into()),
                 FetchedModels {
-                    signature: format!("https://one.example/v1|{raw_one}|false"),
+                    signature: format!("https://one.example/v1|{raw_one}"),
                     request_id: 0,
                     models: vec![crate::product::provider_models::ModelEntry {
                         id: "stale-model".into(),

@@ -165,7 +165,10 @@ pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Re
         is_local(&provider, &model) && !LOCAL_AVAILABLE
     };
     let batch = batch_provider(&provider, &model).ok();
-    let mut setup = provider.is_empty().then_some(Setup::Provider);
+    // The hosted service that older settings can still name is gone, so it needs a new provider.
+    let retired =
+        matches!(provider.as_str(), "anarlog" | "hyprnote") && !is_local(&provider, &model);
+    let mut setup = (provider.is_empty() || retired).then_some(Setup::Provider);
     let target = match (&batch, unavailable_here) {
         (Some(batch), false) => {
             match services

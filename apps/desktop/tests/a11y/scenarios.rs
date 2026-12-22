@@ -1620,12 +1620,9 @@ fn the_blank_folder_header_is_title_bar_space_and_leaves_rename_to_the_name() {
         let name = folder_name(&tree);
         assert_eq!(name.value(), Some("Research"));
         let name = name.raw().bounds().unwrap();
-        let share = tree.find(Role::Button, "Share").raw().bounds().unwrap();
-        assert!(name.x1 + 24. < share.x0, "{width}: {name:?} {share:?}");
-        let blank = gpui::point(
-            gpui::px(((name.x1 + share.x0) / 2.) as f32),
-            center(share).y,
-        );
+        let more = tree.find(Role::Button, "More").raw().bounds().unwrap();
+        assert!(name.x1 + 24. < more.x0, "{width}: {name:?} {more:?}");
+        let blank = gpui::point(gpui::px(((name.x1 + more.x0) / 2.) as f32), center(more).y);
         app.click(blank);
         let tree = app.tree();
         assert_ne!(tree.focus, folder_name(&tree).id);
@@ -1637,19 +1634,21 @@ fn the_blank_folder_header_is_title_bar_space_and_leaves_rename_to_the_name() {
         {
             let moves = window.borrow().moves;
             assert_eq!(drag(center(name)), moves, "{width}");
-            assert_eq!(drag(center(share)), moves, "{width}");
+            assert_eq!(drag(center(more)), moves, "{width}");
             assert_eq!(drag(blank), moves + 1, "{width}");
         }
     }
 }
 
 #[test]
-fn folder_header_actions_line_up_with_the_note_toolbar() {
+fn folder_header_menu_lines_up_with_the_note_toolbar() {
     let app = Harness::start();
-    let actions = |app: &Harness| {
-        let tree = app.tree();
-        let bounds = |name| tree.find(Role::Button, name).raw().bounds().unwrap();
-        (bounds("Share"), bounds("More"))
+    let menu = |app: &Harness| {
+        app.tree()
+            .find(Role::Button, "More")
+            .raw()
+            .bounds()
+            .unwrap()
     };
     let long = "Quarterly research interviews with enterprise customers across regions";
     for width in [560., 820., 1408.] {
@@ -1663,20 +1662,13 @@ fn folder_header_actions_line_up_with_the_note_toolbar() {
         });
         app.open(Route::Session(SessionId("s-critique".into())));
         app.settle();
-        let (note_share, note_more) = actions(&app);
+        let note_more = menu(&app);
         app.open(Route::Folders);
         open_research_settings(&app);
-        let (share, more) = actions(&app);
-        assert_eq!(
-            (share.size(), more.size()),
-            (note_share.size(), note_more.size()),
-            "{width}"
-        );
-        assert_eq!(
-            (center(share), center(more)),
-            (center(note_share), center(note_more)),
-            "{width}"
-        );
+        app.settle();
+        let more = menu(&app);
+        assert_eq!(more.size(), note_more.size(), "{width}");
+        assert_eq!(center(more), center(note_more), "{width}");
         let name = folder_name(&app.tree()).id;
         app.focus(name);
         app.set_value(name, long);
@@ -1684,8 +1676,8 @@ fn folder_header_actions_line_up_with_the_note_toolbar() {
         let tree = app.tree();
         let name = folder_name(&tree);
         assert_eq!(name.value(), Some(long));
-        assert!(name.raw().bounds().unwrap().x1 <= share.x0, "{width}");
-        assert_eq!(actions(&app), (share, more), "{width}");
+        assert!(name.raw().bounds().unwrap().x1 <= more.x0, "{width}");
+        assert_eq!(menu(&app), more, "{width}");
         app.key_press("escape");
     }
 }
@@ -2031,13 +2023,12 @@ fn note_actions_stay_in_the_home_row_and_out_of_docked_chat() {
         let bounds = |role, name| tree.find(role, name).raw().bounds().unwrap();
         let home = bounds(Role::Button, "Home");
         let tabs = bounds(Role::TabList, "Session note views");
-        let share = bounds(Role::Button, "Share");
         let more = bounds(Role::Button, "More");
         assert!(
-            home.x1 < tabs.x0 && tabs.x1 <= share.x0 && share.x1 <= more.x0,
-            "{home:?} {tabs:?} {share:?} {more:?}"
+            home.x1 < tabs.x0 && tabs.x1 <= more.x0,
+            "{home:?} {tabs:?} {more:?}"
         );
-        for control in [tabs, share, more] {
+        for control in [tabs, more] {
             assert!(
                 (center(home).y - center(control).y).abs() <= gpui::px(1.),
                 "{width}: {home:?} {control:?}"
@@ -2434,18 +2425,14 @@ fn settings_navigation_and_controls_are_named() {
     assert_eq!(
         rows.iter().map(|row| row.label()).collect::<Vec<_>>(),
         [
-            "Alex Rivera, Sign in to Wavesync",
-            "Plan and billing",
-            "Team, Requires Wavesync Pro",
             "General",
             "Notifications",
             "Shortcuts",
             "Meetings",
-            "Dictation, Requires Wavesync Pro",
+            "Dictation",
             "Voice",
             "Intelligence",
             "Privacy and data",
-            "Sync, Requires Wavesync Pro",
             "Integrations",
             "Folders",
             "Calendar",
@@ -2463,13 +2450,6 @@ fn settings_navigation_and_controls_are_named() {
     );
     tree.find(Role::TextInput, "Search settings");
     tree.find(Role::Heading, "General");
-    tree.find(Role::Button, "What's new");
-    assert!(
-        tree.root()
-            .items(Role::Button)
-            .iter()
-            .all(|button| button.label() != "Show release notes")
-    );
     let switches = tree.root().items(Role::Switch);
     assert!(!switches.is_empty(), "{}", tree.outline());
     for switch in &switches {
@@ -2709,14 +2689,7 @@ fn every_page_names_its_controls() {
     }
     for page in [
         "app",
-        "profile",
-        "plan",
-        "account",
-        "billing",
-        "referrals",
         "insights",
-        "team",
-        "sync",
         "appearance",
         "notifications",
         "shortcuts",
@@ -2724,7 +2697,6 @@ fn every_page_names_its_controls() {
         "dictation",
         "meetings",
         "imports",
-        "crm",
         "privacy",
         "permissions",
         "developers",
@@ -2732,8 +2704,6 @@ fn every_page_names_its_controls() {
         app.open(Route::Settings(page.into()));
         assert_named(&app.tree(), page);
     }
-    app.open(Route::Settings("account".into()));
-    app.tree().find(Role::Button, "Your insights, Open");
 }
 
 #[test]
@@ -2832,10 +2802,10 @@ fn onboarding_steps_have_headings_and_named_actions() {
                 id: "work".into(),
                 name: "Work".into(),
                 enabled: false,
-                provider: "google".into(),
-                source: "ada@example.com".into(),
+                provider: "apple".into(),
+                source: "iCloud".into(),
                 color: "".into(),
-                connection: "google-1".into(),
+                connection: "".into(),
             }],
             ..granted
         },
@@ -3212,16 +3182,12 @@ fn an_unfinished_storage_move_keeps_the_library_closed_and_closing_quits() {
 }
 
 #[test]
-fn refused_startup_exposes_support_links_copy_details_and_quit() {
+fn refused_startup_exposes_copy_details_and_quit() {
     let app = Harness::refused();
     let tree = app.tree();
     tree.find(Role::Heading, "Wavesync can't open your notes yet");
     assert_named(&tree, "startup-refused");
 
-    app.keys(&["tab"]);
-    assert_eq!(app.tree().focused().label(), "Email team@fastrepl.com");
-    app.keys(&["tab"]);
-    assert_eq!(app.tree().focused().label(), "Discord (anarlog.so/discord)");
     app.keys(&["tab"]);
     assert_eq!(app.tree().focused().label(), "Copy details");
     app.keys(&["tab"]);
@@ -3229,27 +3195,7 @@ fn refused_startup_exposes_support_links_copy_details_and_quit() {
     app.keys(&["shift-tab"]);
     assert_eq!(app.tree().focused().label(), "Copy details");
 
-    let tree = app.tree();
-    let email = tree.find(Role::Link, "Email team@fastrepl.com");
-    assert!(email.clickable(), "{}", tree.outline());
-    app.press(email.id);
-    assert_eq!(app.tree().focused().label(), "Email team@fastrepl.com");
-
-    let tree = app.tree();
-    let discord = tree.find(Role::Link, "Discord (anarlog.so/discord)");
-    assert!(discord.clickable(), "{}", tree.outline());
-    app.press(discord.id);
-    assert_eq!(app.tree().focused().label(), "Discord (anarlog.so/discord)");
-
-    assert_eq!(
-        app.platform.opened_urls.borrow().as_slice(),
-        [
-            "mailto:team@fastrepl.com?subject=Wavesync%20storage%20move%20help",
-            "https://anarlog.so/discord",
-        ]
-    );
-
-    app.keys(&["tab", "tab"]);
+    app.keys(&["tab"]);
     let tree = app.tree();
     assert_eq!(tree.focused().label(), "Quit", "{}", tree.outline());
 
@@ -3416,7 +3362,6 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
     let main_language_group = tree.find(Role::Group, "Language");
     let autostart_switch = tree.find(Role::Switch, "로그인 시 Wavesync 시작");
     let general_heading = tree.find(Role::Heading, "General");
-    let updates_switch = tree.find(Role::Switch, "업데이트 자동 다운로드");
     let go_home = tree.find(Role::Button, "Go home");
     let nav = tree.find(Role::Navigation, "설정");
     assert_eq!(nav.effective_language(), Some("ko"));
@@ -3437,25 +3382,7 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
     );
     assert_eq!(autostart_switch.effective_language(), Some("ko"));
     assert_eq!(general_heading.effective_language(), Some("en"));
-    assert_eq!(updates_switch.effective_language(), Some("ko"));
     assert_eq!(go_home.effective_language(), Some("en"));
-
-    app.open(Route::Settings("plan".into()));
-    assert_eq!(
-        app.tree()
-            .find(Role::Button, "Invite friends, Open")
-            .effective_language(),
-        Some("en")
-    );
-
-    app.open(Route::Settings("referrals".into()));
-    let referrals_tree = app.tree();
-    assert_eq!(
-        referrals_tree
-            .find(Role::Heading, "친구 초대")
-            .effective_language(),
-        Some("ko")
-    );
 
     app.open(Route::Settings("notifications".into()));
     let notifications_tree = app.tree();
@@ -3499,7 +3426,7 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
         locale: "ko",
     };
     let ko_menus = app_menus(&ko_menu_state);
-    assert_eq!(ko_menus.len(), 6);
+    assert_eq!(ko_menus.len(), 5);
     assert_eq!(ko_menus[1].name, "파일");
     assert_ne!(ko_menus[1].name, "File");
     let ko_tray = TrayModel::new_for_locale(&TrayState::default(), 0., "ko");

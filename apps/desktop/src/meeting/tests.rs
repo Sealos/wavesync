@@ -401,6 +401,20 @@ async fn start_needing_transcription_setup_uses_on_device_or_records_audio_only(
         Some(Setup::Provider),
         "without saved audio, a batch-only engine can't record"
     );
+    services.on_device = Arc::new(|| Box::pin(async { Default::default() }));
+    for retired in ["anarlog", "hyprnote"] {
+        fixture
+            .setting("current_stt_provider", json!(retired))
+            .await;
+        let request = crate::dictation::transcribe::Request {
+            preferences: super::config::preferences(&fixture.runtime).await.unwrap(),
+        };
+        let error = crate::dictation::transcribe::target(&services, &request)
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(Setup::of(&error), Some(Setup::Provider), "{retired}");
+    }
     fixture.close().await;
 }
 
