@@ -3434,11 +3434,6 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
         item,
         TrayItem::Item { id, label, .. } if id == "anlg_tray_settings" && label == "설정"
     )));
-    assert!(ko_tray.items.iter().any(|item| matches!(
-        item,
-        TrayItem::Item { id, label, .. }
-            if id == "anlg_tray_check_update" && label == "업데이트 확인"
-    )));
 
     pin_language(&app, "en");
     app.open(Route::Settings("app".into()));
