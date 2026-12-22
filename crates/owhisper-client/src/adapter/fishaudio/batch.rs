@@ -469,7 +469,7 @@ mod tests {
         assert!(body.contains("name=\"tag_audio_events\"\r\n\r\nfalse"));
         assert!(body.contains("name=\"language\"\r\n\r\nen"));
         assert!(body.contains("name=\"num_speakers\"\r\n\r\n2"));
-        assert!(body.contains("name=\"keyterms\"\r\n\r\nAnarlog"));
+        assert!(body.contains("name=\"keyterms\"\r\n\r\nWavesync"));
         assert_eq!(body.matches("name=\"keyterms\"").count(), 1);
         assert!(!body.contains("name=\"model\""));
 

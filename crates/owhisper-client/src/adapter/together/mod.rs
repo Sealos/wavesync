@@ -97,7 +97,7 @@ mod tests {
 
         let requests = server.received_requests().await.unwrap();
         let body = String::from_utf8_lossy(&requests[0].body);
-        assert!(body.contains("name=\"prompt\"\r\n\r\nAnarlog, CloudSync\r\n"));
+        assert!(body.contains("name=\"prompt\"\r\n\r\nWavesync, CloudSync\r\n"));
 
         let params = ListenParams {
             model: Some("nvidia/parakeet-tdt-0.6b-v3".to_string()),

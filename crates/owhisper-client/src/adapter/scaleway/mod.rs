@@ -287,7 +287,7 @@ mod tests {
         assert!(body.contains("verbose_json"));
         assert!(!body.contains("name=\"timestamp_granularities[]\""));
         assert!(body.contains("name=\"language\""));
-        assert!(body.contains("name=\"prompt\"\r\n\r\nAnarlog, Scaleway"));
+        assert!(body.contains("name=\"prompt\"\r\n\r\nWavesync, Scaleway"));
 
         assert_eq!(
             response.metadata["timing_source"],

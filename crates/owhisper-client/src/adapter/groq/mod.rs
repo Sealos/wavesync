@@ -100,7 +100,7 @@ mod tests {
 
         let requests = server.received_requests().await.unwrap();
         let body = String::from_utf8_lossy(&requests[0].body);
-        assert!(body.contains("name=\"prompt\"\r\n\r\nAnarlog, t1, t2,"));
+        assert!(body.contains("name=\"prompt\"\r\n\r\nWavesync, t1, t2,"));
         assert!(body.contains("t29\r\n"));
         assert!(!body.contains("t30"));
 
@@ -124,6 +124,6 @@ mod tests {
             .unwrap();
         let requests = server.received_requests().await.unwrap();
         let body = String::from_utf8_lossy(&requests[1].body);
-        assert!(body.contains("name=\"prompt\"\r\n\r\nAnarlog, CloudSync\r\n"));
+        assert!(body.contains("name=\"prompt\"\r\n\r\nWavesync, CloudSync\r\n"));
     }
 }
