@@ -122,6 +122,13 @@ pub(crate) fn captured_errors() -> (
     tracing::Dispatch,
     std::sync::Arc<std::sync::Mutex<Vec<LoggedError>>>,
 ) {
+    // tracing caches a log line as disabled when it first runs with no subscriber at all, which
+    // would hide it from a test that captures it later in the same process.
+    static LISTENER: std::sync::Once = std::sync::Once::new();
+    LISTENER.call_once(|| {
+        let _ = tracing::subscriber::set_global_default(tracing_subscriber::registry());
+        tracing::callsite::rebuild_interest_cache();
+    });
     use tracing_subscriber::layer::SubscriberExt as _;
 
     let errors = std::sync::Arc::default();
