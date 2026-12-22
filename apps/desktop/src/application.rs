@@ -12,7 +12,6 @@ mod meeting_schedule;
 mod note_windows;
 mod notifications;
 mod recording_reminder;
-mod release_notes;
 mod shared_notes;
 mod startup;
 pub mod team_invitations;
@@ -45,11 +44,7 @@ use crate::{
         playback::{self, Playback},
         recovery, retention,
     },
-    product::{
-        OpenContact, OpenWorkspaceSection, ProductPane,
-        cloud::{auth::SecureAuthProvider, host::NativeHost},
-        local::HostEffects,
-    },
+    product::{OpenContact, OpenWorkspaceSection, ProductPane},
     runtime_bridge,
     ui::theme::theme,
     workspace::{NoteEvent, WorkspaceAction, WorkspaceView, navigation::Route, pins},
@@ -233,7 +228,6 @@ impl ApplicationView {
                     } else if let Some(product) = &this.product {
                         product.update(cx, |product, cx| product.cancel_shortcut_capture(cx));
                     }
-                    this.sync_product_window_hidden(cx);
                     if active {
                         this.pending_floating_bar = None;
                         this.sync_floating_bar(cx);
@@ -400,9 +394,6 @@ impl ApplicationView {
                 }
                 Err(error) => this.status(&error.to_string(), cx),
             });
-            let _ = this.update(cx, |_, cx| {
-                release_notes::offer_after_update(pins_runtime.clone(), cx)
-            });
         })
         .detach();
         let startup_runtime = runtime.clone();
@@ -416,18 +407,11 @@ impl ApplicationView {
         let (effects, mut commands) = Effects::channel(runtime.clone());
         #[cfg(test)]
         let host_effects = effects.clone();
-        let flush_effects = effects.clone();
         let instruction = cx.new(|cx| instruction::Instruction::new(window.window_handle(), cx));
         subscriptions.push(
             cx.subscribe_in(&instruction, window, |this, _, event, window, cx| {
                 this.instruction_event(event, window, cx)
             }),
-        );
-        let card = instruction.downgrade();
-        let host = NativeHost::install(
-            cx,
-            move |_, _| flush_effects.flush_drafts(),
-            move |url, handoff, cx| instruction::hand_off(card.clone(), url, handoff, cx),
         );
         cx.spawn(async move |this, cx| {
             while let Some(command) = commands.next().await {
@@ -525,7 +509,7 @@ impl ApplicationView {
                 crate::shipping_webview::import(&mirror, &profile);
             }
             let native =
-                NativeServices::new(startup_runtime.clone(), storage, effects.clone(), host).await;
+                NativeServices::new(startup_runtime.clone(), storage, effects.clone()).await;
             crate::telemetry::restore_identity_finished();
             crate::telemetry::track(
                 "app_started",
@@ -783,172 +767,12 @@ impl ApplicationView {
             NativeEvent::Quit => self.quit_now(window, cx),
             NativeEvent::Action(action) => self.lifecycle_action(action, window, cx),
             NativeEvent::DeepLink { raw, .. } => {
-                let link = desktop_runtime::deeplink::DeepLink::parse(&raw);
-                if let Ok(desktop_runtime::deeplink::DeepLink::Integration(callback)) = &link
-                    && !crate::product::cloud::accept_integration_callback(callback)
-                {
-                    tracing::warn!(
-                        "Ignored an integration callback for a page this app did not open"
-                    );
-                    return;
-                }
-                if let Ok(link) = &link
-                    && instruction::dismissed_by(link)
-                {
-                    self.instruction.update(cx, |card, cx| card.dismiss(cx));
-                    if let desktop_runtime::deeplink::DeepLink::Integration(callback) = link {
-                        self.workspace
-                            .update(cx, |view, cx| view.integrations_changed(cx));
-                        if callback.disconnected_connection_id.is_none() {
-                            self.refresh_brief_after_integrations_changed(cx);
-                        }
-                    }
-                }
-                match link {
-                    Ok(desktop_runtime::deeplink::DeepLink::ShareAccount { share_id }) => {
-                        self.open_shared(share_id, false, cx)
-                    }
-                    Ok(desktop_runtime::deeplink::DeepLink::ShareHandoff { request_id }) => {
-                        self.open_shared(request_id, true, cx)
-                    }
-                    Ok(desktop_runtime::deeplink::DeepLink::OnboardingComplete) => {}
-                    Ok(desktop_runtime::deeplink::DeepLink::Integration(callback)) => {
-                        let Some(native) = &self.native else {
-                            return;
-                        };
-                        let calendar = native.local.calendar.clone();
-                        let runtime = self.runtime.clone();
-                        let is_calendar = matches!(
-                            callback.integration_id.as_str(),
-                            "google-calendar" | "outlook"
-                        );
-                        let return_to = callback.return_to.clone();
-                        let job = runtime.clone().service(move |services| async move {
-                            calendar
-                                .reconcile(&runtime, callback, services.shutdown_requested)
-                                .await
-                        });
-                        cx.spawn(async move |this, cx| {
-                            let result = async { job?.receive().await }.await;
-                            let _ = this.update(cx, |this, cx| match result {
-                                Ok(()) => {
-                                    if is_calendar {
-                                        this.workspace.update(cx, |view, cx| {
-                                            view.refresh_calendar_accounts(cx)
-                                        });
-                                    }
-                                    if matches!(
-                                        return_to.as_deref(),
-                                        Some("calendar" | "settings-calendar")
-                                    ) {
-                                        this.leave_product(Route::Calendar, cx);
-                                    }
-                                    toasts::success("Integration refreshed.", cx);
-                                }
-                                Err(error) => this.status(&error.to_string(), cx),
-                            });
-                        })
-                        .detach();
-                    }
-                    Ok(link) => {
-                        let cloud = self
-                            .native
-                            .as_ref()
-                            .and_then(|native| native.cloud.service.clone());
-                        let Some(cloud) = cloud else {
-                            self.status("Configure cloud sign-in before opening this link.", cx);
-                            return;
-                        };
-                        cx.spawn(async move |this, cx| {
-                            let is_auth =
-                                matches!(link, desktop_runtime::deeplink::DeepLink::Auth { .. });
-                            let billing =
-                                matches!(link, desktop_runtime::deeplink::DeepLink::BillingRefresh);
-                            let download_labels = match &link {
-                                desktop_runtime::deeplink::DeepLink::Auth(callback) => {
-                                    callback.download_labels()
-                                }
-                                _ => Vec::new(),
-                            };
-                            let result = match url::Url::parse(&raw) {
-                                Ok(url) if is_auth => {
-                                    use crate::product::processing;
-                                    let in_eu = processing::sign_in_country(&url)
-                                        .is_some_and(|country| processing::is_eu_country(&country));
-                                    if in_eu {
-                                        cx.update(|cx| {
-                                            cx.set_global(processing::SignedInFromEu(true))
-                                        });
-                                    }
-                                    cloud.handle_deep_link(url).await.map(|_| ())
-                                }
-                                Ok(_) => cloud.refresh(billing).await,
-                                Err(_) => Err(ServiceError::Failed("Invalid deep link".into())),
-                            };
-                            let _ = this.update(cx, |this, cx| match result {
-                                Ok(_) => {
-                                    if is_auth {
-                                        let properties = download_labels
-                                            .into_iter()
-                                            .map(|(key, value)| {
-                                                (key, serde_json::Value::String(value))
-                                            })
-                                            .collect::<Vec<_>>();
-                                        crate::telemetry::track("user_signed_in", &properties);
-                                    } else if !billing {
-                                        cloud.notify_manual_refresh(false);
-                                    }
-                                    cloud.publish_account(cx);
-                                    toasts::success("Account updated.", cx)
-                                }
-                                Err(error) => this.status(&error.to_string(), cx),
-                            });
-                        })
-                        .detach();
-                    }
+                match desktop_runtime::deeplink::DeepLink::parse(&raw) {
+                    Ok(link) => tracing::debug!(?link, "Ignored a link for a hosted feature"),
                     Err(error) => self.status(&error.to_string(), cx),
                 }
             }
         }
-    }
-
-    fn open_shared(&mut self, id: String, handoff: bool, cx: &mut Context<Self>) {
-        if !self
-            .workspace
-            .update(cx, |workspace, cx| workspace.can_close(cx))
-        {
-            return;
-        }
-        if self
-            .editor
-            .as_ref()
-            .is_some_and(|editor| editor.read(cx).is_dirty())
-        {
-            self.status("Save the note before opening a shared note.", cx);
-            return;
-        }
-        if handoff {
-            self.leave_product(Route::SharedPreview(id.clone().into()), cx);
-            self.mount_shared(id, true, cx);
-            return;
-        }
-        let route = Route::SharedSession(id.clone().into());
-        let cloud = self
-            .native
-            .as_ref()
-            .and_then(|native| native.cloud.service.clone())
-            .filter(|_| crate::product::account::current(cx).signed_in());
-        let Some(cloud) = cloud else {
-            self.leave_product(route, cx);
-            return;
-        };
-        cx.spawn(async move |this, cx| {
-            let _ = cloud
-                .refresh_shared(id, desktop_runtime::CancellationToken::new())
-                .await;
-            let _ = this.update(cx, |this, cx| this.leave_product(route, cx));
-        })
-        .detach();
     }
 
     fn mount_shared(&mut self, id: String, preview: bool, cx: &mut Context<Self>) {
@@ -2017,14 +1841,12 @@ impl ApplicationView {
                     "templates" => Route::Templates,
                     "automations" => Route::Automations,
                     "calendar" => Route::Calendar,
-                    "changelog" => return this.leave_product_to(Route::Changelog, true, cx),
                     _ => Route::settings(event.0),
                 };
                 this.leave_product(route, cx);
             }),
         ];
         self.product = Some(product);
-        self.sync_product_window_hidden(cx);
         cx.notify();
     }
 
@@ -2046,10 +1868,6 @@ impl ApplicationView {
     }
 
     fn leave_product(&mut self, route: Route, cx: &mut Context<Self>) {
-        self.leave_product_to(route, false, cx)
-    }
-
-    fn leave_product_to(&mut self, route: Route, new_slot: bool, cx: &mut Context<Self>) {
         if self
             .product
             .as_ref()
@@ -2060,9 +1878,8 @@ impl ApplicationView {
         self.pending_product = None;
         self.product = None;
         self.product_subscriptions.clear();
-        self.workspace.update(cx, |workspace, cx| {
-            workspace.open_route(route, new_slot, cx)
-        });
+        self.workspace
+            .update(cx, |workspace, cx| workspace.open_route(route, false, cx));
         let view = cx.entity().downgrade();
         cx.defer(move |cx| {
             let _ = view.update(cx, |this, cx| {

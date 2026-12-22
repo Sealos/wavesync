@@ -425,7 +425,6 @@ impl ApplicationView {
         match crate::platform::windows::hide_main(window, cx) {
             Ok(()) => {
                 self.main_window_active = false;
-                self.sync_product_window_hidden(cx);
                 super::lock::main_hidden(cx);
                 self.sync_floating_bar(cx);
             }
@@ -552,13 +551,11 @@ impl ApplicationView {
                     })
                     .detach();
             }
-            TrayAction::CheckUpdate => self.check_for_updates(cx),
             TrayAction::Hide => {
                 self.main_window_hidden(cx);
                 match crate::platform::windows::hide_main(window, cx) {
                     Ok(()) => {
                         self.main_window_active = false;
-                        self.sync_product_window_hidden(cx);
                         super::lock::main_hidden(cx);
                         self.sync_floating_bar(cx);
                     }
@@ -808,61 +805,6 @@ impl ApplicationView {
                 cx.background_executor().timer(UPDATE_CHECK_INTERVAL).await;
             }
         }));
-    }
-
-    pub(super) fn check_for_updates(&mut self, cx: &mut Context<Self>) {
-        match self.lifecycle.update {
-            UpdateMenu::Downloading(..) => return,
-            UpdateMenu::RestartToApply(_) => return self.apply_update(true, cx),
-            _ if self.lifecycle.checking || self.closing => return,
-            _ => {}
-        }
-        let updater = match updater() {
-            Ok(updater) => updater,
-            Err(error) => {
-                return notify(
-                    "Update Check Failed",
-                    format!("Failed to check for updates: {error}"),
-                    cx,
-                );
-            }
-        };
-        let check = self.check_feed(updater, cx);
-        let check_title = crate::i18n::t("Check for Updates", cx);
-        let download = crate::i18n::t("Download", cx);
-        cx.spawn(async move |this, cx| {
-            let version = match check.await {
-                Ok(Some(version)) => version,
-                Ok(None) => {
-                    alert(
-                        check_title,
-                        "There are currently no updates available.",
-                        None,
-                    )
-                    .await;
-                    return;
-                }
-                Err(error) => {
-                    alert(
-                        "Update Check Failed",
-                        &format!("Failed to check for updates: {error}"),
-                        None,
-                    )
-                    .await;
-                    return;
-                }
-            };
-            let accepted = alert(
-                "Update Available",
-                &format!("Update v{version} is available!"),
-                Some((download, "Later")),
-            )
-            .await;
-            if accepted {
-                let _ = this.update(cx, |this, cx| this.download_update(true, cx));
-            }
-        })
-        .detach();
     }
 
     pub(super) fn download_update(&mut self, from_tray: bool, cx: &mut Context<Self>) {
@@ -3129,9 +3071,7 @@ mod tests {
     }
 
     #[gpui::test]
-    fn an_update_launch_offers_whats_new_without_opening_it_and_settings_restart_installs(
-        cx: &mut gpui::TestAppContext,
-    ) {
+    fn restarting_from_settings_installs_the_ready_update(cx: &mut gpui::TestAppContext) {
         let _quit_guard = QUIT_TEST_LOCK
             .lock()
             .unwrap_or_else(|error| error.into_inner());
@@ -3153,14 +3093,12 @@ mod tests {
         futures::executor::block_on(
             runtime
                 .submit(|services| async move {
-                    sqlx::query(
-                        "INSERT INTO app_settings (id, value_json) VALUES (?, 'false'), ('gpui_last_seen_version', '\"0.0.1\"')",
-                    )
-                    .bind(crate::product::onboarding::NEEDED_KEY)
-                    .execute(services.db.pool())
-                    .await
-                    .map(|_| ())
-                    .map_err(|error| ServiceError::Failed(error.to_string().into()))
+                    sqlx::query("INSERT INTO app_settings (id, value_json) VALUES (?, 'false')")
+                        .bind(crate::product::onboarding::NEEDED_KEY)
+                        .execute(services.db.pool())
+                        .await
+                        .map(|_| ())
+                        .map_err(|error| ServiceError::Failed(error.to_string().into()))
                 })
                 .unwrap()
                 .receive(),
@@ -3182,23 +3120,6 @@ mod tests {
             )
         });
         let app = window.update(cx, |_, _, cx| cx.entity()).unwrap();
-
-        wait_until(cx, |cx| {
-            cx.executor().advance_clock(Duration::from_millis(5));
-            cx.read(|cx| app.read(cx).notifications.updated.is_some())
-        });
-        cx.read(|cx| {
-            let app = app.read(cx);
-            assert_eq!(
-                app.notifications.updated,
-                Some(crate::workspace::changelog::current_version())
-            );
-            assert_ne!(
-                app.workspace.read(cx).current_route(),
-                crate::workspace::navigation::Route::Changelog,
-                "What's new waits for the notice's link"
-            );
-        });
 
         cx.update(|cx| app.update(cx, |app, cx| app.show_ready_update("9.9.9", cx)));
         cx.run_until_parked();
@@ -3227,21 +3148,6 @@ mod tests {
         );
         wait_until(cx, |cx| {
             cx.read(|cx| crate::application::toasts::is_showing(&failed, cx))
-        });
-
-        cx.update(|cx| {
-            app.update(cx, |app, cx| {
-                crate::application::release_notes::open_whats_new(app, cx)
-            })
-        });
-        cx.read(|cx| {
-            let app = app.read(cx);
-            assert!(app.product.is_none(), "What's new leaves Settings");
-            assert_eq!(
-                app.workspace.read(cx).current_route(),
-                crate::workspace::navigation::Route::Changelog
-            );
-            assert_eq!(app.notifications.updated, None);
         });
 
         let main_window: gpui::AnyWindowHandle = window.into();
@@ -3854,100 +3760,6 @@ mod tests {
                 assert_eq!(
                     app.read(cx).workspace.read(cx).current_route(),
                     crate::workspace::navigation::Route::Calendar
-                );
-            });
-            let _ = cx
-                .update(|cx| cx.update_window(main_window, |_, window, _| window.remove_window()));
-            let _ = futures::executor::block_on(runtime.shutdown());
-        }
-
-        {
-            let _quit_guard = QUIT_TEST_LOCK
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            let (_profile, runtime, window, app) = start_app(cx);
-            let main_window: gpui::AnyWindowHandle = window.into();
-            cx.update(|cx| {
-                app.update(cx, |app, cx| {
-                    assert!(!app.native_ready());
-                    app.workspace.update(cx, |workspace, cx| {
-                        workspace.open_route(
-                            crate::workspace::navigation::Route::settings("ai"),
-                            false,
-                            cx,
-                        );
-                    });
-                });
-            });
-            cx.read(|cx| {
-                assert!(app.read(cx).pending_product.is_some());
-            });
-            cx.update(|cx| {
-                app.update(cx, |app, cx| {
-                    crate::application::release_notes::open_changelog_route(app, cx);
-                });
-            });
-            cx.read(|cx| {
-                let app = app.read(cx);
-                assert_eq!(
-                    app.workspace.read(cx).current_route(),
-                    crate::workspace::navigation::Route::Changelog
-                );
-                assert!(app.pending_product.is_some());
-            });
-            wait_until(cx, |cx| {
-                cx.executor().advance_clock(Duration::from_millis(5));
-                cx.read(|cx| {
-                    let app = app.read(cx);
-                    app.native_ready() && app.product.is_some()
-                })
-            });
-            cx.read(|cx| {
-                let app = app.read(cx);
-                let product = app.product.as_ref().unwrap().read(cx);
-                assert_eq!(product.active_section(), "transcription");
-            });
-            let _ = cx
-                .update(|cx| cx.update_window(main_window, |_, window, _| window.remove_window()));
-            let _ = futures::executor::block_on(runtime.shutdown());
-        }
-
-        {
-            let _quit_guard = QUIT_TEST_LOCK
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            let (_profile, runtime, window, app) = start_app(cx);
-            let main_window: gpui::AnyWindowHandle = window.into();
-            cx.update(|cx| {
-                app.update(cx, |app, cx| {
-                    assert!(!app.native_ready());
-                    app.workspace.update(cx, |workspace, cx| {
-                        workspace.open_route(
-                            crate::workspace::navigation::Route::settings("ai"),
-                            false,
-                            cx,
-                        );
-                    });
-                });
-            });
-            cx.read(|cx| {
-                assert!(app.read(cx).pending_product.is_some());
-            });
-            cx.update(|cx| {
-                app.update(cx, |app, cx| {
-                    crate::application::release_notes::open_whats_new(app, cx);
-                });
-            });
-            wait_until(cx, |cx| {
-                cx.executor().advance_clock(Duration::from_millis(5));
-                cx.read(|cx| app.read(cx).native_ready())
-            });
-            cx.read(|cx| {
-                let app = app.read(cx);
-                assert!(app.product.is_none() && app.pending_product.is_none());
-                assert_eq!(
-                    app.workspace.read(cx).current_route(),
-                    crate::workspace::navigation::Route::Changelog
                 );
             });
             let _ = cx

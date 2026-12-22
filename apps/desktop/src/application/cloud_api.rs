@@ -42,7 +42,6 @@ pub(super) fn start(native: &NativeServices, cx: &mut Context<ApplicationView>) 
     let runtime = native.local.runtime.clone();
     cx.set_global(Developers {
         runtime: runtime.clone(),
-        tools: native.local.developers.clone(),
     });
     let Some(cloud) = native.cloud.service.clone() else {
         return;

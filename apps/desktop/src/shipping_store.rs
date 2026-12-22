@@ -9,8 +9,6 @@ pub const ONBOARDING_NEEDED: &str = "OnboardingNeeded2";
 pub const PINNED_TABS: &str = "PinnedTabs";
 pub const RECENTLY_OPENED_SESSIONS: &str = "RecentlyOpenedSessions";
 pub const DISMISSED_TOASTS: &str = "DismissedToasts";
-pub const UPDATER: &str = "updater2";
-pub const LAST_SEEN_VERSION: &str = "LastSeenVersion";
 pub const TRAY: &str = "tray";
 pub const SHOW_EVENTS_IN_MENU_BAR: &str = "show_events_in_menu_bar";
 
