@@ -348,7 +348,7 @@ pub fn run(
             return Err(failure("Automation exceeds 32 steps"));
         }
         let record = |event: RunEvent| {
-            Ledger(workflow_id.clone()).submit(&database, session.clone(), event)
+            Ledger::Workflow(workflow_id.clone()).submit(&database, session.clone(), event)
         };
         let mut results = Vec::new();
         let quitting = || database.shutdown_requested.is_cancelled();
@@ -414,7 +414,10 @@ fn transition(ids: &mut Vec<Value>, session: &SessionId, event: &RunEvent) -> Op
     Some(true)
 }
 
-struct Ledger(Arc<str>);
+enum Ledger {
+    Workflow(Arc<str>),
+    Starter(&'static str),
+}
 
 impl Ledger {
     fn submit(
@@ -430,15 +433,39 @@ impl Ledger {
     }
 
     async fn apply(self, executor: &DbExecutor, session: SessionId, event: RunEvent) -> Result<()> {
-        let Self(id) = self;
+        let key = match &self {
+            Self::Workflow(_) => "automation_workflows",
+            Self::Starter(key) => key,
+        };
         let rows = executor
             .execute(
-                "SELECT value_json FROM app_settings WHERE id='automation_workflows'".into(),
-                vec![],
+                "SELECT value_json FROM app_settings WHERE id=?".into(),
+                vec![json!(key)],
             )
             .await
             .map_err(failure)?;
         let raw = rows.first().and_then(|row| row["value_json"].as_str());
+        let id = match self {
+            Self::Workflow(id) => id,
+            Self::Starter(key) => {
+                let stored = raw.and_then(|raw| serde_json::from_str(raw).ok());
+                let mut ids = nested(stored.unwrap_or_default())
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                return match transition(&mut ids, &session, &event) {
+                    None => Err(failure("This automation already ran for the note")),
+                    Some(false) => Ok(()),
+                    Some(true) => {
+                        super::automations::set_settings(
+                            executor,
+                            vec![(key, json!(Value::Array(ids).to_string()))],
+                        )
+                        .await
+                    }
+                };
+            }
+        };
         let raw = raw.ok_or(ServiceError::Conflict)?;
         let mut workflows = decode_json_text(raw)?;
         let workflow = workflows
@@ -481,7 +508,7 @@ pub fn allow_retry(
 ) -> Result<Reply<()>> {
     runtime.submit(move |services| async move {
         let _guard = RunGuard::acquire(&workflow_id, &session)?;
-        Ledger(workflow_id)
+        Ledger::Workflow(workflow_id)
             .apply(&services.executor, session, RunEvent::Release)
             .await
     })

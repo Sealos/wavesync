@@ -44,7 +44,9 @@ use crate::{
         playback::{self, Playback},
         recovery, retention,
     },
-    product::{OpenContact, OpenWorkspaceSection, ProductPane},
+    product::{
+        OpenContact, OpenWorkspaceSection, ProductPane, cloud::auth::SecureAuthProvider,
+    },
     runtime_bridge,
     ui::theme::theme,
     workspace::{NoteEvent, WorkspaceAction, WorkspaceView, navigation::Route, pins},

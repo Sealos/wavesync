@@ -2,14 +2,14 @@ use gpui::{
     AnyElement, App, Context, FontWeight, MouseButton, SharedString, Window, div, prelude::*, px,
 };
 
-use super::{MenuAction, NoteEvent, NoteView, Route, Theme, folder_label, icon};
+use super::{MenuAction, NoteEvent, NoteView, Route, Theme, icon};
 use crate::{
     i18n,
     ui::{
         a11y::Accessible,
         theme::{system_font, theme},
     },
-    workspace::facehash,
+    workspace::{facehash, timeline::folder_label},
 };
 
 impl NoteView {
