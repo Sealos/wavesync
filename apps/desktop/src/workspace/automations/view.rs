@@ -5,44 +5,28 @@ use desktop_runtime::{CancellationToken, Reply, RuntimeHandle};
 use gpui::{
     AnyElement, Context, Div, ElementId, Entity, EventEmitter, FocusHandle, Focusable, FontWeight,
     Hsla, KeyDownEvent, MouseButton, Pixels, Point, Render, SharedString, Stateful, Subscription,
-    Transformation, Window, anchored, deferred, div, img, percentage, prelude::*, px, rgb, svg,
+    Transformation, Window, anchored, deferred, div, percentage, prelude::*, px, rgb, svg,
 };
 
 use super::{
-    BRIEF_LEAD_OPTIONS, CRM_PROVIDERS, MarkdownOptions, SELECTABLE_CRM_PROVIDERS, STARTERS,
-    Settings, StarterCommand, StarterId, Step, StepKind, StepType, Target, Trigger, Workflow,
-    assets, encode_brief_config,
+    BRIEF_LEAD_OPTIONS, MarkdownOptions, STARTERS, Settings, StarterCommand, StarterId, Step,
+    StepKind, StepType, Trigger, Workflow, assets, encode_brief_config,
 };
 use crate::ui::a11y::Accessible;
 use crate::{
-    contracts::ProductRoute,
-    product::{
-        account,
-        cloud::resources::ResourceKind,
-        sharing::{
-            resource_dialog::{ResourceDialogEvent, ResourceShareDialog},
-            shared_library::SharedLibrary,
-        },
-    },
+    product::{cloud::resources::ResourceKind, sharing::shared_library::SharedLibrary},
     ui::{
         components::floating,
         input::{InputEvent, TextInput},
         theme::{Theme, is_dark, radius, theme},
     },
-    workspace::{
-        automation_runner::{AutomationClient, Choice, Connection, TargetList},
-        catalog_icons,
-        navigation::Route,
-        resource_list as list,
-    },
+    workspace::{catalog_icons, resource_list as list},
 };
 
 const STARTER_MENU: &str = "starter";
 
 pub enum AutomationsEvent {
     Back,
-    Product(ProductRoute),
-    Navigate(Route),
 }
 
 impl EventEmitter<AutomationsEvent> for AutomationsView {}
@@ -60,16 +44,7 @@ enum Menu {
     Trigger,
     AddStep,
     StepType(Arc<str>),
-    DriveFormat(Arc<str>),
-    Targets(Arc<str>),
     BriefLead(Arc<str>),
-    BriefCrm(Arc<str>),
-}
-
-enum Load<T> {
-    Loading,
-    Ready(T),
-    Failed,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -88,14 +63,7 @@ pub struct AutomationsView {
     context: Option<(Point<Pixels>, Selection)>,
     show_preview: bool,
     pending: bool,
-    client: Option<AutomationClient>,
-    signed_in: bool,
-    connections: Option<Load<Vec<Connection>>>,
-    opening: bool,
-    targets: HashMap<TargetList, Load<Vec<Choice>>>,
-    notion_queries: HashMap<Arc<str>, (Entity<TextInput>, Subscription)>,
     filenames: HashMap<Arc<str>, (Entity<TextInput>, Subscription)>,
-    sharing: Option<(Entity<ResourceShareDialog>, Subscription)>,
     shared_library: Entity<SharedLibrary>,
     cancel: CancellationToken,
     focus: FocusHandle,
@@ -118,13 +86,6 @@ impl AutomationsView {
                 input.set_placeholder(search_placeholder);
                 cx.notify();
             });
-            let notion_placeholder = crate::i18n::t("Search pages shared with Wavesync…", cx);
-            for (input, _) in this.notion_queries.values() {
-                input.update(cx, |input, cx| {
-                    input.set_placeholder(notion_placeholder);
-                    cx.notify();
-                });
-            }
             cx.notify();
         });
         let shared_library = cx.new(|cx| {
@@ -145,42 +106,12 @@ impl AutomationsView {
             context: None,
             show_preview: false,
             pending: false,
-            client: None,
-            signed_in: false,
-            connections: None,
-            opening: false,
-            targets: HashMap::new(),
-            notion_queries: HashMap::new(),
             filenames: HashMap::new(),
-            sharing: None,
             shared_library,
             cancel: CancellationToken::new(),
             focus: cx.focus_handle(),
             _subscriptions: vec![subscription, locale_subscription],
         }
-    }
-
-    fn share(&mut self, id: Arc<str>, title: Arc<str>, cx: &mut Context<Self>) {
-        let runtime = self.runtime.clone();
-        let dialog =
-            cx.new(|cx| ResourceShareDialog::new(runtime, ResourceKind::Automation, id, title, cx));
-        let subscription = cx.subscribe(&dialog, |this, _, event, cx| {
-            this.sharing = None;
-            if let ResourceDialogEvent::Navigate(route) = event {
-                cx.emit(AutomationsEvent::Navigate(route.clone()));
-            }
-            cx.notify();
-        });
-        self.sharing = Some((dialog, subscription));
-        cx.notify();
-    }
-
-    pub fn set_client(&mut self, client: Option<AutomationClient>, cx: &mut Context<Self>) {
-        self.signed_in = client.is_some();
-        self.client = client;
-        self.connections = None;
-        self.targets.clear();
-        cx.notify();
     }
 
     pub fn activate(&mut self, cx: &mut Context<Self>) {
@@ -261,10 +192,6 @@ impl AutomationsView {
             self.selection = None;
             self.show_preview = false;
         }
-    }
-
-    fn billing_ready(_: &gpui::App) -> bool {
-        true
     }
 
     fn write<T: 'static>(
@@ -399,10 +326,6 @@ impl AutomationsView {
     }
 
     fn set_enabled(&mut self, workflow: Workflow, enabled: bool, cx: &mut Context<Self>) {
-        if enabled && !account::is_pro(cx) {
-            self.notify_pro(cx);
-            return;
-        }
         let mut workflow = workflow;
         workflow.enabled = enabled;
         self.persist(workflow, cx);
@@ -439,9 +362,9 @@ impl AutomationsView {
         };
         let failure = match &command {
             StarterCommand::SaveDraft => "Could not save the automation draft",
-            StarterCommand::SetTarget(_)
-            | StarterCommand::SetBriefLead(_)
-            | StarterCommand::SetBriefCrm(_) => "Could not save the automation setting",
+            StarterCommand::SetTarget(_) | StarterCommand::SetBriefLead(_) => {
+                "Could not save the automation setting"
+            }
             _ => "Could not update the automation",
         };
         match &command {
@@ -453,19 +376,10 @@ impl AutomationsView {
                     serde_json::Value::String(encoded),
                 );
             }
-            StarterCommand::SetBriefCrm(crm_provider) => {
-                let (current_lead, _) = self.settings.brief_starter_config();
-                let encoded = encode_brief_config(current_lead, crm_provider.as_deref());
-                Arc::make_mut(&mut self.settings).set_setting_value(
-                    "automation_pre_meeting_brief_config",
-                    serde_json::Value::String(encoded),
-                );
-            }
             StarterCommand::SetTarget(target) => {
-                if let Some([_, key, _]) = id.keys() {
-                    Arc::make_mut(&mut self.settings)
-                        .set_setting_value(key, serde_json::Value::String(target.clone()));
-                }
+                let [_, key, _] = id.keys();
+                Arc::make_mut(&mut self.settings)
+                    .set_setting_value(key, serde_json::Value::String(target.clone()));
             }
             _ => {}
         }
@@ -526,135 +440,11 @@ impl AutomationsView {
         .detach();
     }
 
-    fn connect(
-        &mut self,
-        integration: &'static str,
-        connection: Option<Connection>,
-        cx: &mut Context<Self>,
-    ) {
-        if self.opening {
-            return;
-        }
-        let cloud = cx
-            .try_global::<crate::product::sharing::SharingCloud>()
-            .map(|cloud| cloud.0.clone())
-            .filter(|_| self.client.is_some());
-        let Some(cloud) = cloud else {
-            let message = if !self.signed_in {
-                crate::i18n::t("Sign in to continue", cx)
-            } else {
-                crate::i18n::t(crate::product::integrations::SETUP_ERROR, cx)
-            };
-            self.toast(Tone::Error, message, cx);
-            return;
-        };
-        let action = if connection.is_some() {
-            "reconnect"
-        } else {
-            "connect"
-        };
-        let job = cloud.open_integration(
-            integration.into(),
-            action,
-            connection.map(|connection| connection.id.to_string()),
-            None,
-        );
-        self.opening = true;
-        cx.notify();
-        cx.spawn(async move |this, cx| {
-            let result = job.await;
-            let _ = this.update(cx, |this, cx| {
-                this.opening = false;
-                if let Err(error) = result
-                    && !matches!(error, desktop_runtime::ServiceError::Cancelled)
-                {
-                    if crate::product::integrations::is_pro_required(&error) {
-                        this.notify_pro(cx);
-                    } else {
-                        let message = crate::product::integrations::setup_error_message(&error, cx);
-                        this.toast(Tone::Error, message, cx);
-                    }
-                }
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    pub fn refresh_connections(&mut self, cx: &mut Context<Self>) {
-        self.connections = None;
-        cx.notify();
-    }
-
-    fn request_connections(&mut self, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else {
-            return;
-        };
-        if self.connections.is_some() {
-            return;
-        }
-        self.connections = Some(Load::Loading);
-        let reply = self
-            .runtime
-            .submit(move |_| async move { client.connections().await });
-        cx.spawn(async move |this, cx| {
-            let result = async { reply?.receive().await }.await;
-            let _ = this.update(cx, |this, cx| {
-                this.connections = Some(match result {
-                    Ok(connections) => Load::Ready(connections),
-                    Err(_) => Load::Failed,
-                });
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
-    fn request_targets(&mut self, kind: TargetList, cx: &mut Context<Self>) {
-        let Some(client) = self.client.clone() else {
-            return;
-        };
-        if self.targets.contains_key(&kind) {
-            return;
-        }
-        self.targets.insert(kind.clone(), Load::Loading);
-        let request = kind.clone();
-        let reply = self
-            .runtime
-            .submit(move |_| async move { client.targets(request).await });
-        cx.spawn(async move |this, cx| {
-            let result = async { reply?.receive().await }.await;
-            let _ = this.update(cx, |this, cx| {
-                this.targets.insert(
-                    kind,
-                    match result {
-                        Ok(choices) => Load::Ready(choices),
-                        Err(_) => Load::Failed,
-                    },
-                );
-                cx.notify();
-            });
-        })
-        .detach();
-    }
-
     fn toast(&mut self, tone: Tone, message: impl Into<SharedString>, cx: &mut Context<Self>) {
         match tone {
             Tone::Success => crate::application::toasts::success(message, cx),
             Tone::Error => crate::application::toasts::error(message, cx),
         }
-    }
-
-    fn notify_pro(&mut self, cx: &mut Context<Self>) {
-        let view = cx.entity().downgrade();
-        crate::product::account::plan_required_toast(
-            move |_, cx| {
-                let _ = view.update(cx, |_, cx| {
-                    cx.emit(AutomationsEvent::Product(ProductRoute::Billing))
-                });
-            },
-            cx,
-        );
     }
 
     fn filename_input(
@@ -695,50 +485,6 @@ impl AutomationsView {
         input
     }
 
-    fn notion_input(&mut self, key: &Arc<str>, cx: &mut Context<Self>) -> Entity<TextInput> {
-        if let Some((input, _)) = self.notion_queries.get(key) {
-            return input.clone();
-        }
-        let input = cx.new(|cx| {
-            TextInput::new(crate::i18n::t("Search pages shared with Wavesync…", cx), cx).inline()
-        });
-        let subscription = cx.subscribe(&input, |this, _, event, cx| {
-            if matches!(event, InputEvent::Submitted) {
-                cx.notify();
-                this.search_notion(cx);
-            }
-        });
-        self.notion_queries
-            .insert(key.clone(), (input.clone(), subscription));
-        input
-    }
-
-    fn search_notion(&mut self, cx: &mut Context<Self>) {
-        let Some(Load::Ready(connections)) = &self.connections else {
-            return;
-        };
-        let Some(connection) = connections
-            .iter()
-            .find(|connection| connection.integration.as_ref() == "notion")
-            .map(|connection| connection.id.clone())
-        else {
-            return;
-        };
-        let queries = self
-            .notion_queries
-            .values()
-            .map(|(input, _)| input.read(cx).buffer.text.trim().to_owned())
-            .collect::<Vec<_>>();
-        for query in queries {
-            let kind = TargetList::Notion(
-                connection.clone(),
-                (!query.is_empty()).then(|| query.into()),
-            );
-            self.targets.remove(&kind);
-            self.request_targets(kind, cx);
-        }
-    }
-
     fn visible_items(&self, search: &str, cx: &gpui::App) -> Vec<Selection> {
         let query = search.trim().to_lowercase();
         let matches = |text: &str| query.is_empty() || text.to_lowercase().contains(&query);
@@ -761,9 +507,7 @@ impl AutomationsView {
                 self.settings
                     .workflows
                     .iter()
-                    .filter(|workflow| {
-                        workflow.id.as_ref() != super::DRIVE_STARTER_ID && matches(&workflow.title)
-                    })
+                    .filter(|workflow| matches(&workflow.title))
                     .map(|workflow| Selection::Workflow(workflow.id.clone())),
             )
             .chain(
@@ -1236,11 +980,9 @@ impl AutomationsView {
                 )),
             ),
         };
-        let ready_billing = Self::billing_ready(cx);
-        let pro = account::is_pro(cx);
         let enabled = workflow.enabled;
         let toggle = workflow.clone();
-        let enable_disabled = !ready_billing || self.pending || (pro && !workflow.ready());
+        let enable_disabled = self.pending || !workflow.ready();
         let actions = div()
             .flex()
             .items_center()
@@ -1251,11 +993,11 @@ impl AutomationsView {
                     None,
                     crate::i18n::t("Disable", cx),
                     Variant::Outline,
-                    ready_billing && !self.pending,
+                    !self.pending,
                     colors,
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    if Self::billing_ready(cx) && !this.pending {
+                    if !this.pending {
                         this.set_enabled(toggle.clone(), false, cx)
                     }
                 }))
@@ -1301,7 +1043,6 @@ impl AutomationsView {
     ) -> AnyElement {
         let colors = theme(window);
         let id = workflow.id.clone();
-        let requires_summary = workflow.requires_summary();
         let trigger_open = self.menu == Some(Menu::Trigger);
         let trigger_id = id.clone();
         let trigger_select = div()
@@ -1345,8 +1086,7 @@ impl AutomationsView {
                         selected: workflow.trigger == trigger,
                         enabled: match trigger {
                             Trigger::BeforeMeeting => !has_post_meeting,
-                            Trigger::NoteEnhanced => !has_brief,
-                            Trigger::MeetingCompleted => !requires_summary && !has_brief,
+                            Trigger::NoteEnhanced | Trigger::MeetingCompleted => !has_brief,
                         },
                         on_select: Box::new(cx.listener(move |this, _, _, cx| {
                             this.edit_workflow(&id, |workflow| workflow.trigger = trigger, cx)
@@ -1478,7 +1218,6 @@ impl AutomationsView {
         let open = self.menu == Some(Menu::AddStep);
         let id = workflow.id.clone();
         let before_meeting = workflow.trigger == Trigger::BeforeMeeting;
-        let note_enhanced = workflow.trigger == Trigger::NoteEnhanced;
         let add_step = crate::i18n::t_resolved("Add step", cx);
         div()
             .p_4()
@@ -1561,8 +1300,7 @@ impl AutomationsView {
                                     selected: false,
                                     enabled: match kind {
                                         StepType::PreMeetingBrief => before_meeting,
-                                        StepType::Drive | StepType::CrmUpdate => note_enhanced,
-                                        _ => !before_meeting,
+                                        StepType::Markdown => !before_meeting,
                                     },
                                     on_select: Box::new(cx.listener(move |this, _, _, cx| {
                                         this.edit_workflow(
@@ -1591,7 +1329,6 @@ impl AutomationsView {
         let (workflow_id, step_id) = (workflow.id.clone(), step.id().clone());
         let open = self.menu == Some(Menu::StepType(step_id.clone()));
         let before_meeting = workflow.trigger == Trigger::BeforeMeeting;
-        let note_enhanced = workflow.trigger == Trigger::NoteEnhanced;
         let kind_select = div()
             .relative()
             .w_full()
@@ -1624,8 +1361,7 @@ impl AutomationsView {
                             selected: step.kind() == kind,
                             enabled: match kind {
                                 StepType::PreMeetingBrief => before_meeting,
-                                StepType::Drive | StepType::CrmUpdate => note_enhanced,
-                                _ => !before_meeting,
+                                StepType::Markdown => !before_meeting,
                             },
                             on_select: Box::new(cx.listener(move |this, _, _, cx| {
                                 this.filenames.remove(&step_id);
@@ -1659,18 +1395,9 @@ impl AutomationsView {
         let workflow_id = workflow.map(|workflow| workflow.id.clone());
         let step_id = step.id().clone();
         match step {
-            Step::Brief {
-                lead_minutes,
-                crm_provider,
-                ..
-            } => self.brief_config(
-                *lead_minutes,
-                crm_provider.as_deref(),
-                workflow_id,
-                step_id,
-                window,
-                cx,
-            ),
+            Step::Brief { lead_minutes, .. } => {
+                self.brief_config(*lead_minutes, workflow_id, step_id, window, cx)
+            }
             Step::Markdown {
                 directory, options, ..
             } => {
@@ -1696,21 +1423,6 @@ impl AutomationsView {
                     ))
                     .into_any_element()
             }
-            Step::Target {
-                kind: StepType::CrmUpdate,
-                target,
-                ..
-            } => self.crm_update_config(target.as_ref(), workflow_id, step_id, window, cx),
-            Step::Target { kind, target, .. } => {
-                self.target_config(*kind, target.as_ref(), workflow_id, step_id, window, cx)
-            }
-            Step::Drive { .. } => match workflow {
-                Some(workflow) => {
-                    let workflow = workflow.clone();
-                    self.drive_config(&workflow, false, step, window, cx)
-                }
-                None => div().into_any_element(),
-            },
         }
     }
 
@@ -1918,57 +1630,9 @@ impl AutomationsView {
             .into_any_element()
     }
 
-    fn gate(
-        &mut self,
-        integration: &'static str,
-        name: &'static str,
-        cx: &mut Context<Self>,
-        colors: Theme,
-    ) -> Result<Connection, AnyElement> {
-        self.request_connections(cx);
-        let connection = match &self.connections {
-            Some(Load::Loading) => {
-                return Err(div()
-                    .text_xs()
-                    .line_height(px(16.))
-                    .text_color(colors.muted_foreground)
-                    .child(crate::i18n::t("Checking connection…", cx))
-                    .into_any_element());
-            }
-            Some(Load::Ready(connections)) => connections
-                .iter()
-                .find(|connection| connection.integration.as_ref() == integration)
-                .cloned(),
-            Some(Load::Failed) | None => None,
-        };
-        match connection {
-            Some(connection) if !connection.reconnect => Ok(connection),
-            connection => {
-                let label = if connection.is_some() {
-                    format!("Reconnect {name}")
-                } else {
-                    crate::i18n::tf("Connect {0}", &[("0", name)], cx)
-                };
-                Err(button(
-                    ElementId::Name(format!("connect-{integration}").into()),
-                    None,
-                    label,
-                    Variant::Outline,
-                    !self.opening,
-                    colors,
-                )
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.connect(integration, connection.clone(), cx)
-                }))
-                .into_any_element())
-            }
-        }
-    }
-
     fn brief_config(
         &mut self,
         lead_minutes: u32,
-        crm_provider: Option<&str>,
         workflow: Option<Arc<str>>,
         step: Arc<str>,
         window: &mut Window,
@@ -1979,10 +1643,7 @@ impl AutomationsView {
             .as_ref()
             .map_or_else(|| STARTER_MENU.into(), |_| step.clone());
         let lead_open = self.menu == Some(Menu::BriefLead(menu_key.clone()));
-        let crm_open = self.menu == Some(Menu::BriefCrm(menu_key.clone()));
-        let apply_lead = Arc::new({
-            let workflow = workflow.clone();
-            let step = step.clone();
+        let apply_lead = Arc::new(
             move |this: &mut Self, next_lead: u32, cx: &mut Context<Self>| match &workflow {
                 Some(workflow) => this.edit_step(
                     workflow,
@@ -1999,41 +1660,8 @@ impl AutomationsView {
                     StarterCommand::SetBriefLead(next_lead),
                     cx,
                 ),
-            }
-        });
-        let apply_crm = Arc::new({
-            let workflow = workflow.clone();
-            let step = step.clone();
-            move |this: &mut Self, next_crm: Option<String>, cx: &mut Context<Self>| match &workflow
-            {
-                Some(workflow) => this.edit_step(
-                    workflow,
-                    &step,
-                    |step| {
-                        if let Step::Brief { crm_provider, .. } = step {
-                            *crm_provider = next_crm;
-                        }
-                    },
-                    cx,
-                ),
-                None => this.starter(
-                    StarterId::PreMeetingBrief,
-                    StarterCommand::SetBriefCrm(next_crm),
-                    cx,
-                ),
-            }
-        });
-        let current_crm = crm_provider.map(str::to_owned);
-        let auto_crm_label = crate::i18n::t_shared("Connected CRMs (auto)", cx);
-        let past_notes_label = crate::i18n::t_shared("Past notes only", cx);
-        let crm_label: SharedString = match current_crm.as_deref() {
-            Some("none") => past_notes_label.clone(),
-            Some(id) => CRM_PROVIDERS
-                .iter()
-                .find(|(k, _)| *k == id)
-                .map_or_else(|| auto_crm_label.clone(), |(_, name)| (*name).into()),
-            None => auto_crm_label.clone(),
-        };
+            },
+        );
         let lead_label: SharedString = crate::i18n::tf(
             "{0} minutes before start",
             &[("0", &lead_minutes.to_string())],
@@ -2041,7 +1669,6 @@ impl AutomationsView {
         )
         .into();
         let when_label = crate::i18n::t("When to generate", cx);
-        let crm_context_label = crate::i18n::t("CRM context", cx);
 
         let lead_select = div()
             .relative()
@@ -2088,766 +1715,7 @@ impl AutomationsView {
             })
             .into_any_element();
 
-        let crm_select = div()
-            .relative()
-            .w(px(208.))
-            .child(
-                select_trigger(
-                    ElementId::Name(format!("brief-crm-{menu_key}").into()),
-                    crm_label.clone(),
-                    current_crm.as_deref() == Some("none"),
-                    true,
-                    colors,
-                )
-                .aria_label(crm_context_label)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener({
-                        let menu_key = menu_key.clone();
-                        move |this, _, _, cx| this.toggle(Menu::BriefCrm(menu_key.clone()), cx)
-                    }),
-                ),
-            )
-            .when(crm_open, |view| {
-                let mut options = vec![
-                    SelectOption {
-                        key: "auto".into(),
-                        label: auto_crm_label.clone(),
-                        selected: current_crm.is_none(),
-                        enabled: true,
-                        on_select: Box::new(cx.listener({
-                            let apply_crm = apply_crm.clone();
-                            move |this, _, _, cx| apply_crm(this, None, cx)
-                        })),
-                    },
-                    SelectOption {
-                        key: "none".into(),
-                        label: past_notes_label.clone(),
-                        selected: current_crm.as_deref() == Some("none"),
-                        enabled: true,
-                        on_select: Box::new(cx.listener({
-                            let apply_crm = apply_crm.clone();
-                            move |this, _, _, cx| apply_crm(this, Some("none".to_owned()), cx)
-                        })),
-                    },
-                ];
-                for (id, name) in SELECTABLE_CRM_PROVIDERS {
-                    let apply_crm = apply_crm.clone();
-                    options.push(SelectOption {
-                        key: id.into(),
-                        label: name.into(),
-                        selected: current_crm.as_deref() == Some(id),
-                        enabled: true,
-                        on_select: Box::new(cx.listener(move |this, _, _, cx| {
-                            apply_crm(this, Some(id.to_owned()), cx)
-                        })),
-                    });
-                }
-                view.child(select_menu(options, Some(208.), colors))
-            })
-            .into_any_element();
-
-        let crm_gate = current_crm.as_deref().and_then(|provider_id| {
-            CRM_PROVIDERS
-                .iter()
-                .find(|(id, _)| *id == provider_id)
-                .map(|(id, name)| match self.gate(id, name, cx, colors) {
-                    Err(btn) => btn,
-                    Ok(connection) => button(
-                        ElementId::Name(format!("reconnect-{id}").into()),
-                        None,
-                        crate::i18n::tf("Reconnect {0}", &[("0", name)], cx),
-                        Variant::Link,
-                        !self.opening,
-                        colors,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.connect(id, Some(connection.clone()), cx)
-                    }))
-                    .into_any_element(),
-                })
-        });
-
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(config_row(
-                when_label,
-                lead_label,
-                Some(lead_select),
-                colors,
-            ))
-            .child(config_row(
-                crm_context_label,
-                crm_label,
-                Some(crm_select),
-                colors,
-            ))
-            .when_some(crm_gate, |view, gate| {
-                view.child(div().flex().justify_end().child(gate))
-            })
-            .into_any_element()
-    }
-
-    fn crm_update_config(
-        &mut self,
-        selected: Option<&Target>,
-        workflow: Option<Arc<str>>,
-        step: Arc<str>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let colors = theme(window);
-        let menu_key: Arc<str> = workflow
-            .as_ref()
-            .map_or_else(|| STARTER_MENU.into(), |_| step.clone());
-        let open = self.menu == Some(Menu::Targets(menu_key.clone()));
-        let valid_selected = selected.filter(|target| {
-            CRM_PROVIDERS
-                .iter()
-                .any(|(id, _)| *id == target.id.as_ref())
-        });
-        let value: SharedString = valid_selected
-            .map(|target| target.name.clone().into())
-            .unwrap_or_else(|| crate::i18n::t_shared("No CRM selected yet.", cx));
-        let choose_crm = crate::i18n::t("Choose a CRM", cx);
-        let apply = Arc::new({
-            let workflow = workflow.clone();
-            let step = step.clone();
-            move |this: &mut Self, target: Target, cx: &mut Context<Self>| match &workflow {
-                Some(workflow) => this.edit_step(
-                    workflow,
-                    &step,
-                    |step| {
-                        if let Step::Target {
-                            target: current, ..
-                        } = step
-                        {
-                            *current = Some(target);
-                        }
-                    },
-                    cx,
-                ),
-                None => {
-                    let stored =
-                        serde_json::json!({"id": target.id, "name": target.name}).to_string();
-                    this.starter(StarterId::CrmUpdate, StarterCommand::SetTarget(stored), cx)
-                }
-            }
-        });
-        let picker = div()
-            .relative()
-            .w(px(208.))
-            .child(
-                select_trigger(
-                    ElementId::Name(format!("targets-{menu_key}").into()),
-                    valid_selected
-                        .map(|target| SharedString::from(target.name.to_string()))
-                        .unwrap_or_else(|| choose_crm.into()),
-                    valid_selected.is_none(),
-                    true,
-                    colors,
-                )
-                .aria_label(choose_crm)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener({
-                        let menu_key = menu_key.clone();
-                        move |this, _, _, cx| this.toggle(Menu::Targets(menu_key.clone()), cx)
-                    }),
-                ),
-            )
-            .when(open, |view| {
-                let options = SELECTABLE_CRM_PROVIDERS
-                    .into_iter()
-                    .map(|(id, name)| {
-                        let apply = apply.clone();
-                        let target = Target {
-                            id: id.into(),
-                            name: name.into(),
-                        };
-                        SelectOption {
-                            key: id.into(),
-                            label: name.into(),
-                            selected: valid_selected
-                                .is_some_and(|current| current.id.as_ref() == id),
-                            enabled: true,
-                            on_select: Box::new(
-                                cx.listener(move |this, _, _, cx| apply(this, target.clone(), cx)),
-                            ),
-                        }
-                    })
-                    .collect();
-                view.child(select_menu(options, Some(208.), colors))
-            })
-            .into_any_element();
-
-        let gate = valid_selected.and_then(|target| {
-            CRM_PROVIDERS
-                .iter()
-                .find(|(id, _)| *id == target.id.as_ref())
-                .map(|(id, name)| match self.gate(id, name, cx, colors) {
-                    Err(btn) => btn,
-                    Ok(connection) => button(
-                        ElementId::Name(format!("reconnect-{id}").into()),
-                        None,
-                        crate::i18n::tf("Reconnect {0}", &[("0", name)], cx),
-                        Variant::Link,
-                        !self.opening,
-                        colors,
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.connect(id, Some(connection.clone()), cx)
-                    }))
-                    .into_any_element(),
-                })
-        });
-
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(config_row(
-                crate::i18n::t("CRM", cx),
-                value,
-                Some(picker),
-                colors,
-            ))
-            .when_some(gate, |view, gate| {
-                view.child(div().flex().justify_end().child(gate))
-            })
-            .into_any_element()
-    }
-
-    fn target_config(
-        &mut self,
-        kind: StepType,
-        selected: Option<&Target>,
-        workflow: Option<Arc<str>>,
-        step: Arc<str>,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let colors = theme(window);
-        let (title, empty, integration, name) = match kind {
-            StepType::Slack => (
-                crate::i18n::t("Slack channel", cx),
-                crate::i18n::t("No channel selected yet.", cx),
-                "slack",
-                "Slack",
-            ),
-            StepType::Linear => (
-                crate::i18n::t("Linear team", cx),
-                crate::i18n::t("No team selected yet.", cx),
-                "linear",
-                "Linear",
-            ),
-            _ => (
-                crate::i18n::t("Notion page", cx),
-                crate::i18n::t("No page selected yet.", cx),
-                "notion",
-                "Notion",
-            ),
-        };
-        let value: SharedString = match (kind, selected) {
-            (StepType::Slack, Some(target)) => format!("#{}", target.name).into(),
-            (_, Some(target)) => target.name.clone().into(),
-            (_, None) => empty.into(),
-        };
-        let gate = self.gate(integration, name, cx, colors);
-        let menu_key: Arc<str> = workflow
-            .as_ref()
-            .map_or_else(|| STARTER_MENU.into(), |_| step.clone());
-        let apply = {
-            let workflow = workflow.clone();
-            let step = step.clone();
-            move |this: &mut Self, target: Target, cx: &mut Context<Self>| match &workflow {
-                Some(workflow) => this.edit_step(
-                    workflow,
-                    &step,
-                    |step| {
-                        if let Step::Target {
-                            target: current, ..
-                        } = step
-                        {
-                            *current = Some(target);
-                        }
-                    },
-                    cx,
-                ),
-                None => {
-                    let id = match kind {
-                        StepType::Slack => StarterId::SlackRecap,
-                        StepType::Linear => StarterId::LinearActionItems,
-                        _ => StarterId::NotionProjectNotes,
-                    };
-                    let stored =
-                        serde_json::json!({"id": target.id, "name": target.name}).to_string();
-                    this.starter(id, StarterCommand::SetTarget(stored), cx)
-                }
-            }
-        };
-        let control = match gate {
-            Err(element) if kind == StepType::Notion => {
-                return div()
-                    .flex()
-                    .flex_col()
-                    .gap_3()
-                    .child(config_row(title, value, None, colors))
-                    .child(div().flex().flex_col().child(element))
-                    .into_any_element();
-            }
-            Err(element) => element,
-            Ok(connection) if kind == StepType::Notion => {
-                return self.notion_search(
-                    &menu_key,
-                    &connection,
-                    selected,
-                    title,
-                    value,
-                    apply,
-                    colors,
-                    cx,
-                );
-            }
-            Ok(connection) => {
-                let list = match kind {
-                    StepType::Slack => TargetList::Slack,
-                    _ => TargetList::Linear(connection.id.clone()),
-                };
-                self.request_targets(list.clone(), cx);
-                let choices = match self.targets.get(&list) {
-                    Some(Load::Ready(choices)) => Some(choices.clone()),
-                    _ => None,
-                };
-                let loading = matches!(self.targets.get(&list), Some(Load::Loading));
-                let placeholder = crate::i18n::t(
-                    match (kind, loading) {
-                        (StepType::Slack, true) => "Loading channels…",
-                        (StepType::Slack, false) => "Choose a channel",
-                        (_, true) => "Loading teams…",
-                        (_, false) => "Choose a team",
-                    },
-                    cx,
-                );
-                let open = self.menu == Some(Menu::Targets(menu_key.clone()));
-                let label = selected.map(|target| SharedString::from(target.name.to_string()));
-                let apply = Arc::new(apply);
-                div()
-                    .relative()
-                    .w(px(208.))
-                    .child(
-                        select_trigger(
-                            ElementId::Name(format!("targets-{menu_key}").into()),
-                            label.unwrap_or_else(|| placeholder.into()),
-                            selected.is_none(),
-                            !loading,
-                            colors,
-                        )
-                        .aria_label(placeholder)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener({
-                                let menu_key = menu_key.clone();
-                                move |this, _, _, cx| {
-                                    if !loading {
-                                        this.toggle(Menu::Targets(menu_key.clone()), cx);
-                                    }
-                                }
-                            }),
-                        ),
-                    )
-                    .when(open, |view| {
-                        let options = choices
-                            .unwrap_or_default()
-                            .into_iter()
-                            .map(|choice| {
-                                let apply = apply.clone();
-                                let target = Target {
-                                    id: choice.id.clone(),
-                                    name: choice.name.clone(),
-                                };
-                                SelectOption {
-                                    key: choice.id.to_string().into(),
-                                    label: if kind == StepType::Slack && !choice.private {
-                                        format!("# {}", choice.name).into()
-                                    } else {
-                                        choice.name.to_string().into()
-                                    },
-                                    selected: selected
-                                        .is_some_and(|current| current.id == choice.id),
-                                    enabled: true,
-                                    on_select: Box::new(cx.listener(move |this, _, _, cx| {
-                                        apply(this, target.clone(), cx)
-                                    })),
-                                }
-                            })
-                            .collect();
-                        view.child(select_menu(options, Some(208.), colors))
-                    })
-                    .into_any_element()
-            }
-        };
-        config_row(title, value, Some(control), colors)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn notion_search(
-        &mut self,
-        key: &Arc<str>,
-        connection: &Connection,
-        selected: Option<&Target>,
-        title: &'static str,
-        value: SharedString,
-        apply: impl Fn(&mut Self, Target, &mut Context<Self>) + 'static,
-        colors: Theme,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let input = self.notion_input(key, cx);
-        let query = input.read(cx).buffer.text.trim().to_owned();
-        let submitted = self
-            .targets
-            .iter()
-            .find(|(kind, _)| matches!(kind, TargetList::Notion(id, q) if id == &connection.id && q.as_deref().unwrap_or("") == query))
-            .map(|(_, load)| load);
-        let fetching = matches!(submitted, Some(Load::Loading));
-        let pages = match submitted {
-            Some(Load::Ready(pages)) => Some(pages.clone()),
-            _ => None,
-        };
-        let apply = Arc::new(apply);
-        div()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .child(config_row(title, value, None, colors))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .h(px(32.))
-                                    .flex_1()
-                                    .min_w_0()
-                                    .px_3()
-                                    .rounded(radius::FULL)
-                                    .flex()
-                                    .items_center()
-                                    .border_1()
-                                    .border_color(colors.border)
-                                    .bg(colors.accent.opacity(0.5))
-                                    .text_xs()
-                                    .child(input),
-                            )
-                            .child(
-                                button(
-                                    "notion-search",
-                                    Some(if fetching {
-                                        assets::path("LoaderCircleIcon").into()
-                                    } else {
-                                        catalog_icons::path("Search01Icon")
-                                    }),
-                                    crate::i18n::t("Search", cx),
-                                    Variant::Outline,
-                                    !fetching,
-                                    colors,
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| this.search_notion(cx))),
-                            ),
-                    )
-                    .map(|view| match pages {
-                        Some(pages) if !pages.is_empty() => view.child(
-                            div().flex().flex_col().gap_1().children(pages.into_iter().map(|page| {
-                                let apply = apply.clone();
-                                let target = Target {
-                                    id: page.id.clone(),
-                                    name: page.name.clone(),
-                                };
-                                let current = selected.is_some_and(|selected| selected.id == page.id);
-                                div()
-                                    .id(ElementId::Name(format!("notion-{}", page.id).into()))
-                                    .px_3()
-                                    .py(px(6.))
-                                    .rounded(radius::FULL)
-                                    .text_xs()
-                                    .line_height(px(16.))
-                                    .cursor_pointer()
-                                    .map(|row| {
-                                        if current {
-                                            row.bg(colors.accent)
-                                        } else {
-                                            row.hover(|style| style.bg(colors.accent.opacity(0.5)))
-                                        }
-                                    })
-                                    .child(page.name.to_string())
-                                    .on_click(cx.listener(move |this, _, _, cx| apply(this, target.clone(), cx)))
-                            })),
-                        ),
-                        Some(_) => view.child(
-                            div()
-                                .text_xs()
-                                .line_height(px(16.))
-                                .text_color(colors.muted_foreground)
-                                .child(crate::i18n::t(
-                                    "No pages found. Share the page with the Wavesync integration in Notion first.",
-                                    cx,
-                                )),
-                        ),
-                        None => view,
-                    }),
-            )
-            .into_any_element()
-    }
-
-    fn drive_config(
-        &mut self,
-        workflow: &Workflow,
-        starter: bool,
-        step: &Step,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let colors = theme(window);
-        let Step::Drive {
-            google_docs,
-            connection_id,
-            target,
-            ..
-        } = step
-        else {
-            return div().into_any_element();
-        };
-        let key: Arc<str> = if starter {
-            STARTER_MENU.into()
-        } else {
-            step.id().clone()
-        };
-        let open = self.menu == Some(Menu::DriveFormat(key.clone()));
-        let change = {
-            let workflow = (!starter).then(|| workflow.id.clone());
-            let step = step.clone();
-            move |this: &mut Self, google: bool, cx: &mut Context<Self>| {
-                let mut next = step.clone();
-                if let Step::Drive { google_docs, .. } = &mut next {
-                    *google_docs = google;
-                }
-                match &workflow {
-                    Some(workflow) => {
-                        let id = next.id().clone();
-                        this.edit_step(workflow, &id, |step| *step = next, cx)
-                    }
-                    None => this.starter(
-                        StarterId::GoogleDrive,
-                        StarterCommand::ConfigureDrive(next),
-                        cx,
-                    ),
-                }
-            }
-        };
-        let change = Arc::new(change);
-        let file_format = crate::i18n::t("File format", cx);
-        let format = div()
-            .w_full()
-            .flex()
-            .flex_col()
-            .gap_2()
-            .text_sm()
-            .line_height(px(20.))
-            .child(file_format)
-            .child(
-                div()
-                    .relative()
-                    .w_full()
-                    .child(
-                        select_trigger(
-                            ElementId::Name(format!("drive-format-{key}").into()),
-                            crate::i18n::t_shared(
-                                if *google_docs {
-                                    "Google Docs"
-                                } else {
-                                    "Markdown (.md)"
-                                },
-                                cx,
-                            ),
-                            false,
-                            true,
-                            colors,
-                        )
-                        .aria_label(file_format)
-                        .h(px(36.))
-                        .text_sm()
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener({
-                                let key = key.clone();
-                                move |this, _, _, cx| {
-                                    this.toggle(Menu::DriveFormat(key.clone()), cx)
-                                }
-                            }),
-                        ),
-                    )
-                    .when(open, |view| {
-                        let options = [(false, "Markdown (.md)"), (true, "Google Docs")]
-                            .into_iter()
-                            .map(|(google, label)| {
-                                let change = change.clone();
-                                SelectOption {
-                                    key: label.into(),
-                                    label: crate::i18n::t_shared(label, cx),
-                                    selected: *google_docs == google,
-                                    enabled: true,
-                                    on_select: Box::new(
-                                        cx.listener(move |this, _, _, cx| change(this, google, cx)),
-                                    ),
-                                }
-                            })
-                            .collect();
-                        view.child(select_menu(options, None, colors))
-                    }),
-            );
-        let gate = self.gate("google-drive", "Google Drive", cx, colors);
-        let picker = match gate {
-            Err(element) => element,
-            Ok(connection) => div()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap_2()
-                .child(
-                    button(
-                        "drive-folder",
-                        None,
-                        match target {
-                            Some(target) if connection_id.as_str() == connection.id.as_ref() => {
-                                target.name.to_string()
-                            }
-                            _ => crate::i18n::t("Choose Google Drive folder", cx).into(),
-                        },
-                        Variant::Outline,
-                        true,
-                        colors,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.toast(
-                            Tone::Error,
-                            "Choosing a Google Drive folder is not available in this app yet",
-                            cx,
-                        )
-                    })),
-                )
-                .child(
-                    button(
-                        "drive-reconnect",
-                        None,
-                        crate::i18n::t("Reconnect Google Drive", cx),
-                        Variant::Link,
-                        !self.opening,
-                        colors,
-                    )
-                    .on_click({
-                        let connection = connection.clone();
-                        cx.listener(move |this, _, _, cx| {
-                            this.connect("google-drive", Some(connection.clone()), cx)
-                        })
-                    }),
-                )
-                .when(
-                    !connection_id.is_empty() && connection_id.as_str() != connection.id.as_ref(),
-                    |view| {
-                        view.child(
-                            div()
-                                .text_xs()
-                                .line_height(px(16.))
-                                .text_color(colors.destructive)
-                                .child(crate::i18n::t(
-                                    "Your Google account changed. Choose a folder again.",
-                                    cx,
-                                )),
-                        )
-                    },
-                )
-                .into_any_element(),
-        };
-        let result = workflow.drive_result(step).map(|run| {
-            let url = (run.success)
-                .then(|| run.file_id.clone())
-                .flatten()
-                .map(|file| format!("https://drive.google.com/file/d/{file}/view"));
-            div()
-                .mt_2()
-                .flex()
-                .flex_col()
-                .items_start()
-                .gap_2()
-                .text_xs()
-                .map(|view| match url {
-                    Some(url) => view.child(
-                        button(
-                            "drive-open",
-                            None,
-                            crate::i18n::t("Open exported file in Google Drive", cx),
-                            Variant::Link,
-                            true,
-                            colors,
-                        )
-                        .on_click(move |_, _, cx| cx.open_url(&url)),
-                    ),
-                    None => view
-                        .child(div().text_color(colors.destructive).child(
-                            if run.detail.is_empty() {
-                                crate::i18n::t("Google Drive export did not finish.", cx).to_owned()
-                            } else {
-                                run.detail.to_string()
-                            },
-                        ))
-                        .child(button(
-                            "drive-retry",
-                            None,
-                            crate::i18n::t("Retry Google Drive export", cx),
-                            Variant::Outline,
-                            false,
-                            colors,
-                        )),
-                })
-        });
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap_2()
-            .child(format)
-            .when(*google_docs, |view| {
-                view.child(
-                    div()
-                        .text_xs()
-                        .line_height(px(16.))
-                        .text_color(colors.muted_foreground)
-                        .child(crate::i18n::t(
-                            "Updating a note replaces the Google document's content, including edits made in Google Docs. Changing formats keeps previously exported files.",
-                            cx,
-                        )),
-                )
-            })
-            .child(picker)
-            .child(
-                div()
-                    .text_xs()
-                    .line_height(px(16.))
-                    .text_color(colors.muted_foreground)
-                    .child(crate::i18n::t(
-                        "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Wavesync must be open.",
-                        cx,
-                    )),
-            )
-            .children(result)
-            .into_any_element()
+        config_row(when_label, lead_label, Some(lead_select), colors)
     }
 
     fn render_starter(
@@ -2860,10 +1728,8 @@ impl AutomationsView {
         let starter = super::starter(id);
         let enabled = self.settings.starter_enabled(id);
         let ready = self.settings.starter_ready(id);
-        let billing = Self::billing_ready(cx);
-        let pro = account::is_pro(cx);
         let pending = self.pending;
-        let enable_blocked = !billing || pending || (pro && !ready);
+        let enable_blocked = pending || !ready;
         let header = div()
             .px_5()
             .py_4()
@@ -2947,14 +1813,11 @@ impl AutomationsView {
                             Some(assets::path("FloppyDiskIcon").into()),
                             crate::i18n::t("Save draft", cx),
                             Variant::Primary,
-                            billing && !pending,
+                            !pending,
                             colors,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if !Self::billing_ready(cx) || this.pending {
-                            } else if !account::is_pro(cx) {
-                                this.notify_pro(cx);
-                            } else {
+                            if !this.pending {
                                 this.starter(id, StarterCommand::SaveDraft, cx);
                             }
                         })),
@@ -2965,11 +1828,11 @@ impl AutomationsView {
                             None,
                             crate::i18n::t("Disable", cx),
                             Variant::Outline,
-                            billing && !pending,
+                            !pending,
                             colors,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if Self::billing_ready(cx) && !this.pending {
+                            if !this.pending {
                                 this.starter(id, StarterCommand::SetEnabled(false), cx);
                             }
                         }))
@@ -2983,10 +1846,7 @@ impl AutomationsView {
                             colors,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if enable_blocked {
-                            } else if !account::is_pro(cx) {
-                                this.notify_pro(cx);
-                            } else {
+                            if !enable_blocked {
                                 this.starter(id, StarterCommand::SetEnabled(true), cx);
                             }
                         }))
@@ -3080,44 +1940,25 @@ impl AutomationsView {
                 .child(card)
                 .when(index + 1 < count, |view| view.child(arrow(colors)))
         });
-        let config = match id.keys() {
-            None => {
-                let workflow = self.settings.drive_starter();
-                match workflow.steps.first().cloned() {
-                    Some(step) => self.drive_config(&workflow, true, &step, window, cx),
-                    None => div().into_any_element(),
+        let step = match id {
+            StarterId::PreMeetingBrief => {
+                let (lead_minutes, crm_provider) = self.settings.brief_starter_config();
+                Step::Brief {
+                    id: STARTER_MENU.into(),
+                    lead_minutes,
+                    crm_provider,
                 }
             }
-            Some([_, target_key, _]) => {
-                let raw = self.settings.text(target_key).to_owned();
-                let step = match id {
-                    StarterId::PreMeetingBrief => {
-                        let (lead_minutes, crm_provider) = self.settings.brief_starter_config();
-                        Step::Brief {
-                            id: STARTER_MENU.into(),
-                            lead_minutes,
-                            crm_provider,
-                        }
-                    }
-                    StarterId::MarkdownExport => Step::Markdown {
-                        id: STARTER_MENU.into(),
-                        directory: raw,
-                        options: None,
-                    },
-                    _ => Step::Target {
-                        id: STARTER_MENU.into(),
-                        kind: match id {
-                            StarterId::CrmUpdate => StepType::CrmUpdate,
-                            StarterId::SlackRecap => StepType::Slack,
-                            StarterId::LinearActionItems => StepType::Linear,
-                            _ => StepType::Notion,
-                        },
-                        target: Target::parse_stored(&raw),
-                    },
-                };
-                self.render_step_config(None, &step, window, cx)
+            StarterId::MarkdownExport => {
+                let [_, directory, _] = id.keys();
+                Step::Markdown {
+                    id: STARTER_MENU.into(),
+                    directory: self.settings.text(directory).to_owned(),
+                    options: None,
+                }
             }
         };
+        let config = self.render_step_config(None, &step, window, cx);
         let last_run = self.settings.starter_last_run(id);
         let section = div()
             .rounded(radius::XL)
@@ -3238,9 +2079,6 @@ impl Render for AutomationsView {
             .when(current.is_none(), |view| {
                 view.children(crate::platform::windows::title_bar_strip(cx))
             })
-            .when_some(self.sharing.as_ref(), |view, (dialog, _)| {
-                view.child(list::modal(window, dialog.clone().into_any_element()))
-            })
     }
 }
 
@@ -3281,49 +2119,30 @@ fn description_text(text: SharedString, colors: Theme) -> Div {
 }
 
 fn starter_icon(id: StarterId, size: f32, header: bool, colors: Theme) -> AnyElement {
-    let name = match id {
-        StarterId::PreMeetingBrief => {
-            return svg()
-                .path(catalog_icons::path("SparkleIcon"))
-                .size(px(size))
-                .flex_shrink_0()
-                .text_color(colors.primary)
-                .into_any_element();
-        }
-        StarterId::CrmUpdate => {
-            return svg()
-                .path(catalog_icons::path("Briefcase01Icon"))
-                .size(px(size))
-                .flex_shrink_0()
-                .text_color(colors.primary)
-                .into_any_element();
-        }
-        StarterId::GoogleDrive => "google-drive",
-        StarterId::SlackRecap => "slack-icon",
-        StarterId::NotionProjectNotes => "notion-icon",
-        StarterId::LinearActionItems => "linear-icon",
+    match id {
+        StarterId::PreMeetingBrief => svg()
+            .path(catalog_icons::path("SparkleIcon"))
+            .size(px(size))
+            .flex_shrink_0()
+            .text_color(colors.primary)
+            .into_any_element(),
         StarterId::MarkdownExport => {
             let width = if header { size * 208. / 128. } else { size };
-            return svg()
+            svg()
                 .path(assets::path("MarkdownMark"))
                 .w(px(width))
                 .h(px(width * 128. / 208.))
                 .flex_shrink_0()
                 .text_color(colors.foreground)
-                .into_any_element();
+                .into_any_element()
         }
-    };
-    img(SharedString::from(assets::path(name)))
-        .size(px(size))
-        .flex_shrink_0()
-        .into_any_element()
+    }
 }
 
 #[derive(Clone, Copy, PartialEq)]
 enum Variant {
     Primary,
     Outline,
-    Link,
 }
 
 fn button(
@@ -3337,7 +2156,6 @@ fn button(
     let foreground = match variant {
         Variant::Primary => colors.primary_foreground,
         Variant::Outline => colors.foreground,
-        Variant::Link => colors.primary,
     };
     div()
         .id(id)
@@ -3362,7 +2180,6 @@ fn button(
                 .border_color(colors.input)
                 .bg(colors.background)
                 .shadow_xs(),
-            Variant::Link => button,
         })
         .when_some(icon, |button, icon| {
             button.child(
@@ -3381,7 +2198,6 @@ fn button(
                 button.cursor_pointer().hover(move |style| match variant {
                     Variant::Primary => style.bg(colors.primary.opacity(0.9)),
                     Variant::Outline => style.bg(colors.accent),
-                    Variant::Link => style.underline(),
                 })
             }
         })

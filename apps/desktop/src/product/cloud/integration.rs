@@ -77,12 +77,11 @@ impl CloudServices {
         &self,
         identity: &super::auth::Identity,
     ) -> Result<AutomationClient> {
-        let account = identity
+        let bound_account = identity
             .account_id
             .clone()
             .ok_or_else(|| failure("Sign in to run automations"))?;
         let cloud = self.clone();
-        let bound_account = account.clone();
         let token_provider: Arc<dyn Fn() -> BoxFuture<'static, Result<Arc<str>>> + Send + Sync> =
             Arc::new(move || {
                 let cloud = cloud.clone();
@@ -99,7 +98,6 @@ impl CloudServices {
         AutomationClient::with_token_provider(
             self.core.auth.transport.config.api.as_str(),
             token_provider,
-            identity.email.clone().unwrap_or(account),
         )
     }
 

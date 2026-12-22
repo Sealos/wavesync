@@ -17,10 +17,6 @@ const ICONS: &[(&str, &[u8])] = &[
     ("MarkdownMark", include_bytes!("icons/MarkdownMark.svg")),
     ("PlayIcon", include_bytes!("icons/PlayIcon.svg")),
     ("TrashIcon", include_bytes!("icons/TrashIcon.svg")),
-    ("google-drive", include_bytes!("icons/google-drive.svg")),
-    ("linear-icon", include_bytes!("icons/linear-icon.svg")),
-    ("notion-icon", include_bytes!("icons/notion-icon.svg")),
-    ("slack-icon", include_bytes!("icons/slack-icon.svg")),
 ];
 
 pub fn load(path: &str) -> Option<&'static [u8]> {
