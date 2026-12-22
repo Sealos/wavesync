@@ -77,10 +77,10 @@ final class NotificationManagerTests: XCTestCase {
 
   func testActionButtonKeepsTitleWidth() {
     let button = CompactActionButton()
-    button.title = "Open Anarlog"
+    button.title = "Open Wavesync"
     button.font = NSFont.systemFont(ofSize: Fonts.buttonSize, weight: Fonts.buttonWeight)
 
-    let textWidth = ("Open Anarlog" as NSString).size(
+    let textWidth = ("Open Wavesync" as NSString).size(
       withAttributes: [.font: button.font!]
     ).width
 

@@ -15,9 +15,9 @@ pub const LINK_STALE_MS: u64 = 15_000;
 
 const ENDED: &str = "The recording ended before this tab could follow it.";
 const OTHER_MEET_CALL: &str =
-    "Anarlog is recording a different Meet call. Stop it in Anarlog to record this one.";
+    "Wavesync is recording a different Meet call. Stop it in Wavesync to record this one.";
 const CANT_PAUSE: &str = "This recording can't be paused here. Stop it from the menu.";
-const RETIRED: &str = "Open Anarlog, then click the extension again.";
+const RETIRED: &str = "Open Wavesync, then click the extension again.";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Peer {
@@ -66,7 +66,7 @@ fn refuse<T>(code: RefusalCode, message: &str) -> Result<T, Refusal> {
 fn lost<T>() -> Result<T, Refusal> {
     refuse(
         RefusalCode::NotLinked,
-        "This Meet tab isn't linked to Anarlog's recording.",
+        "This Meet tab isn't linked to Wavesync's recording.",
     )
 }
 
@@ -182,13 +182,13 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
         let Some(account_id) = self.port.account() else {
             return refuse(
                 RefusalCode::AppNotReady,
-                "Sign in to Anarlog to record meetings.",
+                "Sign in to Wavesync to record meetings.",
             );
         };
         if !is_canonical_meet_call(url) {
             return refuse(
                 RefusalCode::BadRequest,
-                "Open a Google Meet call, then click Anarlog to record it.",
+                "Open a Google Meet call, then click Wavesync to record it.",
             );
         }
         let followed = {
@@ -202,7 +202,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
             if state.starting {
                 return refuse(
                     RefusalCode::LinkedElsewhere,
-                    "Anarlog is starting a recording from another Meet tab.",
+                    "Wavesync is starting a recording from another Meet tab.",
                 );
             }
             match self.port.active() {
@@ -233,7 +233,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
         if let RecorderStatus::Failed { .. } = active.status {
             return refuse(
                 RefusalCode::AlreadyRecording,
-                "Anarlog is already recording a meeting. Stop it first.",
+                "Wavesync is already recording a meeting. Stop it first.",
             );
         }
         if let Some(held) = state.holds.get(&active.capture) {
@@ -243,7 +243,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
             if self.live(held) {
                 return refuse(
                     RefusalCode::LinkedElsewhere,
-                    "Anarlog is following this recording in another Meet tab.",
+                    "Wavesync is following this recording in another Meet tab.",
                 );
             }
         }
@@ -269,25 +269,25 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
         if active.status == RecorderStatus::Starting {
             return refuse(
                 RefusalCode::CallUnconfirmed,
-                "Anarlog is still starting its recording. Click Anarlog again once it's recording.",
+                "Wavesync is still starting its recording. Click Wavesync again once it's recording.",
             );
         }
         let Some(recorded) = self.port.recorded_call(&active.capture) else {
             return refuse(
                 RefusalCode::CallUnconfirmed,
-                "Anarlog can't tell which call it's recording, so this tab can't follow it. Stop the recording in Anarlog, then click Anarlog here to record this call.",
+                "Wavesync can't tell which call it's recording, so this tab can't follow it. Stop the recording in Wavesync, then click Wavesync here to record this call.",
             );
         };
         let Some(browser) = browser_family_of(&recorded.bundle_id) else {
             return refuse(
                 RefusalCode::OtherCall,
-                "Anarlog is recording a call in another app. Stop it in Anarlog to record this Meet call.",
+                "Wavesync is recording a call in another app. Stop it in Wavesync to record this Meet call.",
             );
         };
         let Some(call) = recorded.call_url.as_deref().and_then(meet_call_of) else {
             return refuse(
                 RefusalCode::CallUnconfirmed,
-                "Anarlog can't tell which Meet call it's recording, so this tab can't follow it. Stop the recording in Anarlog, then click Anarlog here to record this call.",
+                "Wavesync can't tell which Meet call it's recording, so this tab can't follow it. Stop the recording in Wavesync, then click Wavesync here to record this call.",
             );
         };
         let asking = peer
@@ -298,13 +298,13 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
         let Some(asking) = asking else {
             return refuse(
                 RefusalCode::CallUnconfirmed,
-                "Anarlog can't tell which browser this Meet tab is in, so it can't follow the recording. Update Anarlog and the extension together, then click Anarlog again.",
+                "Wavesync can't tell which browser this Meet tab is in, so it can't follow the recording. Update Wavesync and the extension together, then click Wavesync again.",
             );
         };
         if asking != browser {
             return refuse(
                 RefusalCode::OtherCall,
-                "Anarlog is recording a call in another browser. Stop it in Anarlog to record this Meet call.",
+                "Wavesync is recording a call in another browser. Stop it in Wavesync to record this Meet call.",
             );
         }
         if call != url {
@@ -343,7 +343,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
             Err(_) => {
                 return refuse(
                     RefusalCode::RecordingFailed,
-                    "Anarlog couldn't record this meeting.",
+                    "Wavesync couldn't record this meeting.",
                 );
             }
         };
@@ -366,7 +366,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
                     PortError::Stale => refuse(RefusalCode::Ended, ENDED),
                     _ => refuse(
                         RefusalCode::CallUnconfirmed,
-                        "Anarlog couldn't confirm it was recording this Meet call, so it stopped. Start the recording in Anarlog instead.",
+                        "Wavesync couldn't confirm it was recording this Meet call, so it stopped. Start the recording in Wavesync instead.",
                     ),
                 };
             }
@@ -543,7 +543,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
             }),
             Err(PortError::CallMismatch) => refuse(
                 RefusalCode::RecordingFailed,
-                "Anarlog couldn't change the recording.",
+                "Wavesync couldn't change the recording.",
             ),
         }
     }
@@ -573,7 +573,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
                 Ok(()) | Err(PortError::Stale) => Ok(Status::Ended),
                 Err(PortError::Failed(message)) => Ok(Status::Failed(message)),
                 Err(_) => Ok(Status::Failed(
-                    "Anarlog couldn't stop the recording. Stop it in Anarlog.".into(),
+                    "Wavesync couldn't stop the recording. Stop it in Wavesync.".into(),
                 )),
             },
         }
@@ -619,7 +619,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
         let Some(outcome) = ChatOutcome::parse(outcome) else {
             return refuse(
                 RefusalCode::BadRequest,
-                "Update Anarlog and the extension together.",
+                "Update Wavesync and the extension together.",
             );
         };
         let Some(capture) = self.resolve(link)? else {
@@ -633,7 +633,7 @@ impl<P: BrowserMeetingPort> BrowserMeetingRoute<P> {
             if hold.notice != Handout::Pending(link.to_owned()) {
                 return refuse(
                     RefusalCode::NotLinked,
-                    "This Meet tab wasn't asked to post Anarlog's notice.",
+                    "This Meet tab wasn't asked to post Wavesync's notice.",
                 );
             }
             hold.notice = if outcome.may_have_sent() {
@@ -679,12 +679,12 @@ fn link_refusal<T>(error: PortError) -> Result<T, Refusal> {
     match error {
         PortError::CallMismatch => refuse(
             RefusalCode::CallUnconfirmed,
-            "Anarlog couldn't confirm it is recording this Meet call.",
+            "Wavesync couldn't confirm it is recording this Meet call.",
         ),
         PortError::Stale => refuse(RefusalCode::Ended, ENDED),
         PortError::Unsupported | PortError::Failed(_) => refuse(
             RefusalCode::RecordingFailed,
-            "Anarlog couldn't link this Meet tab.",
+            "Wavesync couldn't link this Meet tab.",
         ),
     }
 }

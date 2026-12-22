@@ -59,7 +59,7 @@ pub fn choose(selected: Selected, fallback: Option<Target>) -> Result<Target> {
                 "{} is not available for batch transcription. Using {} instead.",
                 selected.label,
                 match fallback.provider {
-                    BatchProvider::Anarlog => "Pro cloud transcription",
+                    BatchProvider::Wavesync => "Pro cloud transcription",
                     BatchProvider::Soniqo => "Soniqo batch transcription",
                     _ => "on-device transcription",
                 }
@@ -206,7 +206,7 @@ pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Re
             .filter(|access| access.is_paid && !access.access_token.is_empty());
         match cloud {
             Some(access) => Some(Target {
-                provider: BatchProvider::Anarlog,
+                provider: BatchProvider::Wavesync,
                 model: "cloud".into(),
                 base_url: format!("{}/stt", services.api_url.trim_end_matches('/')),
                 api_key: access.access_token,
@@ -227,7 +227,7 @@ pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Re
         && languages_supported
         && fallback
             .as_ref()
-            .is_some_and(|fallback| matches!(fallback.provider, BatchProvider::Anarlog))
+            .is_some_and(|fallback| matches!(fallback.provider, BatchProvider::Wavesync))
     {
         return Err(Setup::Model.into());
     }
@@ -363,7 +363,7 @@ mod tests {
     #[test]
     fn the_selected_provider_is_used_only_when_it_supports_the_languages() {
         let deepgram = target(BatchProvider::Deepgram, "nova-3");
-        let cloud = target(BatchProvider::Anarlog, "cloud");
+        let cloud = target(BatchProvider::Wavesync, "cloud");
         let model = |target: Result<Target>| target.unwrap().model;
         assert_eq!(
             model(choose(

@@ -138,7 +138,7 @@ fn supported(name: &str, version: &str) -> Result<String, Error> {
             "Google Antigravity {version} is too old. Version 1.5.1 or later is needed."
         ))),
         None => Err(Error::Failed(format!(
-            "Google Antigravity reported a version Anarlog doesn't recognize: \"{version}\". Version 1.5.1 or later is needed."
+            "Google Antigravity reported a version Wavesync doesn't recognize: \"{version}\". Version 1.5.1 or later is needed."
         ))),
     }
 }

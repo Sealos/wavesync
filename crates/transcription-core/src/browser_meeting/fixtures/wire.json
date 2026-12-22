@@ -13,7 +13,7 @@
     { "type": "meeting_camera", "outcome": "switched" }
   ],
   "extension_events": [
-    { "event": "started", "pausable": false, "notice": "Anarlog is taking notes." },
+    { "event": "started", "pausable": false, "notice": "Wavesync is taking notes." },
     { "event": "paused" },
     { "event": "detached" },
     { "event": "refused", "message": "x" }
@@ -28,7 +28,7 @@
   "welcome": { "type": "welcome", "protocol": 1 },
   "endpoint_record": {
     "protocol": 1,
-    "app": "com.hyprnote.dev",
+    "app": "app.wavesync.dev",
     "pid": 4242,
     "socket": "/tmp/anarlog-browser-meeting/s-0123abcd.sock",
     "secret": "0123456789abcdef",

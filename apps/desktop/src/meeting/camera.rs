@@ -11,7 +11,7 @@ use futures::channel::mpsc;
 
 use crate::application::toasts::{self, Toast};
 
-const APP_STORE_IDENTIFIER: &str = "com.hyprnote.desktop";
+const APP_STORE_IDENTIFIER: &str = "app.wavesync.desktop";
 
 pub fn prefs_path(
     storage_channel: Option<Channel>,
@@ -66,16 +66,16 @@ pub fn guidance_message_for_locale(guidance: &CameraGuidance, locale: &str) -> S
     let app = app_display_name(guidance.app);
     let msgid = match guidance.kind {
         CameraGuidanceKind::PickCamera => {
-            "Pick Anarlog Camera as your camera. Anarlog couldn't switch it in {app}."
+            "Pick Wavesync Camera as your camera. Wavesync couldn't switch it in {app}."
         }
         CameraGuidanceKind::CheckBackgroundFirst => {
-            "If {app} blurs or replaces your background, that hides the badge. Keep it on until Anarlog Camera hides your room, then check your video before turning off {app}'s background."
+            "If {app} blurs or replaces your background, that hides the badge. Keep it on until Wavesync Camera hides your room, then check your video before turning off {app}'s background."
         }
         CameraGuidanceKind::TurnOffAppBackground => {
-            "Anarlog Camera is hiding your room now. Turn off {app}'s blur or background: it hides the badge."
+            "Wavesync Camera is hiding your room now. Turn off {app}'s blur or background: it hides the badge."
         }
         CameraGuidanceKind::AppBackgroundLeftOn => {
-            "Anarlog left {app}'s blur or background on because it couldn't confirm Anarlog Camera hides your room yet."
+            "Wavesync left {app}'s blur or background on because it couldn't confirm Wavesync Camera hides your room yet."
         }
     };
     crate::i18n::tf_for(locale, msgid, &[("app", app)])
@@ -105,7 +105,7 @@ impl CameraService {
     ) -> (Self, mpsc::UnboundedReceiver<CameraGuidance>) {
         let (tx, rx) = mpsc::unbounded();
         let agent_dir = anlg_camera_watermark_core::agent_directory()
-            .unwrap_or_else(|| std::env::temp_dir().join("so.anarlog.camera"));
+            .unwrap_or_else(|| std::env::temp_dir().join("app.wavesync.camera"));
         let watermark = CameraWatermark::new(
             prefs_path(storage_channel, storage_root),
             helper_executable_for(package_channel, super::hooks::is_app_store_build()),

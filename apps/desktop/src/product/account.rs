@@ -243,24 +243,17 @@ pub fn current(cx: &App) -> Account {
     cx.try_global::<Account>().cloned().unwrap_or_default()
 }
 
-pub fn is_pro(cx: &App) -> bool {
-    cx.try_global::<Account>()
-        .is_some_and(|account| account.is_pro(now()))
+/// Wavesync has no plans: every feature that runs on this Mac is available.
+pub fn is_pro(_: &App) -> bool {
+    true
 }
 
-pub fn is_paid(cx: &App) -> bool {
-    cx.try_global::<Account>()
-        .is_some_and(|account| account.is_paid(now()))
+pub fn is_paid(_: &App) -> bool {
+    true
 }
 
-pub fn locked(page: &str, requires_pro: bool, account: &Account) -> bool {
-    requires_pro
-        && !account.is_pro(now())
-        && !(page == "team"
-            && account
-                .workspaces
-                .as_ref()
-                .is_some_and(|workspaces| !workspaces.is_empty()))
+pub fn locked(_page: &str, _requires_pro: bool, _account: &Account) -> bool {
+    false
 }
 
 pub fn notify_plan_required(cx: &mut App) {
@@ -286,7 +279,7 @@ pub fn open_checkout(cx: &mut App) {
 
 pub fn plan_required_toast(upgrade: impl Fn(&mut gpui::Window, &mut App) + 'static, cx: &mut App) {
     use crate::application::toasts;
-    let message = crate::i18n::t_resolved("This requires Anarlog Pro", cx);
+    let message = crate::i18n::t_resolved("This requires Wavesync Pro", cx);
     let label = crate::i18n::t_resolved("Upgrade", cx);
     toasts::show(
         toasts::Toast::warning(message.text)

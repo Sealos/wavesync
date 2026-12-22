@@ -40,7 +40,7 @@ fn capture_failure(reason: &str, os_version: &str) -> String {
                 ""
             };
             format!(
-                "Turn on Anarlog in System Settings > Privacy & Security > {pane}{scope}. If it's already on, quit and reopen Anarlog."
+                "Turn on Wavesync in System Settings > Privacy & Security > {pane}{scope}. If it's already on, quit and reopen Wavesync."
             )
         }
         "secure" => "Dictation doesn't type into password fields.".into(),

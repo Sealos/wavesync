@@ -781,7 +781,7 @@ fn subscription_description(provider_id: &str) -> &'static str {
     match provider_id {
         "claude" => "Uses your Claude Pro or Max plan. No Anthropic API key needed.",
         "chatgpt" => {
-            "Uses your ChatGPT plan through Sign in with ChatGPT. Anarlog's usage shows in ChatGPT Settings → Usage."
+            "Uses your ChatGPT plan through Sign in with ChatGPT. Wavesync's usage shows in ChatGPT Settings → Usage."
         }
         "grok" => "Uses your SuperGrok or X Premium+ plan through xAI's subscription sign-in.",
         "github_copilot" => {
@@ -3821,7 +3821,7 @@ impl ProviderView {
                             format!("Disconnected {name} subscription.")
                         } else {
                             format!(
-                                "Disconnected {name} in Anarlog, but {name} didn't confirm the sign-out. You can remove Anarlog in {name} Settings."
+                                "Disconnected {name} in Wavesync, but {name} didn't confirm the sign-out. You can remove Wavesync in {name} Settings."
                             )
                         };
                         this.advance(Step::Done(Some(ReloadRestore::PreserveDirtyCard)), cx);
@@ -4226,7 +4226,7 @@ impl ProviderView {
                                 .line_height(px(16.))
                                 .text_color(colors.foreground)
                                 .child(format!(
-                                    "Connected with an older {name} sign-in. Continue with {name} to connect through OpenAI's Sign in with ChatGPT, which shows Anarlog's usage in {name} Settings."
+                                    "Connected with an older {name} sign-in. Continue with {name} to connect through OpenAI's Sign in with ChatGPT, which shows Wavesync's usage in {name} Settings."
                                 )),
                         )
                         .child(
@@ -4399,7 +4399,7 @@ impl ProviderView {
                 let instruction = if id == "claude" {
                     "Sign in with your Claude account in your browser. After you authorize, copy the code and paste it below."
                 } else if *listening_loopback && !*show_paste_input {
-                    "Sign in with ChatGPT Plus or Pro in your browser. Anarlog will finish connecting automatically."
+                    "Sign in with ChatGPT Plus or Pro in your browser. Wavesync will finish connecting automatically."
                 } else {
                     "Sign in with ChatGPT Plus or Pro in your browser, then paste the localhost redirect URL below."
                 };
@@ -4939,8 +4939,8 @@ impl ProviderView {
         } else if id == "scaleway" {
             Some(
                 match self.kind {
-                    ProviderKind::Stt => "Anarlog uses your API key to list models at api.scaleway.ai. During and after recording, Scaleway receives audio, language and hints such as the meeting title, participant names and dictionary terms.",
-                    ProviderKind::Llm => "Anarlog uses your API key to list models at api.scaleway.ai. Scaleway receives chat or summary context, including messages, notes, transcripts, participants and dictionary terms. Chat tools can also send other meetings, contacts and calendar events.",
+                    ProviderKind::Stt => "Wavesync uses your API key to list models at api.scaleway.ai. During and after recording, Scaleway receives audio, language and hints such as the meeting title, participant names and dictionary terms.",
+                    ProviderKind::Llm => "Wavesync uses your API key to list models at api.scaleway.ai. Scaleway receives chat or summary context, including messages, notes, transcripts, participants and dictionary terms. Chat tools can also send other meetings, contacts and calendar events.",
                 }
                 .into(),
             )
@@ -5408,7 +5408,7 @@ where
         return writer(kind, provider.to_owned(), String::new())
             .await
             .map_err(|_| {
-                failure("Couldn't remove the API key from the system keyring, so Anarlog can still use it. Press Remove key to try again.")
+                failure("Couldn't remove the API key from the system keyring, so Wavesync can still use it. Press Remove key to try again.")
             });
     }
     let previous = reader(kind, provider.to_owned())

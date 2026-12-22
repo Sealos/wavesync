@@ -183,10 +183,7 @@ pub(super) fn init(channel: Option<Channel>, shipping_store: Option<Arc<StoreJso
         tracing::warn!("could not start analytics worker runtime");
         return;
     };
-    let mut builder = AnalyticsClientBuilder::default();
-    if let Some(key) = option_env!("POSTHOG_API_KEY").filter(|key| key.starts_with("phc_")) {
-        builder = builder.with_posthog(key);
-    }
+    let builder = AnalyticsClientBuilder::default();
     let mut core = AnalyticsCore::new(
         builder,
         runtime.handle().clone(),

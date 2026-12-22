@@ -102,19 +102,10 @@ macro_rules! app_icons {
 }
 
 app_icons!(
-    "anagram-dark",
-    "anagram-light",
     "dev-dark",
     "dev-light",
-    "journal",
-    "notepad",
     "stable-dark",
     "stable-light",
-    "staging-dark",
-    "staging-light",
-    "stone",
-    "typewriter-key",
-    "walnut",
 );
 
 macro_rules! provider_logos {

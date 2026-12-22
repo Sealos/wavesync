@@ -780,7 +780,7 @@ impl ProductPane {
         let go_home = crate::i18n::t_resolved("Go home", cx);
         let clear_search = crate::i18n::t_resolved("Clear search", cx);
         let no_results = crate::i18n::t_resolved("No results found.", cx);
-        let requires_pro = crate::i18n::t_resolved("Requires Anarlog Pro", cx);
+        let requires_pro = crate::i18n::t_resolved("Requires Wavesync Pro", cx);
         let settings_nav_label = crate::i18n::t_resolved("Settings", cx);
         let inset = crate::zoom::window_controls_top(cx);
         let header = div()
@@ -983,7 +983,7 @@ impl ProductPane {
             let detail = email.filter(|email| *email != title);
             (title, detail)
         } else {
-            let sign_in = crate::i18n::t("Sign in to Anarlog", cx).to_owned();
+            let sign_in = crate::i18n::t("Sign in to Wavesync", cx).to_owned();
             match name.clone() {
                 Some(name) => (name, Some(sign_in)),
                 None => (sign_in, None),

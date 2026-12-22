@@ -50,7 +50,7 @@ fn claim_with_wait(
                 if remaining.is_zero() {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
-                        "Anarlog did not release the library before relaunch",
+                        "Wavesync did not release the library before relaunch",
                     ));
                 }
                 thread::sleep(remaining.min(Duration::from_millis(50)));

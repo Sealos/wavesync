@@ -250,12 +250,12 @@ mod tests {
         let account = ACCOUNT.to_lowercase();
         let name = SecretNames::Channel.recovery(ACCOUNT).unwrap();
         keychain.insert(
-            "com.anarlog.stable.secure-store",
+            "app.wavesync.stable.secure-store",
             &format!("e2ee:account:{account}:recovery-v1"),
             "stable-code",
         );
         let stable = ChannelStore::new(anlg_desktop_identity::SecureStore::new(
-            "com.hyprnote.stable",
+            "app.wavesync.stable",
             keychain.entry(),
         ));
         assert_eq!(
@@ -269,7 +269,7 @@ mod tests {
         );
 
         let dev = ChannelStore::new(anlg_desktop_identity::SecureStore::new(
-            "com.hyprnote.dev",
+            "app.wavesync.dev",
             keychain.entry(),
         ));
         dev.write(name.clone(), Zeroizing::new("x".repeat(3000)))
@@ -285,7 +285,7 @@ mod tests {
         let dev_items = keychain
             .accounts()
             .into_iter()
-            .filter(|(service, _)| service == "com.anarlog.dev.secure-store")
+            .filter(|(service, _)| service == "app.wavesync.dev.secure-store")
             .count();
         assert_eq!(dev_items, 4, "a manifest and three chunks");
         dev.remove(name.clone()).await.unwrap();
@@ -293,7 +293,7 @@ mod tests {
         assert_eq!(
             keychain.accounts(),
             [(
-                "com.anarlog.stable.secure-store".to_owned(),
+                "app.wavesync.stable.secure-store".to_owned(),
                 format!("e2ee:account:{account}:recovery-v1")
             )]
         );
@@ -305,7 +305,7 @@ mod tests {
         use crate::meeting::subscription::store_writer;
         let keychain = mock::Keychain::default();
         let store =
-            || anlg_desktop_identity::SecureStore::new("com.hyprnote.stable", keychain.entry());
+            || anlg_desktop_identity::SecureStore::new("app.wavesync.stable", keychain.entry());
         let credential = "c".repeat(3000);
         store_writer(store())(ProviderKind::Llm, "openai".into(), credential.clone())
             .await
@@ -319,7 +319,7 @@ mod tests {
         let accounts = keychain.accounts();
         assert_eq!(accounts.len(), 4, "a manifest and three chunks");
         assert!(accounts.iter().all(|(service, account)| {
-            service == "com.anarlog.stable.secure-store"
+            service == "app.wavesync.stable.secure-store"
                 && account.starts_with("ai-provider-api-keys:llm:openai")
         }));
     }

@@ -340,7 +340,7 @@ mod tests {
 
     fn paths(root: &Path) -> AuthPaths {
         AuthPaths {
-            current: root.join("local/com.hyprnote.stable/auth.json"),
+            current: root.join("local/app.wavesync.stable/auth.json"),
             legacy: root.join("data/anarlog/auth.json"),
             legacy_store_json: root.join("data/anarlog/store.json"),
         }

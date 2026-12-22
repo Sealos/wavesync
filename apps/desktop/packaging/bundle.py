@@ -34,20 +34,20 @@ CONFIG_DIR = PACKAGING / "config"
 REPO = PACKAGING.parents[2]
 MEETING_HELPERS_DIR = REPO / "target/meeting-helpers"
 
-APP_STORE_IDENTIFIER = "com.hyprnote.desktop"
+APP_STORE_IDENTIFIER = "app.wavesync.desktop"
 MEETING_CAPTURE_BIN = "anarlog-meeting-capture"
 MEETING_CAPTURE_LEGACY_BIN = "binaries/anarlog-meeting-capture"
 MEETING_EXTENSION_RESOURCE = "browser-meeting-extension"
 MEETING_EXTENSION_CONFIG = "browser-meeting-extension/native-host.json"
-CAMERA_HELPER_SRC = "Anarlog Camera.app"
-CAMERA_HELPER_DEST = "Helpers/Anarlog Camera.app"
+CAMERA_HELPER_SRC = "Wavesync Camera.app"
+CAMERA_HELPER_DEST = "Helpers/Wavesync Camera.app"
 CAMERA_HELPER_EXECUTABLE = "Contents/MacOS/anarlog-camera"
 
 MEETING_NATIVE_HOSTS = {
-    "com.hyprnote.stable": "so.anarlog.browser_meeting",
-    "com.hyprnote.nightly": "so.anarlog.nightly.browser_meeting",
-    "com.hyprnote.staging": "so.anarlog.staging.browser_meeting",
-    "com.hyprnote.dev": "so.anarlog.dev.browser_meeting",
+    "app.wavesync.stable": "app.wavesync.browser_meeting",
+    "app.wavesync.nightly": "app.wavesync.nightly.browser_meeting",
+    "app.wavesync.staging": "app.wavesync.staging.browser_meeting",
+    "app.wavesync.dev": "app.wavesync.dev.browser_meeting",
 }
 
 EXTERNAL_BIN = {
@@ -279,7 +279,7 @@ def resolve_meeting_helpers(
     sidecar_dirs=None,
 ):
     """Collects macOS direct-distribution meeting helpers (capture helper, Meet extension, and
-    Anarlog Camera.app) when `--meeting-helpers <dir>` is supplied. Standard release builds
+    Wavesync Camera.app) when `--meeting-helpers <dir>` is supplied. Standard release builds
     without `--meeting-helpers`, App Store builds, and non-macOS builds skip them. Signed
     helper builds fail closed if any helper artifact is missing; `--no-sign` dev bundling
     tolerates missing helpers and bundles whichever ones are staged."""
@@ -1629,7 +1629,7 @@ def verify_macos_meeting_helpers(config, args, contents, checks):
     if require_helpers or camera_app.exists():
         checks.expect(
             camera_bin.is_file() and not camera_bin.is_symlink(),
-            f"Missing Anarlog Camera helper executable {camera_bin}",
+            f"Missing Wavesync Camera helper executable {camera_bin}",
         )
 
 

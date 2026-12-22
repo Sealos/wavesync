@@ -84,7 +84,7 @@ fn eu_trial_asks_before_processing_then_a_recorded_note_reaches_summary_and_mark
         );
         let choices = dialog.items(Role::Button);
         let names: Vec<_> = choices.iter().map(|choice| choice.label()).collect();
-        assert_eq!(names, ["Anarlog Cloud (US)", "Use my own provider"]);
+        assert_eq!(names, ["Wavesync Cloud (US)", "Use my own provider"]);
         assert!(
             choices
                 .iter()

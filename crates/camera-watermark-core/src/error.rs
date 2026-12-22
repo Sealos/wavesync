@@ -4,7 +4,7 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("Anarlog Camera isn't available in this build")]
+    #[error("Wavesync Camera isn't available in this build")]
     Unavailable,
     #[error(transparent)]
     Io(#[from] std::io::Error),

@@ -863,7 +863,7 @@ mod tests {
                     "failed",
                     &[
                         ("code", "live_output_overrun"),
-                        ("message", "Anarlog stopped reading"),
+                        ("message", "Wavesync stopped reading"),
                     ],
                 ),
             ],
@@ -874,7 +874,7 @@ mod tests {
         }
         assert_eq!(
             seen.errors,
-            vec!["meeting capture failed: live_output_overrun: Anarlog stopped reading"]
+            vec!["meeting capture failed: live_output_overrun: Wavesync stopped reading"]
         );
     }
 

@@ -1417,8 +1417,8 @@ mod tests {
         assert_eq!(next[1]["text"], "rocks");
         assert_eq!(replace_loose("Jon-Snow", "jon snow", "x").1, 0);
         assert_eq!(
-            keywords(["  Anarlog ".into(), "anarlog".into(), "x".into()]),
-            vec!["Anarlog".to_owned()]
+            keywords(["  Wavesync ".into(), "anarlog".into(), "x".into()]),
+            vec!["Wavesync".to_owned()]
         );
     }
 }

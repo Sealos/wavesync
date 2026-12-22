@@ -391,12 +391,12 @@ impl DevelopersView {
                     Ok(added) => {
                         let (message, locale) = match added.as_slice() {
                             [one] => i18n::tf_resolved(
-                                "Anarlog skill added to {0}",
+                                "Wavesync skill added to {0}",
                                 &[("0", one.agent.display_name())],
                                 cx,
                             ),
                             many => i18n::tf_resolved(
-                                "Anarlog skill added to {0} agents",
+                                "Wavesync skill added to {0} agents",
                                 &[("0", &many.len().to_string())],
                                 cx,
                             ),
@@ -506,7 +506,7 @@ impl DevelopersView {
                             .backfill_failed
                         {
                             let resolved = i18n::t_resolved(
-                                "Cloud API enabled, but existing meetings could not be uploaded. Anarlog will retry.",
+                                "Cloud API enabled, but existing meetings could not be uploaded. Wavesync will retry.",
                                 cx,
                             );
                             (Tone::Error, resolved.text.into(), resolved.locale)
@@ -878,7 +878,7 @@ impl DevelopersView {
                         .flex()
                         .items_center()
                         .gap(px(6.))
-                        .child(label(i18n::t("Anarlog CLI", cx)))
+                        .child(label(i18n::t("Wavesync CLI", cx)))
                         .when(installed, |view| {
                             view.child(controls::icon(
                                 "product/CheckmarkCircle02Icon.svg",
@@ -1006,7 +1006,7 @@ impl DevelopersView {
             div()
                 .child(label(i18n::t("Agent skills", cx)))
                 .child(small(colors).mt_1().child(i18n::t(
-                    "Teach coding agents when and how to use the Anarlog CLI and MCP",
+                    "Teach coding agents when and how to use the Wavesync CLI and MCP",
                     cx,
                 ))),
             div().relative().child(trigger).child(controls::dropdown(
@@ -1088,7 +1088,7 @@ impl DevelopersView {
                 cx,
             )))
             .child(small(colors).mt_1().child(i18n::t(
-                "Uploads meeting content for remote access while Anarlog is closed.",
+                "Uploads meeting content for remote access while Wavesync is closed.",
                 cx,
             )))
             .child(small(colors).mt_1().child(i18n::t(
@@ -1580,11 +1580,9 @@ impl Render for DevelopersView {
                 .flex()
                 .flex_col()
                 .gap_8()
-                .child(self.cli_section(&colors, window, cx))
                 .child(self.webhooks_section(&colors, cx))
         });
         div()
-            .child(self.cloud_section(&colors, cx))
             .child(controls::disclosure_section(
                 self.advanced_toggle(&colors, cx),
                 advanced,

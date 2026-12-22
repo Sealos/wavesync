@@ -267,7 +267,7 @@ mod tests {
         let params = ListenParams {
             model: Some("whisper-large-v3".to_string()),
             languages: vec![anlg_language::ISO639::En.into()],
-            keywords: vec!["Anarlog".to_string(), "Scaleway".to_string()],
+            keywords: vec!["Wavesync".to_string(), "Scaleway".to_string()],
             ..Default::default()
         };
 

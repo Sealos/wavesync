@@ -191,7 +191,6 @@ impl OnboardingView {
             Step::Permissions => "permissions",
             Step::Login => "login",
             Step::Calendar => "calendar",
-            Step::Imports => "imports",
             Step::Final => "final",
         }
     }

@@ -91,7 +91,7 @@ mod tests {
         let events = [
             ExtensionEvent::Started {
                 pausable: false,
-                notice: Some("Anarlog is taking notes.".into()),
+                notice: Some("Wavesync is taking notes.".into()),
                 camera: None,
             },
             ExtensionEvent::Paused,

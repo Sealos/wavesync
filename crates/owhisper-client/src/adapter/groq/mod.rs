@@ -79,7 +79,7 @@ mod tests {
             )
             .mount(&server)
             .await;
-        let mut keywords = vec![" Anarlog ".to_string(), " ".to_string()];
+        let mut keywords = vec![" Wavesync ".to_string(), " ".to_string()];
         keywords.extend((1..=40).map(|n| format!("t{n}")));
         keywords.push("x".repeat(300));
         let params = ListenParams {
@@ -106,7 +106,7 @@ mod tests {
 
         let params = ListenParams {
             keywords: vec![
-                "Anarlog".to_string(),
+                "Wavesync".to_string(),
                 "x".repeat(300),
                 "CloudSync".to_string(),
             ],

@@ -17,7 +17,7 @@ use crate::{
 };
 
 const DELAY: Duration = Duration::from_millis(400);
-const NEEDS_UPDATE: &str = "Your data was updated by a newer version of Anarlog, such as Anarlog Nightly, and this version cannot open it yet. Your existing data was left unchanged. Install the latest version of Anarlog, or keep using the newer app until this version catches up.";
+const NEEDS_UPDATE: &str = "Your data was updated by a newer version of Wavesync, such as Wavesync Nightly, and this version cannot open it yet. Your existing data was left unchanged. Install the latest version of Wavesync, or keep using the newer app until this version catches up.";
 const SUPPORT_EMAIL: &str = "team@fastrepl.com";
 const SUPPORT_DISCORD_URL: &str = "https://anarlog.so/discord";
 
@@ -135,7 +135,7 @@ fn notice(state: &RuntimeState, status: &StartupStatus) -> Option<Notice> {
         (RuntimeState::Closed(Err(error)), _)
             if error
                 .to_string()
-                .contains("created by a newer version of Anarlog") =>
+                .contains("created by a newer version of Wavesync") =>
         {
             return Some(Notice::NeedsUpdate(error.to_string().into()));
         }
@@ -146,7 +146,7 @@ fn notice(state: &RuntimeState, status: &StartupStatus) -> Option<Notice> {
             "Checking your local database. This is taking longer than expected.".into()
         }
         (RuntimeState::Starting, StartupStatus::WaitingForLock) => {
-            "Another Anarlog process is preparing your data, possibly finishing an update. The app will open automatically when it is ready.".into()
+            "Another Wavesync process is preparing your data, possibly finishing an update. The app will open automatically when it is ready.".into()
         }
         (RuntimeState::Starting, StartupStatus::Migrating { current, total }) => format!(
             "Migrating your local database ({current} of {total}). This may take a few minutes."
@@ -167,28 +167,28 @@ fn refusal_for(notice: &Notice) -> Option<Refusal> {
     match notice {
         Notice::Loading(_) => None,
         Notice::NeedsUpdate(error) => Some(Refusal {
-            title: "Anarlog needs an update",
+            title: "Wavesync needs an update",
             detail: NEEDS_UPDATE.into(),
             paths: None,
-            email_url: "mailto:team@fastrepl.com?subject=Anarlog%20update%20help",
+            email_url: "mailto:team@fastrepl.com?subject=Wavesync%20update%20help",
             copy_text: format!(
-                "Issue: Database requires a newer version of Anarlog\nVersion: {version}\nOS: {os}\nError: {error}"
+                "Issue: Database requires a newer version of Wavesync\nVersion: {version}\nOS: {os}\nError: {error}"
             ),
         }),
         Notice::UnfinishedMove(pending) => {
             let from = pending.from.display().to_string();
             let to = pending.to.display().to_string();
             Some(Refusal {
-                title: "Anarlog can't open your notes yet",
+                title: "Wavesync can't open your notes yet",
                 detail: format!(
-                    "Some notes and recordings are still in {from}, a storage folder from an earlier version of Anarlog, and haven't finished moving into {to}. This version doesn't move files, so both folders were left unchanged. Contact support for help finishing the move."
+                    "Some notes and recordings are still in {from}, a storage folder from an earlier version of Wavesync, and haven't finished moving into {to}. This version doesn't move files, so both folders were left unchanged. Contact support for help finishing the move."
                 )
                 .into(),
                 copy_text: format!(
                     "Issue: Unfinished storage move\nVersion: {version}\nOS: {os}\nPrevious folder: {from}\nCurrent folder: {to}"
                 ),
                 paths: Some((from, to)),
-                email_url: "mailto:team@fastrepl.com?subject=Anarlog%20storage%20move%20help",
+                email_url: "mailto:team@fastrepl.com?subject=Wavesync%20storage%20move%20help",
             })
         }
     }

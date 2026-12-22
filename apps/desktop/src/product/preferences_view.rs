@@ -750,7 +750,7 @@ impl PreferencesView {
             .collect::<Vec<_>>()
             .join(", ");
 
-        let camera_title = crate::i18n::t_resolved("Anarlog Camera", cx);
+        let camera_title = crate::i18n::t_resolved("Wavesync Camera", cx);
         let mut rows: Vec<(AnyElement, Option<controls::Handler>)> = vec![(
             controls::setting_row(
                 camera_title.text,
@@ -776,7 +776,7 @@ impl PreferencesView {
         if enabled && state.extension != ExtensionSetup::Active {
             let detail: SharedString = match state.extension {
                 ExtensionSetup::NeedsApproval => crate::i18n::t(
-                    "Approve Anarlog Camera in System Settings under Login Items & Extensions.",
+                    "Approve Wavesync Camera in System Settings under Login Items & Extensions.",
                     cx,
                 )
                 .into(),
@@ -834,7 +834,7 @@ impl PreferencesView {
                 )
                 .into_any_element()
             };
-            let add_title = crate::i18n::t_resolved("Add Anarlog Camera to macOS", cx);
+            let add_title = crate::i18n::t_resolved("Add Wavesync Camera to macOS", cx);
             rows.push((
                 controls::setting_row(add_title.text, Some(detail), false, action, &colors)
                     .a11y_language(add_title.locale)
@@ -846,12 +846,12 @@ impl PreferencesView {
         if enabled && state.camera_access != CameraAccess::Allowed {
             let detail: SharedString = if state.camera_access == CameraAccess::Denied {
                 crate::i18n::t(
-                    "Turn on Anarlog Camera in System Settings under Privacy & Security, Camera.",
+                    "Turn on Wavesync Camera in System Settings under Privacy & Security, Camera.",
                     cx,
                 )
                 .into()
             } else {
-                crate::i18n::t("Anarlog Camera needs your camera to show you.", cx).into()
+                crate::i18n::t("Wavesync Camera needs your camera to show you.", cx).into()
             };
             let control: AnyElement = if state.camera_access == CameraAccess::NotAsked {
                 let allow_label = crate::i18n::t_resolved("Allow camera", cx);
@@ -884,7 +884,7 @@ impl PreferencesView {
         if !switch_apps.is_empty() {
             let auto_switch_title = crate::i18n::t_resolved("Switch my camera automatically", cx);
             let auto_switch_detail = crate::i18n::tf(
-                "When Anarlog records a call in {switchApps}, switch its camera to Anarlog Camera.",
+                "When Wavesync records a call in {switchApps}, switch its camera to Wavesync Camera.",
                 &[("switchApps", &switch_apps)],
                 cx,
             );

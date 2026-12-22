@@ -19,16 +19,6 @@ impl ProviderInfo {
 
 pub const STT: &[ProviderInfo] = &[
     ProviderInfo {
-        id: "anarlog",
-        name: "Anarlog",
-        badge: Some("Recommended"),
-        base_url: "",
-        needs_base_url: false,
-        needs_api_key: false,
-        subscription: false,
-        built_in: true,
-    },
-    ProviderInfo {
         id: "soniqo",
         name: "Soniqo",
         badge: Some("On device"),
@@ -461,16 +451,6 @@ pub const STT: &[ProviderInfo] = &[
 ];
 
 pub const LLM: &[ProviderInfo] = &[
-    ProviderInfo {
-        id: "anarlog",
-        name: "Anarlog",
-        badge: Some("Recommended"),
-        base_url: "",
-        needs_base_url: false,
-        needs_api_key: false,
-        subscription: false,
-        built_in: true,
-    },
     ProviderInfo {
         id: "claude",
         name: "Claude",

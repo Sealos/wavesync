@@ -6,7 +6,6 @@ use std::{
 use crate::product::local::failure;
 
 mod bgm;
-pub mod demo;
 mod view;
 
 pub use view::{OnboardingPreview, OnboardingView, State};
@@ -120,6 +119,7 @@ pub fn is_switchable_account(user_id: &str, created_at: Option<&str>) -> bool {
     is_switchable_at(created_at, seen_at)
 }
 
+pub const WELCOME_TRACKING_ID: &str = "wavesync-welcome-v1";
 pub const NEEDED_KEY: &str = "onboarding_needed";
 
 pub fn needed(stored: Option<&serde_json::Value>) -> bool {
@@ -171,7 +171,6 @@ pub enum Step {
     Permissions,
     Login,
     Calendar,
-    Imports,
     Final,
 }
 
@@ -180,7 +179,6 @@ pub fn steps(macos: bool) -> &'static [Step] {
         Step::Permissions,
         Step::Login,
         Step::Calendar,
-        Step::Imports,
         Step::Final,
     ];
     if macos { MACOS } else { &MACOS[1..] }
@@ -529,7 +527,7 @@ async fn on_device_rows(
     runtime: &desktop_runtime::RuntimeHandle,
 ) -> desktop_runtime::Result<Vec<Option<String>>> {
     if intelligence_disabled(runtime).await? {
-        return Err(failure("Anarlog's AI features are turned off."));
+        return Err(failure("Wavesync's AI features are turned off."));
     }
     let rows = runtime
         .submit(|services| async move {

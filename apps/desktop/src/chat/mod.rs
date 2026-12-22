@@ -1043,7 +1043,7 @@ impl ChatView {
                     self.show_toast(
                         voice::Tone::Warning,
                         crate::i18n::t(
-                            "Voice input is unavailable while Anarlog is recording a meeting.",
+                            "Voice input is unavailable while Wavesync is recording a meeting.",
                             cx,
                         ),
                         cx,

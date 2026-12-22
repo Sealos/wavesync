@@ -185,10 +185,10 @@ impl LocalServices {
                 )
                 .await?
                     == Some(serde_json::Value::Bool(false));
-                rows.push(row("welcome", "Welcome to Anarlog", if complete { "Setup complete. Your welcome meeting is saved." } else { "Your private AI notepad for meetings. Set up permissions, connect your calendar, and bring your notes." }));
+                rows.push(row("welcome", "Welcome to Wavesync", if complete { "Setup complete. Your welcome meeting is saved." } else { "Your private AI notepad for meetings. Set up permissions, connect your calendar, and bring your notes." }));
                 actions.push(operation(
                     "complete",
-                    "Open Anarlog",
+                    "Open Wavesync",
                     Action::CompleteOnboarding,
                     None,
                 ));

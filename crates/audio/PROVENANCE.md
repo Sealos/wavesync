@@ -4,4 +4,4 @@
 
 The upstream repository is `fastrepl/char` at `d4608723d8ac328ab91091803a08c4585a0dc244`. Char's copyright notice names Fastrepl, Inc. (2023–present) and specifies GPL-3.0-or-later. [Upstream source](https://github.com/fastrepl/char/blob/d4608723d8ac328ab91091803a08c4585a0dc244/char/apps/desktop/src/main/native-meeting/audio-timeline.ts) · [Upstream license](https://github.com/fastrepl/char/blob/d4608723d8ac328ab91091803a08c4585a0dc244/LICENSE)
 
-On 2026-11-19, Fastrepl authorized distribution of its Char code ported here under Anarlog's MIT license. [Anarlog licensing policy](../../LICENSING.md#third-party-provenance)
+On 2026-11-19, Fastrepl authorized distribution of its Char code ported here under Wavesync's MIT license. [Wavesync licensing policy](../../LICENSING.md#third-party-provenance)

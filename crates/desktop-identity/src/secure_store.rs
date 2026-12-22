@@ -15,19 +15,12 @@ const LINUX_SECRET_SERVICE_UNAVAILABLE_ERROR: &str =
 const ERR_SEC_AUTH_FAILED: i32 = -25293;
 
 pub fn service(identifier: &str) -> String {
-    let identifier = match identifier {
-        "com.hyprnote.dev" => "com.anarlog.dev",
-        "com.hyprnote.staging" => "com.anarlog.staging",
-        "com.hyprnote.stable" | "com.hyprnote.Hyprnote" => "com.anarlog.stable",
-        identifier => identifier,
-    };
-
     format!("{identifier}.{SECURE_STORE_SUFFIX}")
 }
 
 pub fn account(identifier: &str, scope: &str, key: &str) -> String {
     let account = format!("{scope}:{key}");
-    if identifier == "com.hyprnote.dev" {
+    if identifier == "app.wavesync.dev" {
         format!("v2:{account}")
     } else {
         account
@@ -38,14 +31,10 @@ pub fn legacy_locations(identifier: &str, scope: &str, key: &str) -> Vec<(String
     let service = service(identifier);
     let legacy_account = format!("{scope}:{key}");
     let current_account = account(identifier, scope, key);
-    let legacy_service = format!("{identifier}.{SECURE_STORE_SUFFIX}");
     let mut locations = Vec::new();
 
     if legacy_account != current_account {
-        locations.push((service.clone(), legacy_account.clone()));
-    }
-    if legacy_service != service {
-        locations.push((legacy_service, legacy_account));
+        locations.push((service, legacy_account));
     }
 
     locations
@@ -219,10 +208,10 @@ mod tests {
     #[test]
     fn maps_bundle_identifiers_to_secure_store_services() {
         for (identifier, expected) in [
-            ("com.hyprnote.dev", "com.anarlog.dev.secure-store"),
-            ("com.hyprnote.staging", "com.anarlog.staging.secure-store"),
-            ("com.hyprnote.stable", "com.anarlog.stable.secure-store"),
-            ("com.hyprnote.Hyprnote", "com.anarlog.stable.secure-store"),
+            ("app.wavesync.dev", "app.wavesync.dev.secure-store"),
+            ("app.wavesync.staging", "app.wavesync.staging.secure-store"),
+            ("app.wavesync.stable", "app.wavesync.stable.secure-store"),
+            ("com.hyprnote.stable", "com.hyprnote.stable.secure-store"),
             ("com.example.app", "com.example.app.secure-store"),
         ] {
             assert_eq!(
@@ -236,11 +225,11 @@ mod tests {
     #[test]
     fn versions_dev_accounts_across_signing_changes() {
         assert_eq!(
-            account("com.hyprnote.dev", "provider", "deepgram"),
+            account("app.wavesync.dev", "provider", "deepgram"),
             "v2:provider:deepgram"
         );
         assert_eq!(
-            account("com.hyprnote.stable", "provider", "deepgram"),
+            account("app.wavesync.stable", "provider", "deepgram"),
             "provider:deepgram"
         );
     }
@@ -249,14 +238,10 @@ mod tests {
     fn lists_legacy_secret_locations_without_duplicates() {
         for (identifier, expected) in [
             (
-                "com.hyprnote.dev",
+                "app.wavesync.dev",
                 vec![
                     (
-                        "com.anarlog.dev.secure-store".to_string(),
-                        "provider:deepgram".to_string(),
-                    ),
-                    (
-                        "com.hyprnote.dev.secure-store".to_string(),
+                        "app.wavesync.dev.secure-store".to_string(),
                         "provider:deepgram".to_string(),
                     ),
                 ],
@@ -281,62 +266,31 @@ mod tests {
     fn identifier_keychain_golden() {
         for (identifier, expected_service, expected_account, expected_legacy) in [
             (
-                "com.hyprnote.dev",
-                "com.anarlog.dev.secure-store",
+                "app.wavesync.dev",
+                "app.wavesync.dev.secure-store",
                 "v2:ai-provider-api-keys:llm:openai",
                 &[
                     (
-                        "com.anarlog.dev.secure-store",
-                        "ai-provider-api-keys:llm:openai",
-                    ),
-                    (
-                        "com.hyprnote.dev.secure-store",
+                        "app.wavesync.dev.secure-store",
                         "ai-provider-api-keys:llm:openai",
                     ),
                 ][..],
             ),
             (
-                "com.hyprnote.staging",
-                "com.anarlog.staging.secure-store",
-                "ai-provider-api-keys:llm:openai",
-                &[(
-                    "com.hyprnote.staging.secure-store",
-                    "ai-provider-api-keys:llm:openai",
-                )][..],
-            ),
-            (
-                "com.hyprnote.nightly",
-                "com.hyprnote.nightly.secure-store",
+                "app.wavesync.staging",
+                "app.wavesync.staging.secure-store",
                 "ai-provider-api-keys:llm:openai",
                 &[][..],
             ),
             (
-                "com.hyprnote.stable",
-                "com.anarlog.stable.secure-store",
-                "ai-provider-api-keys:llm:openai",
-                &[(
-                    "com.hyprnote.stable.secure-store",
-                    "ai-provider-api-keys:llm:openai",
-                )][..],
-            ),
-            (
-                "com.hyprnote.Hyprnote",
-                "com.anarlog.stable.secure-store",
-                "ai-provider-api-keys:llm:openai",
-                &[(
-                    "com.hyprnote.Hyprnote.secure-store",
-                    "ai-provider-api-keys:llm:openai",
-                )][..],
-            ),
-            (
-                "com.hyprnote.desktop",
-                "com.hyprnote.desktop.secure-store",
+                "app.wavesync.nightly",
+                "app.wavesync.nightly.secure-store",
                 "ai-provider-api-keys:llm:openai",
                 &[][..],
             ),
             (
-                "so.anarlog.Anarlog",
-                "so.anarlog.Anarlog.secure-store",
+                "app.wavesync.stable",
+                "app.wavesync.stable.secure-store",
                 "ai-provider-api-keys:llm:openai",
                 &[][..],
             ),
@@ -417,12 +371,12 @@ mod tests {
         let keychain = Rc::new(Keychain::default());
         keychain.items.borrow_mut().insert(
             item(
-                "com.hyprnote.stable.secure-store",
+                "app.wavesync.stable.secure-store",
                 "e2ee:account:a:recovery-v1",
             ),
             "code".to_string(),
         );
-        let store = store("com.hyprnote.stable", &keychain);
+        let store = store("app.wavesync.stable", &keychain);
 
         assert_eq!(
             store.read("e2ee", "account:a:recovery-v1").unwrap(),
@@ -431,7 +385,7 @@ mod tests {
         assert_eq!(
             keychain.items.borrow().keys().cloned().collect::<Vec<_>>(),
             vec![item(
-                "com.anarlog.stable.secure-store",
+                "app.wavesync.stable.secure-store",
                 "e2ee:account:a:recovery-v1"
             )]
         );
@@ -442,19 +396,19 @@ mod tests {
     fn writes_and_deletes_clear_legacy_locations() {
         let keychain = Rc::new(Keychain::default());
         for (service, account) in [
-            ("com.anarlog.dev.secure-store", "provider:deepgram"),
-            ("com.hyprnote.dev.secure-store", "provider:deepgram"),
+            ("app.wavesync.dev.secure-store", "provider:deepgram"),
+            ("app.wavesync.dev.secure-store", "provider:deepgram"),
         ] {
             let mut items = keychain.items.borrow_mut();
             items.insert(item(service, account), "old".to_string());
         }
-        let store = store("com.hyprnote.dev", &keychain);
+        let store = store("app.wavesync.dev", &keychain);
 
         store.write("provider", "deepgram", "new").unwrap();
         assert_eq!(
             keychain.items.borrow().clone(),
             BTreeMap::from([(
-                item("com.anarlog.dev.secure-store", "v2:provider:deepgram"),
+                item("app.wavesync.dev.secure-store", "v2:provider:deepgram"),
                 "new".to_string()
             )])
         );
@@ -467,14 +421,14 @@ mod tests {
     #[test]
     fn chunk_layout_golden() {
         let keychain = Rc::new(Keychain::default());
-        let store = store("com.hyprnote.stable", &keychain);
+        let store = store("app.wavesync.stable", &keychain);
         let secret = "x".repeat(3000);
         store
             .write("ai-provider-api-keys", "llm:openai", &secret)
             .unwrap();
 
         let items = keychain.items.borrow().clone();
-        let service = "com.anarlog.stable.secure-store";
+        let service = "app.wavesync.stable.secure-store";
         let primary = &items[&item(service, "ai-provider-api-keys:llm:openai")];
         let manifest = primary
             .strip_prefix("anarlog-secure-store-chunks:v1:")

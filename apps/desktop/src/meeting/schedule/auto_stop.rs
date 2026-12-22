@@ -370,7 +370,7 @@ pub fn prompt(key: String, pending: &Pending) -> Notification {
         .key(key)
         .title("Did your meeting end?")
         .message(format!(
-            "Anarlog will stop listening in {PROMPT_SECONDS} seconds."
+            "Wavesync will stop listening in {PROMPT_SECONDS} seconds."
         ))
         .timeout(Duration::from_secs(PROMPT_SECONDS))
         .action_label("Stop")

@@ -669,12 +669,12 @@ pub fn gate(window: &Window, cx: &App) -> Option<Div> {
     }
     app_locked(cx).then(|| {
         let locale = crate::i18n::current_locale(cx);
-        let title = crate::i18n::t_resolved_for(locale, "Anarlog is Locked");
+        let title = crate::i18n::t_resolved_for(locale, "Wavesync is Locked");
         root.child(screen_for_locale(
             "app-lock",
             title.text,
             title.locale,
-            "View Anarlog",
+            "View Wavesync",
             lock.prompt.is_some(),
             locale,
             colors,
@@ -706,8 +706,8 @@ pub fn screen(
     let (resolved_title, title_locale) = if title.as_ref() == "Note is Locked" {
         let resolved = crate::i18n::t_resolved_for(locale, "Note is Locked");
         (SharedString::new_static(resolved.text), resolved.locale)
-    } else if title.as_ref() == "Anarlog is Locked" {
-        let resolved = crate::i18n::t_resolved_for(locale, "Anarlog is Locked");
+    } else if title.as_ref() == "Wavesync is Locked" {
+        let resolved = crate::i18n::t_resolved_for(locale, "Wavesync is Locked");
         (SharedString::new_static(resolved.text), resolved.locale)
     } else {
         (title, crate::i18n::SOURCE_LOCALE)

@@ -92,7 +92,7 @@ impl Relay {
             | ExtensionMessage::MeetingStop => {
                 let Some(token) = self.token() else {
                     return vec![ExtensionEvent::Error {
-                        message: "Anarlog isn't recording this meeting.".into(),
+                        message: "Wavesync isn't recording this meeting.".into(),
                     }];
                 };
                 let command = match message {

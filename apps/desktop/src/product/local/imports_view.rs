@@ -229,7 +229,7 @@ impl ImportsView {
             row.open = true;
             row.error = Some(match provider.direct {
                 Some(Direct::McpOauth | Direct::Cli) => format!(
-                    "{} connections aren't available in this version of Anarlog yet. Use files instead.",
+                    "{} connections aren't available in this version of Wavesync yet. Use files instead.",
                     provider.name
                 ),
                 _ => i18n::t(integrations::SETUP_ERROR, cx).to_string(),
@@ -949,7 +949,7 @@ impl ImportsView {
                         .line_height(px(16.))
                         .text_color(colors.muted_foreground)
                         .child(i18n::t(
-                            "New meetings are imported automatically while Anarlog is running.",
+                            "New meetings are imported automatically while Wavesync is running.",
                             cx,
                         )),
                 )

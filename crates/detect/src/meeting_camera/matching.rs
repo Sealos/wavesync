@@ -366,17 +366,17 @@ mod tests {
     #[test]
     fn anarlog_camera_never_matches_char_camera() {
         let row = labels(&[
-            "Anarlog Camera, Checked, under Camera group, 2 of 4",
+            "Wavesync Camera, Checked, under Camera group, 2 of 4",
             "UTListTableCellView",
-            "Anarlog Camera",
+            "Wavesync Camera",
         ]);
-        assert!(names_camera("Anarlog Camera", &row));
-        assert!(webex_entry_checked("Anarlog Camera", &row));
-        for other in ["Char Camera", "Char Watermark", "Anarlog Camera (dev)"] {
-            assert!(!names_camera("Anarlog Camera", &labels(&[other])));
+        assert!(names_camera("Wavesync Camera", &row));
+        assert!(webex_entry_checked("Wavesync Camera", &row));
+        for other in ["Char Camera", "Char Watermark", "Wavesync Camera (dev)"] {
+            assert!(!names_camera("Wavesync Camera", &labels(&[other])));
         }
         assert!(!webex_entry_checked(
-            "Anarlog Camera",
+            "Wavesync Camera",
             &labels(&["Char Camera, Checked, under Camera group, 3 of 4"])
         ));
     }

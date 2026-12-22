@@ -79,15 +79,14 @@ pub fn app_menus(state: &MenuState) -> Vec<Menu> {
     };
     vec![
         menu(
-            SharedString::new_static("Anarlog"),
+            SharedString::new_static("Wavesync"),
             vec![
-                MenuItem::action(tr("About Anarlog"), About),
-                MenuItem::action(state.update.0.clone(), CheckUpdate).disabled(!state.update.1),
+                MenuItem::action(tr("About Wavesync"), About),
                 MenuItem::action(tr("Settings"), Settings),
                 MenuItem::separator(),
                 MenuItem::os_submenu(tr("Services"), gpui::SystemMenuType::Services),
                 MenuItem::separator(),
-                MenuItem::action(tr("Hide Anarlog"), HideApp),
+                MenuItem::action(tr("Hide Wavesync"), HideApp),
                 MenuItem::action(tr("Hide Others"), HideOthers),
                 MenuItem::action(tr("Show All"), ShowAll),
                 MenuItem::separator(),
@@ -141,13 +140,6 @@ pub fn app_menus(state: &MenuState) -> Vec<Menu> {
                 MenuItem::action(tr("Zoom"), Zoom),
                 MenuItem::separator(),
                 MenuItem::action(tr("Close Window"), CloseWindow),
-            ],
-        ),
-        menu(
-            tr("Help"),
-            vec![
-                MenuItem::action(tr("Report Bug"), ReportBug),
-                MenuItem::action(tr("Suggest Feature"), SuggestFeature),
             ],
         ),
     ]
@@ -1208,8 +1200,8 @@ mod tests {
         let ja_menus = app_menus(&ja);
         assert_eq!(en_menus.len(), 6);
         assert_eq!(ko_menus.len(), 6);
-        assert_eq!(en_menus[0].name, "Anarlog");
-        assert_eq!(ko_menus[0].name, "Anarlog");
+        assert_eq!(en_menus[0].name, "Wavesync");
+        assert_eq!(ko_menus[0].name, "Wavesync");
         assert_eq!(en_menus[1].name, "File");
         assert_eq!(ko_menus[1].name, "파일");
         assert_eq!(ko_menus[2].name, "편집");
@@ -1238,10 +1230,10 @@ mod tests {
         assert_eq!(
             action_names(&ko_menus[0]),
             vec![
-                "Anarlog에 관하여",
+                "Wavesync에 관하여",
                 "업데이트 확인",
                 "설정",
-                "Anarlog 가리기",
+                "Wavesync 가리기",
                 "기타 가리기",
                 "모두 보기",
                 "종료",

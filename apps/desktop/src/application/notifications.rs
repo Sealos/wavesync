@@ -251,7 +251,7 @@ fn update_notice(
         UpdateMenu::RestartToApply(version) => {
             let (message, msg_locale) = crate::i18n::tf_resolved_for(
                 locale,
-                "Anarlog {0} is ready to install",
+                "Wavesync {0} is ready to install",
                 &[("0", version.as_ref())],
             );
             let act = if restart {
@@ -277,7 +277,7 @@ fn update_notice(
                 .unwrap_or_default();
             let (message, msg_locale) = crate::i18n::tf_resolved_for(
                 locale,
-                "Downloading Anarlog {0}{progress}",
+                "Downloading Wavesync {0}{progress}",
                 &[("0", version.as_ref()), ("progress", &progress)],
             );
             Notice {
@@ -312,7 +312,7 @@ fn update_notice(
         UpdateMenu::Available(version) => {
             let (message, msg_locale) = crate::i18n::tf_resolved_for(
                 locale,
-                "Anarlog {0} is available",
+                "Wavesync {0} is available",
                 &[("0", version.as_ref())],
             );
             Notice {
@@ -387,7 +387,7 @@ fn registry(inputs: &Inputs) -> Vec<Notice> {
     });
     if let Some(version) = inputs.updated.filter(|_| !inputs.live) {
         let (message, msg_locale) =
-            crate::i18n::tf_resolved_for(locale, "Updated to Anarlog {0}", &[("0", version)]);
+            crate::i18n::tf_resolved_for(locale, "Updated to Wavesync {0}", &[("0", version)]);
         notices.push(Notice {
             action: Some((
                 crate::i18n::t_resolved_for(locale, "What's new"),
@@ -402,7 +402,7 @@ fn registry(inputs: &Inputs) -> Vec<Notice> {
         });
     }
     if signed_out {
-        let message = crate::i18n::t_resolved_for(locale, "Sign in to get the most out of Anarlog");
+        let message = crate::i18n::t_resolved_for(locale, "Sign in to get the most out of Wavesync");
         notices.push(Notice {
             dismissal: "auth-promotion".into(),
             action: Some((crate::i18n::t_resolved_for(locale, "Sign in"), Act::SignIn)),
@@ -1212,7 +1212,7 @@ mod tests {
         };
         let notices = registry(&updated);
         assert_eq!(ids(&notices), ["updated:1.2.0"]);
-        assert_eq!(notices[0].message, "Updated to Anarlog 1.2.0");
+        assert_eq!(notices[0].message, "Updated to Wavesync 1.2.0");
         assert_eq!(
             notices[0].action,
             Some((
@@ -1237,7 +1237,7 @@ mod tests {
         };
         assert_eq!(notice(UpdateMenu::CheckForUpdate, false), None);
         let downloading = notice(UpdateMenu::Downloading("1.2.0".into(), Some(58)), false).unwrap();
-        assert_eq!(downloading.message, "Downloading Anarlog 1.2.0 (58%)");
+        assert_eq!(downloading.message, "Downloading Wavesync 1.2.0 (58%)");
         assert!(downloading.loading && downloading.action.is_none());
         let ready = notice(UpdateMenu::RestartToApply("1.2.0".into()), false).unwrap();
         assert_eq!(
@@ -1277,7 +1277,7 @@ mod tests {
         let older = ready("1.2.0");
         let notices = registry(&automatic(&older));
         assert_eq!(ids(&notices), ["desktop-update:1.2.0:ready"]);
-        assert_eq!(notices[0].message, "Anarlog 1.2.0 is ready to install");
+        assert_eq!(notices[0].message, "Wavesync 1.2.0 is ready to install");
         assert_eq!(
             notices[0].action,
             Some((crate::i18n::LocalizedText::english("Restart"), Act::Install))

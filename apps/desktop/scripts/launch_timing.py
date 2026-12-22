@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
 """Time how long a desktop app takes from launch to a usable main window.
 
-Compares builds of Anarlog with each other and with any other app (macOS Calculator):
+Compares builds of Wavesync with each other and with any other app (macOS Calculator):
 
-  launch_timing.py seed --profile /tmp/anlg-bench Anarlog.app
-  launch_timing.py measure --profile /tmp/anlg-bench --runs 10 Anarlog.app
+  launch_timing.py seed --profile /tmp/anlg-bench Wavesync.app
+  launch_timing.py measure --profile /tmp/anlg-bench --runs 10 Wavesync.app
   launch_timing.py measure --runs 10 /System/Applications/Calculator.app
-  launch_timing.py measure --cold --runs 5 --profile /tmp/anlg-bench Anarlog.app
+  launch_timing.py measure --cold --runs 5 --profile /tmp/anlg-bench Wavesync.app
 
 Each run starts the clock right before the launch request (LaunchServices through 'open' on
 macOS, exec on Linux) and reports, in milliseconds from that point:
 
   window       the app's first on-screen normal window (macOS only; works for any app)
-  first_frame  Anarlog's first presented frame of the main window
-  ready_frame  Anarlog's first presented frame with the note list loaded: the usable window
+  first_frame  Wavesync's first presented frame of the main window
+  ready_frame  Wavesync's first presented frame with the note list loaded: the usable window
 
-Anarlog reports its own milestones when ANLG_STARTUP_TIMING names a file (see
+Wavesync reports its own milestones when ANLG_STARTUP_TIMING names a file (see
 apps/desktop/src/startup_timing.rs). Builds without that hook report only 'window'.
-Anarlog always runs with an isolated '--profile'; never point it at real data.
+Wavesync always runs with an isolated '--profile'; never point it at real data.
 
 'seed' fills a profile with N meetings (default 5,000), like a real library: each has its
 notes, half of them a summary, and one has 20,000 words of notes. Warm runs follow an untimed
@@ -174,13 +174,13 @@ def executable(app: Path) -> Path:
 
 
 def is_anarlog(app: Path) -> bool:
-    """Anarlog bundles are com.hyprnote.*; a bare executable here is always Anarlog."""
+    """Wavesync bundles are app.wavesync.*; a bare executable here is always Wavesync."""
     info = app / "Contents" / "Info.plist"
     if not info.is_file():
         return True
     with info.open("rb") as file:
         identifier = plistlib.load(file).get("CFBundleIdentifier", "")
-    return identifier.startswith("com.hyprnote.")
+    return identifier.startswith("app.wavesync.")
 
 
 def read_marks(path: Path) -> dict[str, int]:
@@ -453,7 +453,7 @@ def main() -> int:
         "app", type=Path, help=".app bundle on macOS, executable on Linux"
     )
     parser.add_argument(
-        "--profile", type=Path, help="isolated Anarlog profile directory"
+        "--profile", type=Path, help="isolated Wavesync profile directory"
     )
     parser.add_argument("--notes", type=int, default=5000)
     parser.add_argument("--runs", type=int, default=10)
@@ -474,7 +474,7 @@ def main() -> int:
     profile = options.profile.resolve() if options.profile else None
     if not profile and is_anarlog(app):
         parser.error(
-            "Anarlog needs an isolated --profile; without one it opens real data"
+            "Wavesync needs an isolated --profile; without one it opens real data"
         )
     label = options.label or app.name
     with tempfile.TemporaryDirectory(prefix="launch-timing-") as scratch:

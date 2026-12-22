@@ -13,7 +13,7 @@ use crate::{
 };
 
 pub const MEETING_DISCLOSURE_MESSAGE: &str =
-    "I'm using Anarlog to record and transcribe this meeting. https://anarlog.so";
+    "I'm using Wavesync to record and transcribe this meeting. https://anarlog.so";
 
 pub const MEETING_DISCLOSURE_MESSAGE_VERSION: &str = "anarlog-disclosure-v1";
 

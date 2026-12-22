@@ -3587,54 +3587,6 @@ impl NoteView {
         )
     }
 
-    fn meeting_control(&self, colors: Theme, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        (self.mode != SessionMode::Finalizing && self.meeting_over())
-            .then(|| self.share_button(colors, cx))
-    }
-
-    fn share_button(&self, colors: Theme, cx: &mut Context<Self>) -> impl IntoElement {
-        let popover = self
-            .share
-            .as_ref()
-            .filter(|(session, ..)| self.current.as_ref().map(|s| &s.summary.id) == Some(session))
-            .map(|(_, popover, _)| popover.clone());
-        let open = popover.is_some();
-        let tint = if open {
-            colors.foreground
-        } else {
-            colors.muted_foreground
-        };
-        let share = crate::i18n::t_resolved("Share", cx);
-        div()
-            .relative()
-            .flex_shrink_0()
-            .child(
-                div()
-                    .id("share-note")
-                    .a11y_button(share.text)
-                    .a11y_language(share.locale)
-                    .aria_expanded(open)
-                    .size(px(28.))
-                    .rounded(radius::FULL)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_color(tint)
-                    .when(open, |view| view.bg(colors.accent))
-                    .hover(|view| view.bg(colors.accent).text_color(colors.foreground))
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_share(window, cx)))
-                    .group("note-share")
-                    .child(
-                        icon("editor/Share08Icon.svg", 16., tint)
-                            .group_hover("note-share", |style| style.text_color(colors.foreground)),
-                    ),
-            )
-            .when_some(popover, |view, popover| {
-                view.child(sharing::anchor(popover))
-            })
-    }
-
     pub(crate) fn set_bottom_inset(&self, inset: Pixels, cx: &mut Context<Self>) {
         for editor in self.editors() {
             editor.update(cx, |editor, cx| editor.set_bottom_inset(inset, cx));
@@ -3801,7 +3753,6 @@ impl NoteView {
                                 }),
                         )
                     })
-                    .children(self.meeting_control(colors, cx))
                     .child({
                         let more = crate::i18n::t_resolved("More", cx);
                         div()
@@ -5584,7 +5535,7 @@ mod tests {
         futures::executor::block_on(ready.receive()).unwrap();
         let open = futures::executor::block_on(
             runtime
-                .create_note("Welcome to Anarlog".into())
+                .create_note("Welcome to Wavesync".into())
                 .unwrap()
                 .receive(),
         )

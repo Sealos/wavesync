@@ -373,7 +373,7 @@ async fn dispatch(
             } else {
                 json!({"jsonrpc": "2.0", "id": id, "error": {
                     "code": -32601,
-                    "message": "Anarlog doesn't give Google Antigravity tools or files.",
+                    "message": "Wavesync doesn't give Google Antigravity tools or files.",
                 }})
             };
             let _ = write(stdin, &reply).await;

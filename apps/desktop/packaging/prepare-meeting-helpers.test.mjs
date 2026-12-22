@@ -49,13 +49,13 @@ test("the bundled bridge identity matches its pinned extension and is removed wh
     const extension = pinnedExtension({
       ANARLOG_BROWSER_MEETING_EXTENSION_KEY: publicDer,
     });
-    const channel = channelFor("com.hyprnote.stable");
+    const channel = channelFor("app.wavesync.stable");
     writeNativeHostConfig(dir, channel, extension);
     const config = path.join(dir, "native-host.json");
     assert.deepEqual(JSON.parse(readFileSync(config, "utf8")), {
       version: 1,
       extensionId: extension.id,
-      nativeHost: "so.anarlog.browser_meeting",
+      nativeHost: "app.wavesync.browser_meeting",
     });
     writeNativeHostConfig(dir, channel, null);
     assert.equal(existsSync(config), false);
@@ -85,7 +85,7 @@ test("the App Store build never gets meeting helpers", () => {
 
 test("channel config resolution reads GPUI packaging configs without touching desktop/src-tauri", () => {
   const stableByChannel = resolveChannelConfigPath({
-    ANARLOG_CHANNEL: "stable",
+    WAVESYNC_CHANNEL: "stable",
   });
   assert.equal(existsSync(stableByChannel), true);
   assert.ok(
@@ -104,7 +104,7 @@ test("channel config resolution reads GPUI packaging configs without touching de
   );
   assert.throws(
     () => resolveChannelConfigPath({}),
-    /DESKTOP_CONF_PATH or ANARLOG_CHANNEL/,
+    /DESKTOP_CONF_PATH or WAVESYNC_CHANNEL/,
   );
 });
 
@@ -116,7 +116,7 @@ test("a camera version sysextd can't order is refused instead of bundled", () =>
     const env = {
       APPLE_TEAM_ID: "ABCDE12345",
       DEVELOPER_ID_APPLICATION:
-        "Developer ID Application: Anarlog (ABCDE12345)",
+        "Developer ID Application: Wavesync (ABCDE12345)",
       ANARLOG_CAMERA_APP_PROFILE: profile,
       ANARLOG_CAMERA_EXTENSION_PROFILE: profile,
     };

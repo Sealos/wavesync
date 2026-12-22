@@ -837,7 +837,7 @@ impl TeamsView {
             .user
             .as_ref()
             .and_then(|(_, email)| email.clone())
-            .map_or_else(|| "An Anarlog user".to_owned(), |email| email.to_string());
+            .map_or_else(|| "An Wavesync user".to_owned(), |email| email.to_string());
         self.mutate(
             busy,
             async move { client::deliver_invitation(&*calls, &id, &name, &email, &sender).await },

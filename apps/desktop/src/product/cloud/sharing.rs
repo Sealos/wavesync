@@ -2696,7 +2696,7 @@ impl Core {
                 Method::POST,
                 &format!("/shared-notes/{share}/recap/email"),
                 Some(&json!({"recipients": recipients, "footer": footer,
-                "senderName": lease.identity.email.as_deref().unwrap_or("An Anarlog user"),
+                "senderName": lease.identity.email.as_deref().unwrap_or("An Wavesync user"),
                 "noteTitle": title, "noteBody": body, "deliveryId": uuid::Uuid::new_v4().to_string()})),
             )
             .await?;

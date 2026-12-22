@@ -108,41 +108,13 @@ impl PreferencesView {
         let mut system = vec![
             self.grouped_switch_row(
                 "autostart",
-                i18n::t_resolved("Start Anarlog at login", cx),
+                i18n::t_resolved("Start Wavesync at login", cx),
                 None,
                 true,
                 &colors,
                 cx,
             ),
-            self.grouped_switch_row(
-                "automatic_updates",
-                i18n::t_resolved("Download updates automatically", cx),
-                crate::platform::updater::installs_automatically().then(|| {
-                    i18n::t(
-                        "Downloaded updates install the next time you open Anarlog.",
-                        cx,
-                    )
-                }),
-                true,
-                &colors,
-                cx,
-            ),
-            self.grouped_switch_row(
-                "restart_for_updates",
-                i18n::t_resolved("Restart automatically to install updates", cx),
-                Some(i18n::t(
-                    "When an update is ready, Anarlog restarts after a 30-second countdown you can cancel. It waits for meetings to end.",
-                    cx,
-                )),
-                true,
-                &colors,
-                cx,
-            ),
         ];
-        system.extend(
-            self.ready_update(&colors, cx)
-                .map(|row| (row.into_any_element(), None)),
-        );
         if macos {
             system.push(self.grouped_switch_row(
                 "show_app_in_dock",
@@ -297,33 +269,18 @@ impl PreferencesView {
             ),
             &colors,
         );
-        let whats_new = i18n::t_resolved("What's new", cx);
-        let mut about = vec![(
+        let about = vec![(
             controls::setting_row(
-                format!("Anarlog {}", crate::platform::package::VERSION),
+                format!("Wavesync {}", crate::platform::package::VERSION),
                 None,
                 false,
-                controls::outline_button(
-                    "settings-whats-new",
-                    whats_new.text,
-                    true,
-                    &colors,
-                    Some(Box::new(cx.listener(|_, _, _, cx| {
-                        cx.emit(super::OpenSettingsPage("changelog"))
-                    }))),
-                )
-                .a11y_language(whats_new.locale)
-                .debug_selector(|| "settings-whats-new".into()),
+                div(),
                 &colors,
             )
             .into_any_element(),
             None,
         )];
-        if cfg!(target_os = "linux") {
-            about.extend(self.menu_items(&colors, cx));
-        }
         page(32.)
-            .children(self.lock_banner(&["automatic_updates"], &colors, cx))
             .child(controls::settings_group(
                 "general-settings",
                 system,
@@ -376,9 +333,6 @@ impl PreferencesView {
                                     ],
                                     &colors,
                                 ))
-                                .when(macos, |view| {
-                                    view.child(self.app_icons(&colors, window, cx))
-                                })
                         }),
                     )),
             )
@@ -388,55 +342,6 @@ impl PreferencesView {
                     .child(controls::settings_group("about-settings", about, &colors)),
             )
             .into_any_element()
-    }
-
-    fn menu_items(
-        &self,
-        colors: &Theme,
-        cx: &Context<Self>,
-    ) -> Vec<(AnyElement, Option<controls::Handler>)> {
-        let open = i18n::t_resolved("Open", cx);
-        let quit = i18n::t_resolved("Quit", cx);
-        [
-            ("Documentation", "https://docs.anarlog.so"),
-            ("Report a Bug", "https://anarlog.so/discord"),
-            ("Suggest a Feature", "https://anarlog.so/discord"),
-        ]
-        .map(|(label, url)| {
-            setting_row(
-                i18n::t_resolved(label, cx),
-                None,
-                false,
-                controls::text_button(
-                    SharedString::from(format!("settings-help:{label}")),
-                    open.text,
-                    true,
-                    colors,
-                    Some(Box::new(move |_, _, cx| cx.open_url(url))),
-                )
-                .a11y_language(open.locale),
-                colors,
-            )
-        })
-        .into_iter()
-        .chain([setting_row(
-            i18n::t_resolved("Quit Anarlog", cx),
-            None,
-            false,
-            controls::outline_button(
-                "settings-quit",
-                quit.text,
-                true,
-                colors,
-                Some(Box::new(|_, window, cx| {
-                    window.dispatch_action(Box::new(crate::native_events::Quit), cx)
-                })),
-            )
-            .a11y_language(quit.locale),
-            colors,
-        )])
-        .map(|row| (row.into_any_element(), None))
-        .collect()
     }
 
     fn spoken_languages(&self, colors: &Theme, window: &Window, cx: &mut Context<Self>) -> Div {
@@ -786,44 +691,6 @@ impl PreferencesView {
         rows
     }
 
-    fn ready_update(&self, colors: &Theme, cx: &mut Context<Self>) -> Option<gpui::Stateful<Div>> {
-        let version = cx
-            .try_global::<crate::contracts::ReadyUpdate>()?
-            .0
-            .clone()?;
-        let (title, title_locale) = i18n::tf_resolved(
-            "Anarlog {0} is ready to install",
-            &[("0", version.as_ref())],
-            cx,
-        );
-        let detail = (self.flag("automatic_updates")
-            && crate::platform::updater::installs_automatically())
-        .then(|| i18n::t_shared("It installs the next time you open Anarlog.", cx));
-        let restart = i18n::t_resolved("Restart to Apply Update", cx);
-        Some(
-            controls::setting_row(
-                title,
-                detail,
-                false,
-                i18n::locale_scope(
-                    "locale:restart-to-update",
-                    restart.locale,
-                    controls::outline_button(
-                        "restart-to-update",
-                        restart.text,
-                        true,
-                        colors,
-                        Some(Box::new(
-                            cx.listener(|_, _, _, cx| cx.emit(super::RestartToUpdate)),
-                        )),
-                    ),
-                ),
-                colors,
-            )
-            .a11y_language(title_locale),
-        )
-    }
-
     fn export_location(&self, colors: &Theme, cx: &mut Context<Self>) -> Div {
         let stored = self.text("export_directory");
         let path = if stored.is_empty() {
@@ -951,173 +818,6 @@ impl PreferencesView {
             }
         })
         .detach();
-    }
-
-    fn app_icons(&self, colors: &Theme, window: &Window, cx: &mut Context<Self>) -> Div {
-        const OPTIONS: [(&str, &str); 10] = [
-            ("default", "Default"),
-            ("stable", "Production"),
-            ("anagram", "Anagram"),
-            ("dev", "Blueprint"),
-            ("staging", "Sketch"),
-            ("journal", "Field Journal"),
-            ("notepad", "Notepad"),
-            ("stone", "Stone"),
-            ("typewriter-key", "Typewriter Key"),
-            ("walnut", "Walnut"),
-        ];
-        let pro = super::account::is_pro(cx);
-        let stored = self.text("app_icon");
-        let default = crate::platform::system_settings::DEFAULT_ICON;
-        fn resolve(value: &'static str) -> &'static str {
-            if value == "default" {
-                crate::platform::system_settings::DEFAULT_ICON
-            } else {
-                value
-            }
-        }
-        let current = OPTIONS
-            .iter()
-            .find(|(value, _)| *value == stored)
-            .map_or(default, |(value, _)| resolve(value));
-        let dark = matches!(
-            window.appearance(),
-            gpui::WindowAppearance::Dark | gpui::WindowAppearance::VibrantDark
-        );
-        let sky = |light: u32, dark_color: u32, alpha: f32| {
-            Hsla::from(gpui::rgb(if dark { dark_color } else { light })).opacity(alpha)
-        };
-        let writable = self.writable("app_icon");
-        let requires_pro = i18n::t_resolved("Requires Anarlog Pro", cx);
-        div()
-            .flex()
-            .flex_col()
-            .gap_4()
-            .child(section_title(i18n::t_resolved("App icon", cx)))
-            .child(
-                div().flex().flex_wrap().gap_3().children(
-                    OPTIONS
-                        .into_iter()
-                        .filter(|(value, _)| *value == "default" || *value != default)
-                        .map(|(value, _)| {
-                            let name = resolve(value);
-                            let selected = name == current;
-                            let locked = !pro && !selected;
-                            let preview =
-                                if matches!(name, "stable" | "anagram" | "dev" | "staging") {
-                                    format!(
-                                        "product/app-icons/{name}-{}.png",
-                                        if dark { "dark" } else { "light" }
-                                    )
-                                } else {
-                                    format!("product/app-icons/{name}.png")
-                                };
-                            div()
-                                .id(SharedString::from(format!("app-icon-{value}")))
-                                .a11y_radio(
-                                    if locked {
-                                        format!("{name}, {}", requires_pro.text)
-                                    } else {
-                                        name.to_owned()
-                                    },
-                                    selected,
-                                )
-                                .a11y_language(if locked {
-                                    requires_pro.locale
-                                } else {
-                                    i18n::SOURCE_LOCALE
-                                })
-                                .group(SharedString::from(format!("app-icon-{value}")))
-                                .relative()
-                                .p(px(2.))
-                                .pb(px(10.))
-                                .cursor_pointer()
-                                .when(selected, |view| {
-                                    view.child(
-                                        div()
-                                            .absolute()
-                                            .bottom(px(2.))
-                                            .left(px(11.))
-                                            .w(px(56.))
-                                            .h(px(16.))
-                                            .rounded(radius::FULL)
-                                            .shadow(vec![gpui::BoxShadow {
-                                                color: sky(0x38bdf8, 0x7dd3fc, 0.6),
-                                                offset: gpui::point(px(0.), px(0.)),
-                                                blur_radius: px(12.),
-                                                spread_radius: px(0.),
-                                                inset: false,
-                                            }]),
-                                    )
-                                    .child(
-                                        div()
-                                            .absolute()
-                                            .bottom(px(6.))
-                                            .left(px(23.))
-                                            .w(px(32.))
-                                            .h(px(6.))
-                                            .rounded(radius::FULL)
-                                            .shadow(vec![gpui::BoxShadow {
-                                                color: sky(0x7dd3fc, 0xbae6fd, 0.9),
-                                                offset: gpui::point(px(0.), px(0.)),
-                                                blur_radius: px(3.),
-                                                spread_radius: px(0.),
-                                                inset: false,
-                                            }]),
-                                    )
-                                })
-                                .child(
-                                    div()
-                                        .relative()
-                                        .size(px(64.))
-                                        .when(selected, |view| view.top(px(-6.)))
-                                        .flex()
-                                        .items_center()
-                                        .justify_center()
-                                        .rounded(radius::XL)
-                                        .overflow_hidden()
-                                        .child(
-                                            gpui::img(SharedString::from(preview))
-                                                .flex_shrink_0()
-                                                .size(px(74.24))
-                                                .group_hover(
-                                                    SharedString::from(format!("app-icon-{value}")),
-                                                    |style| style.size(px(77.44)),
-                                                ),
-                                        ),
-                                )
-                                .when(locked, |view| {
-                                    view.child(
-                                        div()
-                                            .absolute()
-                                            .right(px(4.))
-                                            .bottom(px(12.))
-                                            .size(px(20.))
-                                            .flex()
-                                            .items_center()
-                                            .justify_center()
-                                            .rounded(radius::FULL)
-                                            .border_1()
-                                            .border_color(colors.border)
-                                            .bg(colors.background)
-                                            .shadow_xs()
-                                            .child(controls::icon(
-                                                "product/LockPasswordIcon.svg",
-                                                12.,
-                                                colors.muted_foreground,
-                                            )),
-                                    )
-                                })
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    if locked {
-                                        cx.emit(super::PlanRequired);
-                                    } else if writable {
-                                        this.set("app_icon", json!(value), cx);
-                                    }
-                                }))
-                        }),
-                ),
-            )
     }
 
     pub(super) fn notifications(
@@ -1575,13 +1275,10 @@ impl PreferencesView {
     }
 
     pub(super) fn meetings(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
-        const ACCESS_WIDTH: f32 = 240.;
         let colors = theme(window);
         let pro = super::account::is_pro(cx);
         let macos = cfg!(target_os = "macos");
         let windows = cfg!(target_os = "windows");
-        let share = self.text("default_meeting_share_access");
-        let only_me = i18n::t_resolved("Only me", cx);
         let notify = !self.flag("notification_disabled");
         let detect = self.flag("notification_detect");
         let automatic = self.flag("auto_start_scheduled_meetings");
@@ -1600,45 +1297,7 @@ impl PreferencesView {
             )
         };
         let section = |title, group| div().child(section_title(title).mb_4()).child(group);
-        let access = self.dropdown_select(
-            "default_meeting_share_access",
-            vec![
-                SelectOption::localized("me", only_me),
-                SelectOption::localized(
-                    "participants",
-                    i18n::t_resolved("People in the meeting", cx),
-                ),
-                SelectOption::localized(
-                    "workspace",
-                    i18n::t_resolved("Everyone in the workspace", cx),
-                ),
-            ],
-            &share,
-            only_me,
-            self.writable("default_meeting_share_access"),
-            false,
-            ACCESS_WIDTH,
-            |this, value, cx| this.set("default_meeting_share_access", json!(value), cx),
-            window,
-            cx,
-        );
-        let narrow = window.viewport_size().width < px(640.);
-        let mut privacy = vec![(
-            setting_row(
-                i18n::t_resolved("Who can open new meeting notes", cx),
-                None,
-                false,
-                div()
-                    .when(narrow, |view| view.w_full())
-                    .child(div().w(px(ACCESS_WIDTH)).max_w_full().child(access)),
-                &colors,
-            )
-            .when(narrow, |row| {
-                row.flex_col().flex_nowrap().items_stretch().gap_2()
-            })
-            .into_any_element(),
-            None,
-        )];
+        let mut privacy = Vec::new();
         if !windows {
             privacy.push(self.grouped_switch_row(
                 "consent_auto_send_chat",
@@ -1786,10 +1445,12 @@ impl PreferencesView {
                 &colors,
                 cx,
             ))
-            .child(section(
-                i18n::t_resolved("Privacy", cx),
-                controls::settings_group("meeting-privacy-settings", privacy, &colors),
-            ))
+            .when(!privacy.is_empty(), |view| {
+                view.child(section(
+                    i18n::t_resolved("Privacy", cx),
+                    controls::settings_group("meeting-privacy-settings", privacy, &colors),
+                ))
+            })
             .child(section(
                 i18n::t_resolved("Upcoming meetings", cx),
                 controls::settings_group("upcoming-meetings-settings", upcoming, &colors),
@@ -1999,29 +1660,10 @@ impl PreferencesView {
 
     pub(super) fn privacy(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let colors = theme(window);
-        let lock_label = i18n::t_resolved("Require unlocking to open Anarlog", cx);
+        let lock_label = i18n::t_resolved("Require unlocking to open Wavesync", cx);
         let retention = self.text("audio_retention");
         let retention_keys = ["audio_retention", "save_recordings"];
         let section = |title, group| div().child(section_title(title).mb_4()).child(group);
-        let shared = [
-            self.switch_row(
-                "telemetry_consent",
-                i18n::t_resolved("Share usage data", cx),
-                None,
-                true,
-                &colors,
-                cx,
-            ),
-            self.switch_row(
-                "crash_reporting_consent",
-                i18n::t_resolved("Share error reports", cx),
-                None,
-                true,
-                &colors,
-                cx,
-            ),
-        ]
-        .map(|row| (row, None));
         let keep_recordings = locked_setting_row(
             i18n::t_resolved("Keep recordings", cx),
             None,
@@ -2094,18 +1736,9 @@ impl PreferencesView {
             .map(|row| (row, None));
         page(32.)
             .children(self.lock_banner(
-                &[
-                    "telemetry_consent",
-                    "crash_reporting_consent",
-                    "audio_retention",
-                    "save_recordings",
-                ],
+                &["audio_retention", "save_recordings"],
                 &colors,
                 cx,
-            ))
-            .child(section(
-                i18n::t_resolved("Shared with Anarlog", cx),
-                controls::settings_group("shared-with-anarlog-settings", shared, &colors),
             ))
             .child(section(
                 i18n::t_resolved("On this device", cx),
@@ -3059,7 +2692,7 @@ type FixedShortcut = (&'static str, u8, &'static str);
 
 const FIXED_SHORTCUTS: [(&str, &[FixedShortcut]); 3] = [
     (
-        "In Anarlog",
+        "In Wavesync",
         &[
             ("New note", SECONDARY, "N"),
             ("New note and start recording", SECONDARY | SHIFT, "N"),
@@ -3354,7 +2987,7 @@ mod tests {
     fn dictation_names_the_model_a_start_would_use() {
         assert_eq!(
             dictation_model_label("anarlog", "").as_deref(),
-            Some("Anarlog · Pro (Cloud)")
+            Some("Wavesync · Pro (Cloud)")
         );
         assert_eq!(dictation_model_label("deepgram", ""), None);
         assert_eq!(dictation_model_label("", "nova-3"), None);
@@ -3377,9 +3010,9 @@ mod tests {
     fn dictionary_terms_normalize_like_shipping() {
         assert_eq!(
             normalize_terms(
-                ["  Anarlog ", "anarlog", "a", "Linear   issue", "GPUI"].map(String::from)
+                ["  Wavesync ", "anarlog", "a", "Linear   issue", "GPUI"].map(String::from)
             ),
-            ["Anarlog", "Linear issue", "GPUI"]
+            ["Wavesync", "Linear issue", "GPUI"]
         );
         assert!(stored_terms("not json").is_empty());
     }

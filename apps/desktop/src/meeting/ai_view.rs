@@ -533,7 +533,7 @@ impl Render for MessageRow {
             .child(if self.is_user {
                 crate::i18n::t("You", cx)
             } else {
-                "Anarlog"
+                "Wavesync"
             })
             .child(SharedString::from(self.text.clone()))
     }

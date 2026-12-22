@@ -7,15 +7,10 @@ use uuid::Uuid;
 use crate::{Result, ServiceError};
 
 const SCHEMES: &[&str] = &[
-    "anarlog",
-    "anarlog-staging",
-    "anarlog-nightly",
-    "anarlog-dev",
-    "hyprnote",
-    "hyprnote-staging",
-    "hyprnote-nightly",
-    "hypr",
-    "char",
+    "wavesync",
+    "wavesync-staging",
+    "wavesync-nightly",
+    "wavesync-dev",
 ];
 
 #[derive(Clone, Default, Deserialize)]

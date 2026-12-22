@@ -126,7 +126,7 @@ async fn handle_connection(
             &mut stream,
             "400 Bad Request",
             "Something went wrong",
-            "Invalid sign-in callback. Close this tab and try again in Anarlog.",
+            "Invalid sign-in callback. Close this tab and try again in Wavesync.",
         )
         .await;
         return None;
@@ -171,7 +171,7 @@ async fn handle_connection(
             &mut stream,
             "400 Bad Request",
             "Sign-in expired",
-            "This sign-in link expired or does not match the active request. Close this tab and try connecting again in Anarlog.",
+            "This sign-in link expired or does not match the active request. Close this tab and try connecting again in Wavesync.",
         )
         .await;
         return None;
@@ -183,7 +183,7 @@ async fn handle_connection(
             &mut stream,
             "400 Bad Request",
             "Sign-in cancelled",
-            &format!("{detail}. Close this tab and return to Anarlog."),
+            &format!("{detail}. Close this tab and return to Wavesync."),
         )
         .await;
         return Some(Err(detail));
@@ -197,7 +197,7 @@ async fn handle_connection(
             &mut stream,
             "200 OK",
             "Connected successfully",
-            "You can close this tab and return to Anarlog.",
+            "You can close this tab and return to Wavesync.",
         )
         .await;
         let mut callback = url::form_urlencoded::Serializer::new(String::new());
@@ -216,7 +216,7 @@ async fn handle_connection(
         &mut stream,
         "400 Bad Request",
         "Something went wrong",
-        "Missing authorization code. Close this tab and try connecting again in Anarlog.",
+        "Missing authorization code. Close this tab and try connecting again in Wavesync.",
     )
     .await;
     None
@@ -279,7 +279,7 @@ async fn write_html(stream: &mut TcpStream, status: &str, title: &str, descripti
     let body = format!(
         "<!DOCTYPE html>\
 <html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-<title>Anarlog</title>\
+<title>Wavesync</title>\
 <style>\
 body{{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;\
 font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#fafaf9;color:#1c1917;}}\

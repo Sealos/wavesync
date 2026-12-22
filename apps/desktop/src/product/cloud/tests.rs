@@ -5946,12 +5946,12 @@ async fn channel_runs_find_the_recovery_key_the_shipping_app_saved() {
     let keychain = super::secrets::mock::Keychain::default();
     let recovery = anlg_e2ee::RecoveryKey::generate().unwrap();
     keychain.insert(
-        "com.anarlog.stable.secure-store",
+        "app.wavesync.stable.secure-store",
         &format!("e2ee:account:{ACCOUNT}:recovery-v1"),
         &recovery.expose_code(),
     );
     let store = Arc::new(ChannelStore::new(anlg_desktop_identity::SecureStore::new(
-        "com.hyprnote.stable",
+        "app.wavesync.stable",
         keychain.entry(),
     )));
     let auth_json = directory.path().join("auth.json");
@@ -6019,7 +6019,7 @@ async fn channel_sign_in_keeps_the_session_in_shippings_store_and_no_sandbox_nam
     let keychain = super::secrets::mock::Keychain::default();
     let store = || -> Arc<dyn SecureStore> {
         Arc::new(ChannelStore::new(anlg_desktop_identity::SecureStore::new(
-            "com.hyprnote.stable",
+            "app.wavesync.stable",
             keychain.entry(),
         )))
     };
@@ -6044,7 +6044,7 @@ async fn channel_sign_in_keeps_the_session_in_shippings_store_and_no_sandbox_nam
     assert_eq!(
         keychain.accounts(),
         [(
-            "com.anarlog.stable.secure-store".to_owned(),
+            "app.wavesync.stable.secure-store".to_owned(),
             "desktop-auth:pending-sign-in".to_owned()
         )]
     );
@@ -6152,7 +6152,7 @@ mod shipping_session {
 
     fn layouts(root: &Path, map: &HashMap<String, String>) -> Vec<(&'static str, Layout)> {
         let paths = |name: &str| AuthPaths {
-            current: root.join(name).join("local/com.hyprnote.stable/auth.json"),
+            current: root.join(name).join("local/app.wavesync.stable/auth.json"),
             legacy: root.join(name).join("data/anarlog/auth.json"),
             legacy_store_json: root.join(name).join("data/anarlog/store.json"),
         };

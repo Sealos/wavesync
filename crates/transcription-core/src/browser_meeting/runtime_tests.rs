@@ -21,7 +21,7 @@ use crate::meeting::{self as runtime, MeetingAudioRouter, MeetingError, MeetingR
 const MEET: &str = "https://meet.google.com/abc-defg-hij";
 const CHROME_PID: u32 = 77;
 const ORIGIN: &str = "chrome-extension://abcdefghijklmnopabcdefghijklmnop/";
-const APP: &str = "com.hyprnote.dev";
+const APP: &str = "app.wavesync.dev";
 
 #[derive(Default)]
 struct Helper {
@@ -477,7 +477,7 @@ async fn a_retiring_bridge_lets_go_of_a_link_no_connection_knew_by_owner() {
     route.retire().await;
     tokio::time::sleep(Duration::from_millis(20)).await;
     assert!(setup.runtime().is_current(&capture));
-    assert!(!setup.paused(), "nothing in Anarlog's window resumes it");
+    assert!(!setup.paused(), "nothing in Wavesync's window resumes it");
     assert!(!setup.runtime().active().unwrap().linked);
 }
 

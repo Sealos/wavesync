@@ -5,8 +5,8 @@ use anlg_hooks::{
     AfterListeningStoppedArgs, BeforeListeningStartedArgs, HookEvent, HookResult, HooksConfig,
 };
 
-const APP_STORE_IDENTIFIER: &str = "com.hyprnote.desktop";
-const DEV_IDENTIFIER: &str = "com.hyprnote.dev";
+const APP_STORE_IDENTIFIER: &str = "app.wavesync.desktop";
+const DEV_IDENTIFIER: &str = "app.wavesync.dev";
 
 pub fn is_app_store_build() -> bool {
     let env_flag = option_env!("ANARLOG_APP_STORE")
@@ -147,9 +147,9 @@ mod tests {
 
     #[test]
     fn app_store_builds_disable_hooks() {
-        assert!(!enabled_for(true, Some("com.hyprnote.stable")));
-        assert!(!enabled_for(false, Some("com.hyprnote.desktop")));
-        assert!(enabled_for(false, Some("com.hyprnote.stable")));
+        assert!(!enabled_for(true, Some("app.wavesync.stable")));
+        assert!(!enabled_for(false, Some("app.wavesync.desktop")));
+        assert!(enabled_for(false, Some("app.wavesync.stable")));
         assert!(enabled_for(false, None));
     }
 

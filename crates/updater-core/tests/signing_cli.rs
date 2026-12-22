@@ -86,7 +86,7 @@ fn cli_signs_artifact_and_verifies_against_tauri_and_standalone_configs() {
 #[test]
 fn cli_supports_private_key_path_output_flag_and_updater_env_aliases() {
     let dir = tempfile::tempdir().unwrap();
-    let artifact_path = dir.path().join("Anarlog.app.tar.gz");
+    let artifact_path = dir.path().join("Wavesync.app.tar.gz");
     let custom_sig_path = dir.path().join("custom.sig");
     let key_file_path = dir.path().join("signing.key");
     fs::write(&artifact_path, b"macos-tarball-payload").unwrap();
@@ -145,7 +145,7 @@ fn cli_supports_private_key_path_output_flag_and_updater_env_aliases() {
         String::from_utf8_lossy(&alias_sign.stderr)
     );
 
-    let default_sig_path = dir.path().join("Anarlog.app.tar.gz.sig");
+    let default_sig_path = dir.path().join("Wavesync.app.tar.gz.sig");
     let verify_default = Command::new(VERIFY_BIN)
         .args([&artifact_path, &default_sig_path, &config_path])
         .output()
@@ -163,8 +163,8 @@ fn cli_signs_with_tauri_generated_key_fixture() {
     const TAURI_TEST_SECRET: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHJzaWduIGVuY3J5cHRlZCBzZWNyZXQga2V5ClJXUlRZMEl5clRKK0IvMmhCeEsvR3R6U1NjQlMya0RTQUhZejhtYklLUElERXBZYUVma0FBQkFBQUFBQUFBQUFBQUlBQUFBQTMrZWt5Rno3alJCSjZESGMvQlRhWHY2YnhFMktiSnF6VUxQaUE1ZzVnQ0JjY0ozeDYxRWZ1SGNNMnB4bGFiRWVBb0IzcGs5aTFrbGVoYy94SW9NUkZaMHZpdXB6eGhUNjVwN3Z3aUdhVExDOU5Zc2R3dUtlT1B4cC9FT3AvczgzQ010blRqSjdOQVk9Cg==";
 
     let dir = tempfile::tempdir().unwrap();
-    let artifact_path = dir.path().join("Anarlog.AppImage");
-    let sig_path = dir.path().join("Anarlog.AppImage.sig");
+    let artifact_path = dir.path().join("Wavesync.AppImage");
+    let sig_path = dir.path().join("Wavesync.AppImage.sig");
     let config_path = dir.path().join("tauri.conf.json");
     fs::write(&artifact_path, b"tauri-generated-key-fixture-payload").unwrap();
     fs::write(

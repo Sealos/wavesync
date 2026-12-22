@@ -225,7 +225,7 @@ impl WindowIdentity {
             } else {
                 Some(TitlebarOptions {
                     title: (matches!(self, Self::Main) && cfg!(target_os = "linux"))
-                        .then(|| "Anarlog".into()),
+                        .then(|| "Wavesync".into()),
                     appears_transparent: cfg!(target_os = "macos"),
                     traffic_light_position: Some(point(px(12.), px(16.))),
                 })

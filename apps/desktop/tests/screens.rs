@@ -1210,7 +1210,7 @@ fn toasts(
         ),
         (
             "toast-info",
-            Toast::info("Updated to Anarlog 2.0.14")
+            Toast::info("Updated to Wavesync 2.0.14")
                 .id("updated:2.0.14")
                 .action("What's new", |_, _| {}),
         ),
@@ -1231,7 +1231,7 @@ fn toasts(
         ),
         (
             "toast-loading",
-            Toast::loading("Downloading Anarlog 2.0.15 (42%)").id("desktop-update:2.0.15"),
+            Toast::loading("Downloading Wavesync 2.0.15 (42%)").id("desktop-update:2.0.15"),
         ),
         (
             "toast-sticky",
@@ -2954,7 +2954,7 @@ fn dictation(cx: &mut HeadlessAppContext, out: &std::path::Path) {
             "dictation-error",
             Panel {
                 error: Some(
-                    "Dictation is unavailable while Anarlog is recording a meeting.".into(),
+                    "Dictation is unavailable while Wavesync is recording a meeting.".into(),
                 ),
                 ..words.clone()
             },

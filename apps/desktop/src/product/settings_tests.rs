@@ -578,7 +578,7 @@ fn apply_stored_preferences_waits_for_starting_runtime(cx: &mut gpui::TestAppCon
 
     let recorded = Arc::new(RecordedEffects(Mutex::new(Vec::new())));
     let held =
-        std::fs::File::create(directory.path().join("com.hyprnote.staging.running.lock")).unwrap();
+        std::fs::File::create(directory.path().join("app.wavesync.staging.running.lock")).unwrap();
     held.try_lock().unwrap();
     let (runtime, _ready) = RuntimeHandle::start_with(
         profile,
@@ -586,7 +586,7 @@ fn apply_stored_preferences_waits_for_starting_runtime(cx: &mut gpui::TestAppCon
             lock_wait: std::time::Duration::from_secs(30),
             ..desktop_runtime::Startup::shipping(
                 directory.path().to_path_buf(),
-                "com.hyprnote.staging",
+                "app.wavesync.staging",
             )
         },
     )

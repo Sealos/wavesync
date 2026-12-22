@@ -368,7 +368,7 @@ impl Instruction {
         let hover = colors.primary.opacity(0.9);
         let submit = crate::i18n::t_resolved("Submit callback URL", cx);
         let helper = crate::i18n::t_resolved(
-            "Paste the browser URL here if the browser button did not reopen Anarlog.",
+            "Paste the browser URL here if the browser button did not reopen Wavesync.",
             cx,
         );
         div()
@@ -546,7 +546,7 @@ impl Render for Instruction {
                 (
                     (SharedString::from(heading.text), heading.locale),
                     crate::i18n::t_resolved(
-                        "Complete sign-in in your browser, then return to Anarlog.",
+                        "Complete sign-in in your browser, then return to Wavesync.",
                         cx,
                     ),
                     None,
@@ -559,7 +559,7 @@ impl Render for Instruction {
                 (
                     (SharedString::from(heading.text), heading.locale),
                     crate::i18n::t_resolved(
-                        "Finish checkout in your browser to unlock more, then return to Anarlog.",
+                        "Finish checkout in your browser to unlock more, then return to Wavesync.",
                         cx,
                     ),
                     None,
@@ -587,7 +587,7 @@ impl Render for Instruction {
                 (
                     title,
                     crate::i18n::t_resolved(
-                        "Authorize access in your browser, then return to Anarlog.",
+                        "Authorize access in your browser, then return to Wavesync.",
                         cx,
                     ),
                     known.map(|(_, icon)| icon),

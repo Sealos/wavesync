@@ -9,10 +9,10 @@ const COOLDOWN: Duration = Duration::from_secs(10 * 60);
 const DEFAULT_THRESHOLD_SECS: u64 = 15;
 
 pub const DEFAULT_IGNORED: &[&str] = &[
-    "com.hyprnote.dev",
-    "com.hyprnote.stable",
-    "com.hyprnote.nightly",
-    "com.hyprnote.staging",
+    "app.wavesync.dev",
+    "app.wavesync.stable",
+    "app.wavesync.nightly",
+    "app.wavesync.staging",
     "com.electron.wispr-flow",
     "com.seewillow.WillowMac",
     "com.superduper.superwhisper",

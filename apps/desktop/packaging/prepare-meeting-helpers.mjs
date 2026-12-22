@@ -18,18 +18,18 @@ const root = path.resolve(gpuiDir, "../..");
 const configDir = path.join(packagingDir, "config");
 
 export const HELPER_BIN = "anarlog-meeting-capture";
-export const APP_STORE_IDENTIFIER = "com.hyprnote.desktop";
+export const APP_STORE_IDENTIFIER = "app.wavesync.desktop";
 const CHANNELS = {
-  "com.hyprnote.stable": { host: "so.anarlog.browser_meeting", icon: "stable" },
-  "com.hyprnote.nightly": {
-    host: "so.anarlog.nightly.browser_meeting",
+  "app.wavesync.stable": { host: "app.wavesync.browser_meeting", icon: "stable" },
+  "app.wavesync.nightly": {
+    host: "app.wavesync.nightly.browser_meeting",
     icon: "staging",
   },
-  "com.hyprnote.staging": {
-    host: "so.anarlog.staging.browser_meeting",
+  "app.wavesync.staging": {
+    host: "app.wavesync.staging.browser_meeting",
     icon: "staging",
   },
-  "com.hyprnote.dev": { host: "so.anarlog.dev.browser_meeting", icon: "dev" },
+  "app.wavesync.dev": { host: "app.wavesync.dev.browser_meeting", icon: "dev" },
 };
 export const CAMERA_INPUTS = [
   "APPLE_TEAM_ID",
@@ -64,14 +64,14 @@ export function resolveChannelConfigPath(env) {
     }
     return path.resolve(root, explicit);
   }
-  const channel = env.ANARLOG_CHANNEL ?? env.CHANNEL;
+  const channel = env.WAVESYNC_CHANNEL ?? env.CHANNEL;
   if (channel) {
     return path.join(
       configDir,
       channel === "dev" ? "desktop.conf.json" : `desktop.conf.${channel}.json`,
     );
   }
-  throw new Error("DESKTOP_CONF_PATH or ANARLOG_CHANNEL is required");
+  throw new Error("DESKTOP_CONF_PATH or WAVESYNC_CHANNEL is required");
 }
 
 export function extensionIdFromKey(key) {

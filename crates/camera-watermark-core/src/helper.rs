@@ -14,7 +14,7 @@ pub const BORROWED_SERVE: Duration = Duration::from_secs(20);
 pub fn agent_directory() -> Option<PathBuf> {
     std::env::var_os("HOME")
         .map(PathBuf::from)
-        .map(|home| home.join("Library/Application Support/so.anarlog.camera"))
+        .map(|home| home.join("Library/Application Support/app.wavesync.camera"))
 }
 
 pub fn now_ms() -> u64 {

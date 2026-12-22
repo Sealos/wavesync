@@ -188,7 +188,7 @@ pub fn summary_ready_for_locale(
         .source(NotificationSource::Session {
             session_id: session.0.to_string(),
         })
-        .action_label(crate::i18n::t_static(locale, "Open Anarlog"))
+        .action_label(crate::i18n::t_static(locale, "Open Wavesync"))
         .build()
 }
 
@@ -200,8 +200,8 @@ pub fn cloudsync_complete_for_locale(user: &str, locale: &str) -> Notification {
     Notification::builder()
         .key(format!("cloudsync-initial-sync-complete-{user}"))
         .title(crate::i18n::t_static(locale, "Cloud sync complete"))
-        .message("Your Anarlog data is ready on this device.")
-        .action_label(crate::i18n::t_static(locale, "Open Anarlog"))
+        .message("Your Wavesync data is ready on this device.")
+        .action_label(crate::i18n::t_static(locale, "Open Wavesync"))
         .build()
 }
 

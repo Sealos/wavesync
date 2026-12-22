@@ -9,15 +9,15 @@ use anlg_desktop_identity::{
 
 use crate::platform::deeplinks::SCHEMES;
 
-pub const COMPILED_CHANNEL: Option<&str> = option_env!("ANARLOG_CHANNEL");
+pub const COMPILED_CHANNEL: Option<&str> = option_env!("WAVESYNC_CHANNEL");
 
-const SANDBOX_DIRECTORY: &str = ".anarlog-gpui-sandbox";
+const SANDBOX_DIRECTORY: &str = ".wavesync-dev";
 const CRASH_REPORTER_SERVER_ARG: &str = "--crash-reporter-server";
 const PRINT_PACKAGE_ARG: &str = "--print-package";
 #[used]
 static PRINT_PACKAGE_ARG_BYTES: &str = PRINT_PACKAGE_ARG;
 
-pub const HELP: &str = "Anarlog native preview\nUsage: desktop-gpui [--profile DIRECTORY]\nDefault: $HOME/.anarlog-gpui-sandbox/library.sqlite\nUse only an isolated profile or a backup copy, never the shipping app's live profile.";
+pub const HELP: &str = "Wavesync native preview\nUsage: desktop-gpui [--profile DIRECTORY]\nDefault: $HOME/.wavesync-dev/library.sqlite\nUse only an isolated profile or a backup copy, never the shipping app's live profile.";
 
 #[derive(Debug, PartialEq)]
 pub enum Launch {
@@ -179,7 +179,7 @@ mod tests {
     fn unconfigured_builds_run_in_the_sandbox() {
         assert_eq!(
             run(&[], None, false).unwrap(),
-            sandbox("/home/user/.anarlog-gpui-sandbox")
+            sandbox("/home/user/.wavesync-dev")
         );
         assert!(parse(args(&[]), None, true, None).is_err());
     }
@@ -302,39 +302,18 @@ mod tests {
             Channel::Nightly,
             Channel::Stable,
         ] {
-            let is_debug = channel == Channel::Dev;
             let shipping = anlg_storage::global::compute_default_base_in(
                 data.path(),
                 channel.identifier(),
-                is_debug,
             );
             let locations =
-                Locations::resolve_in(data.path(), local.path(), channel.identifier(), is_debug);
+                Locations::resolve_in(data.path(), local.path(), channel.identifier());
             let storage = Storage::channel(channel, &locations);
             assert_eq!(storage.root, shipping, "{channel:?}");
             assert_eq!(storage.database_dir, locations.database_dir, "{channel:?}");
             assert_eq!(storage.vault(), shipping, "{channel:?}");
             assert_eq!(storage.pointer, None);
         }
-        let legacy_data = tempfile::tempdir().unwrap();
-        let legacy_local = tempfile::tempdir().unwrap();
-        let bundle_dir = legacy_data.path().join(Channel::Stable.identifier());
-        std::fs::create_dir(&bundle_dir).unwrap();
-        std::fs::write(
-            bundle_dir.join(anlg_desktop_identity::paths::DB_FILENAME),
-            "",
-        )
-        .unwrap();
-        let legacy_locations = Locations::resolve_in(
-            legacy_data.path(),
-            legacy_local.path(),
-            Channel::Stable.identifier(),
-            false,
-        );
-        let legacy_storage = Storage::channel(Channel::Stable, &legacy_locations);
-        assert_ne!(legacy_storage.root, legacy_storage.database_dir);
-        assert_eq!(legacy_storage.database_dir, bundle_dir);
-
         let sandbox = Storage {
             channel: None,
             root: PathBuf::from("/profile"),

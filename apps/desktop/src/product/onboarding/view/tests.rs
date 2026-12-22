@@ -161,7 +161,7 @@ fn untrusted_accessibility_opens_settings_and_advances_when_granted() {
         .lock()
         .unwrap()
         .insert(Permission::SystemAudio);
-    let microphone = "Help Anarlog listen to you";
+    let microphone = "Help Wavesync listen to you";
     press(microphone);
     poll();
     window.draw_tree().find(Role::Button, microphone);
@@ -176,7 +176,7 @@ fn untrusted_accessibility_opens_settings_and_advances_when_granted() {
     let audio_only = window.draw_tree();
     audio_only.find(Role::Heading, "Start with permissions");
     assert!(audio_only.try_find(Role::Button, skip).is_none());
-    let accessibility = "Help Anarlog read meeting activity";
+    let accessibility = "Help Wavesync read meeting activity";
     services.busy.store(true, Ordering::Relaxed);
     press(accessibility);
     assert!(opened.try_recv().is_err());

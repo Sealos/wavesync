@@ -795,7 +795,7 @@ fn sidebar_names_its_controls_and_lists_the_timeline() {
     let rows = timeline.items(Role::Button);
     assert!(
         rows.iter()
-            .any(|row| row.label().contains("Welcome to Anarlog")),
+            .any(|row| row.label().contains("Welcome to Wavesync")),
         "{}",
         timeline.outline()
     );
@@ -820,7 +820,7 @@ fn sidebar_names_its_controls_and_lists_the_timeline() {
     assert!(
         !meetings
             .iter()
-            .any(|meeting| meeting.label().contains("Welcome to Anarlog")),
+            .any(|meeting| meeting.label().contains("Welcome to Wavesync")),
         "a past note stays out of Upcoming"
     );
 
@@ -1938,7 +1938,7 @@ fn opening_a_note_from_home_with_the_right_panel_open_keeps_its_sidebar_hidden()
         .find(Role::List, "Timeline")
         .items(Role::Button)
         .iter()
-        .find(|row| row.label().contains("Welcome to Anarlog"))
+        .find(|row| row.label().contains("Welcome to Wavesync"))
         .unwrap()
         .id;
     app.press(row);
@@ -2318,7 +2318,7 @@ fn chat_panel_names_its_toolbar_history_and_composer() {
     let items = messages.items(Role::ListItem);
     assert!(items.iter().any(|item| item.label() == "You"));
     assert!(items.iter().any(|item| {
-        item.label() == "Anarlog AI"
+        item.label() == "Wavesync AI"
             && item
                 .raw()
                 .description()
@@ -2434,18 +2434,18 @@ fn settings_navigation_and_controls_are_named() {
     assert_eq!(
         rows.iter().map(|row| row.label()).collect::<Vec<_>>(),
         [
-            "Alex Rivera, Sign in to Anarlog",
+            "Alex Rivera, Sign in to Wavesync",
             "Plan and billing",
-            "Team, Requires Anarlog Pro",
+            "Team, Requires Wavesync Pro",
             "General",
             "Notifications",
             "Shortcuts",
             "Meetings",
-            "Dictation, Requires Anarlog Pro",
+            "Dictation, Requires Wavesync Pro",
             "Voice",
             "Intelligence",
             "Privacy and data",
-            "Sync, Requires Anarlog Pro",
+            "Sync, Requires Wavesync Pro",
             "Integrations",
             "Folders",
             "Calendar",
@@ -2875,7 +2875,7 @@ fn onboarding_steps_have_headings_and_named_actions() {
             tree.outline()
         );
         assert_named(&tree, "permissions");
-        tree.find(Role::Button, "Help Anarlog read meeting activity");
+        tree.find(Role::Button, "Help Wavesync read meeting activity");
         let skip = "Continue without Accessibility";
         assert!(tree.try_find(Role::Button, skip).is_none());
         preview(
@@ -2905,7 +2905,7 @@ fn onboarding_steps_have_headings_and_named_actions() {
         assert_named(&tree, &format!("{step:?}"));
         assert!(!tree.root().items(Role::Heading).is_empty(), "{step:?}");
     }
-    app.tree().find(Role::Button, "Open Anarlog");
+    app.tree().find(Role::Button, "Open Wavesync");
     preview(
         Step::Final,
         State {
@@ -3216,7 +3216,7 @@ fn a_standalone_note_window_locks_with_the_app() {
     app.app.update(lock::main_hidden);
     app.settle();
     let tree = app.window_tree(note);
-    tree.find(Role::Heading, "Anarlog is Locked");
+    tree.find(Role::Heading, "Wavesync is Locked");
     assert!(!title(&tree), "{}", tree.outline());
 }
 
@@ -3316,7 +3316,7 @@ fn notes_stay_read_only_while_a_slow_quit_drain_finishes() {
 fn an_unfinished_storage_move_keeps_the_library_closed_and_closing_quits() {
     let app = Harness::refused();
     let tree = app.tree();
-    tree.find(Role::Heading, "Anarlog can't open your notes yet");
+    tree.find(Role::Heading, "Wavesync can't open your notes yet");
     assert!(!app.platform.quit.get());
 
     app.app.update(|cx| {
@@ -3332,7 +3332,7 @@ fn an_unfinished_storage_move_keeps_the_library_closed_and_closing_quits() {
 fn refused_startup_exposes_support_links_copy_details_and_quit() {
     let app = Harness::refused();
     let tree = app.tree();
-    tree.find(Role::Heading, "Anarlog can't open your notes yet");
+    tree.find(Role::Heading, "Wavesync can't open your notes yet");
     assert_named(&tree, "startup-refused");
 
     app.keys(&["tab"]);
@@ -3361,7 +3361,7 @@ fn refused_startup_exposes_support_links_copy_details_and_quit() {
     assert_eq!(
         app.platform.opened_urls.borrow().as_slice(),
         [
-            "mailto:team@fastrepl.com?subject=Anarlog%20storage%20move%20help",
+            "mailto:team@fastrepl.com?subject=Wavesync%20storage%20move%20help",
             "https://anarlog.so/discord",
         ]
     );
@@ -3519,7 +3519,7 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
     let tree = app.tree();
     tree.find(Role::Heading, "Language & Region");
     let language = tree.find(Role::Group, "Language");
-    tree.find(Role::Switch, "Start Anarlog at login");
+    tree.find(Role::Switch, "Start Wavesync at login");
 
     let select = language.items(Role::ComboBox)[0];
     app.press(select.id);
@@ -3531,7 +3531,7 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
     let tree = app.tree();
     let region_heading = tree.find(Role::Heading, "언어 및 지역");
     let main_language_group = tree.find(Role::Group, "Language");
-    let autostart_switch = tree.find(Role::Switch, "로그인 시 Anarlog 시작");
+    let autostart_switch = tree.find(Role::Switch, "로그인 시 Wavesync 시작");
     let general_heading = tree.find(Role::Heading, "General");
     let updates_switch = tree.find(Role::Switch, "업데이트 자동 다운로드");
     let go_home = tree.find(Role::Button, "Go home");
@@ -3639,7 +3639,7 @@ fn korean_localization_smoke_updates_settings_ui_menus_and_accesskit_language() 
         Some("en")
     );
     assert_eq!(
-        tree.find(Role::Switch, "Start Anarlog at login")
+        tree.find(Role::Switch, "Start Wavesync at login")
             .effective_language(),
         Some("en")
     );
@@ -3840,7 +3840,7 @@ fn a11y_disabled_language_and_onboarding_localized_root() {
         tree.outline()
     );
     assert_eq!(
-        tree.find(Role::Button, "Anarlog 열기").effective_language(),
+        tree.find(Role::Button, "Wavesync 열기").effective_language(),
         Some("ko")
     );
     assert_eq!(
@@ -4095,7 +4095,7 @@ fn the_first_frame_lists_the_notes_when_the_lock_is_off() {
 #[test]
 fn the_first_frame_shows_the_lock_screen_and_no_notes_when_the_lock_is_on() {
     let (app, tree) = launch_with_lock_setting(Ok(true));
-    tree.find(Role::Heading, "Anarlog is Locked");
+    tree.find(Role::Heading, "Wavesync is Locked");
     assert!(tree.root().try_find(Role::List, "Timeline").is_none());
     assert!(!shows_a_note(&app, &tree), "{}", tree.outline());
 }
@@ -4410,7 +4410,7 @@ fn linux_drops_the_app_menus_but_keeps_their_shortcuts_and_help_links() {
     });
     app.press(
         app.tree()
-            .find(Role::Group, "Quit Anarlog")
+            .find(Role::Group, "Quit Wavesync")
             .find(Role::Button, "Quit")
             .id,
     );

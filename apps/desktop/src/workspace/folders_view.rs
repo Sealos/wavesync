@@ -1401,14 +1401,6 @@ impl FoldersView {
                             .flex()
                             .items_center()
                             .child(
-                                ghost_icon_button("folder-share", "Share08Icon", colors)
-                                    .a11y_button(share.text)
-                                    .a11y_language(share.locale)
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.share(cx);
-                                    })),
-                            )
-                            .child(
                                 ghost_icon_button("folder-actions", "MoreHorizontalIcon", colors)
                                     .a11y_button(more.text)
                                     .a11y_language(more.locale)

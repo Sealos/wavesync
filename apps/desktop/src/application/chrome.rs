@@ -161,7 +161,7 @@ const MENUS: [(&str, &[Option<Entry>]); 4] = [
             }),
             None,
             Some(Entry {
-                label: "About Anarlog",
+                label: "About Wavesync",
                 shortcut: "",
                 command: Command::About,
             }),

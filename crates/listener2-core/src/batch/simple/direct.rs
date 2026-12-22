@@ -88,7 +88,7 @@ pub(in crate::batch) async fn run_direct_batch_for_adapter_kind(
     params: BatchParams,
     listen_params: owhisper_interface::ListenParams,
 ) -> crate::Result<BatchRunOutput> {
-    if adapter_kind == AdapterKind::Anarlog {
+    if adapter_kind == AdapterKind::Wavesync {
         return run_anarlog_batch(params, listen_params).await;
     }
     if adapter_kind == AdapterKind::GoogleCloud {
@@ -116,7 +116,7 @@ pub(in crate::batch) async fn run_direct_batch_for_adapter_kind(
         Mistral => MistralAdapter,
         ZoomScribe => ZoomScribeAdapter,
         Meta => MetaAdapter,
-        Anarlog => AnarlogAdapter,
+        Wavesync => AnarlogAdapter,
         AquaVoice => AquaVoiceAdapter,
         Cohere => CohereAdapter,
         FishAudio => FishAudioAdapter,
@@ -143,7 +143,7 @@ async fn run_anarlog_batch(
         prepare_anarlog_batch_upload(&params.file_path, ANARLOG_PROXY_MAX_AUDIO_BYTES).await?;
     params.file_path = upload.path().to_string_lossy().into_owned();
     run_direct_batch::<AnarlogAdapter>(
-        &AdapterKind::Anarlog.to_string(),
+        &AdapterKind::Wavesync.to_string(),
         params,
         listen_params,
         None,
@@ -167,7 +167,7 @@ pub(super) async fn prepare_anarlog_batch_upload(
         .is_some_and(|extension| extension.eq_ignore_ascii_case("wav"));
     if !is_wav {
         return Err(crate::BatchFailure::DirectRequestFailed {
-            provider: AdapterKind::Anarlog.to_string(),
+            provider: AdapterKind::Wavesync.to_string(),
             kind: crate::BatchFailureKind::InputTooLarge,
             message:
                 "This recording is too large for cloud transcription. Convert it to MP3 and try again."
@@ -183,9 +183,9 @@ pub(super) async fn prepare_anarlog_batch_upload(
                 "large_batch_audio_temp_dir_failed"
             );
             crate::BatchFailure::DirectRequestFailed {
-                provider: AdapterKind::Anarlog.to_string(),
+                provider: AdapterKind::Wavesync.to_string(),
                 kind: crate::BatchFailureKind::Internal,
-                message: "Anarlog couldn't prepare this large recording for transcription."
+                message: "Wavesync couldn't prepare this large recording for transcription."
                     .to_string(),
             }
         })?;
@@ -200,9 +200,9 @@ pub(super) async fn prepare_anarlog_batch_upload(
                 "large_batch_audio_encode_task_failed"
             );
             crate::BatchFailure::DirectRequestFailed {
-                provider: AdapterKind::Anarlog.to_string(),
+                provider: AdapterKind::Wavesync.to_string(),
                 kind: crate::BatchFailureKind::Internal,
-                message: "Anarlog couldn't prepare this large recording for transcription."
+                message: "Wavesync couldn't prepare this large recording for transcription."
                     .to_string(),
             }
         })?
@@ -212,9 +212,9 @@ pub(super) async fn prepare_anarlog_batch_upload(
                 "large_batch_audio_encode_failed"
             );
             crate::BatchFailure::DirectRequestFailed {
-                provider: AdapterKind::Anarlog.to_string(),
+                provider: AdapterKind::Wavesync.to_string(),
                 kind: crate::BatchFailureKind::Internal,
-                message: "Anarlog couldn't prepare this large recording for transcription."
+                message: "Wavesync couldn't prepare this large recording for transcription."
                     .to_string(),
             }
         })?;
@@ -222,7 +222,7 @@ pub(super) async fn prepare_anarlog_batch_upload(
     let encoded_size = tokio::fs::metadata(&encoded_path).await?.len();
     if encoded_size > max_bytes {
         return Err(crate::BatchFailure::DirectRequestFailed {
-            provider: AdapterKind::Anarlog.to_string(),
+            provider: AdapterKind::Wavesync.to_string(),
             kind: crate::BatchFailureKind::InputTooLarge,
             message:
                 "This recording is too large for cloud transcription. Split it into smaller files and try again."
@@ -726,7 +726,7 @@ async fn transcribe_with_compression_retry<A: BatchSttAdapter>(
     .await
     .map_err(|_| {
         owhisper_client::Error::AudioProcessing(
-            "Anarlog couldn't compress this recording for transcription.".into(),
+            "Wavesync couldn't compress this recording for transcription.".into(),
         )
     })?;
     let retry_client = owhisper_client::BatchClient::<A>::builder()

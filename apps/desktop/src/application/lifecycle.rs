@@ -78,9 +78,8 @@ fn notify(title: &'static str, message: String, cx: &mut App) {
         .detach();
 }
 
-fn updater(cx: &App) -> desktop_runtime::Result<Arc<NativeUpdater>> {
-    let channel_run = crate::shipping_store::ShippingStore::get(cx).is_some();
-    NativeUpdater::new(crate::platform::updater::config(channel_run)?).map(Arc::new)
+fn updater() -> desktop_runtime::Result<Arc<NativeUpdater>> {
+    NativeUpdater::new(crate::platform::updater::config()?).map(Arc::new)
 }
 
 #[cfg(debug_assertions)]
@@ -573,11 +572,11 @@ impl ApplicationView {
 
     pub(super) fn show_about(&mut self, cx: &mut Context<Self>) {
         let message = format!(
-            "- App Name: Anarlog\n- App Version: {}\n- SHA:\n  {}",
+            "- App Name: Wavesync\n- App Version: {}\n- SHA:\n  {}",
             crate::platform::package::VERSION,
             env!("ANARLOG_GIT_SHA")
         );
-        let title = crate::i18n::t("About Anarlog", cx);
+        let title = crate::i18n::t("About Wavesync", cx);
         let copy = crate::i18n::t("Copy", cx);
         let cancel = crate::i18n::t("Cancel", cx);
         cx.spawn(async move |_, cx| {
@@ -797,7 +796,7 @@ impl ApplicationView {
         if self.lifecycle.update_task.is_some() {
             return;
         }
-        let updater = match updater(cx) {
+        let updater = match updater() {
             Ok(updater) => updater,
             Err(error) => {
                 tracing::info!(%error, "updates are off");
@@ -818,7 +817,7 @@ impl ApplicationView {
             _ if self.lifecycle.checking || self.closing => return,
             _ => {}
         }
-        let updater = match updater(cx) {
+        let updater = match updater() {
             Ok(updater) => updater,
             Err(error) => {
                 return notify(
@@ -8269,7 +8268,7 @@ mod tests {
 
         let approve = cx.update(crate::application::lock::lock_for_test);
         cx.run_until_parked();
-        assert_eq!(title(cx).as_deref(), Some("Anarlog"));
+        assert_eq!(title(cx).as_deref(), Some("Wavesync"));
 
         approve.store(true, std::sync::atomic::Ordering::SeqCst);
         cx.update(|cx| crate::application::lock::unlock_app(cx).detach());

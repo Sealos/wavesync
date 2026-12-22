@@ -8554,7 +8554,7 @@ async fn on_device_and_cloud_stt_and_llm_providers_resolve_across_modes() {
         .unwrap();
     assert!(matches!(
         batch.provider,
-        anlg_listener2_core::BatchProvider::Anarlog
+        anlg_listener2_core::BatchProvider::Wavesync
     ));
 
     fixture

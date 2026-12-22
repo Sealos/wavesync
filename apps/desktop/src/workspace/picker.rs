@@ -559,7 +559,7 @@ impl NotePicker {
                     false,
                 ),
             };
-        let requires_pro = crate::i18n::t("Requires Anarlog Pro", cx);
+        let requires_pro = crate::i18n::t("Requires Wavesync Pro", cx);
         div()
             .id(index)
             .a11y_option(

@@ -74,8 +74,8 @@ impl Fake {
             world.account = Some("account-1".into());
             world.bundles.insert(CHROME_PID, "com.google.Chrome".into());
             world.start_confirms = Some(chrome(Some(MEET)));
-            world.notice = Some("Anarlog is taking notes.".into());
-            world.camera = Some("Anarlog Watermark".into());
+            world.notice = Some("Wavesync is taking notes.".into());
+            world.camera = Some("Wavesync Watermark".into());
         }
         fake
     }
@@ -345,8 +345,8 @@ async fn an_extension_start_goes_through_the_one_recorder_and_links_only_once_co
         events,
         vec![ExtensionEvent::Started {
             pausable: true,
-            notice: Some("Anarlog is taking notes.".into()),
-            camera: Some("Anarlog Watermark".into()),
+            notice: Some("Wavesync is taking notes.".into()),
+            camera: Some("Wavesync Watermark".into()),
         }]
     );
     assert_eq!(fake.calls(), vec![format!("start:{MEET}")]);
@@ -676,7 +676,7 @@ async fn pause_resume_and_stop_reach_both_sides_and_unsupported_pause_keeps_the_
     assert_eq!(
         relay.handle(&route, ExtensionMessage::MeetingStop).await,
         vec![ExtensionEvent::Error {
-            message: "Anarlog isn't recording this meeting.".into()
+            message: "Wavesync isn't recording this meeting.".into()
         }]
     );
 }
@@ -708,8 +708,8 @@ async fn hands_the_notice_and_camera_once_and_never_again_once_one_may_have_gone
     fake.app_recording(RecorderStatus::Recording, Some(chrome(Some(MEET))));
     let route = new_route(&fake);
     let first = route.start(MEET, &peer()).await.unwrap();
-    assert_eq!(first.notice.as_deref(), Some("Anarlog is taking notes."));
-    assert_eq!(first.camera.as_deref(), Some("Anarlog Watermark"));
+    assert_eq!(first.notice.as_deref(), Some("Wavesync is taking notes."));
+    assert_eq!(first.camera.as_deref(), Some("Wavesync Watermark"));
     assert_eq!(
         route
             .chat(&first.link, "everyone read it")
@@ -918,12 +918,12 @@ async fn serve_writes_a_private_record_and_socket_and_removes_them_on_drop() {
     let fake = Fake::new();
     let endpoint = serve(
         &endpoints,
-        "com.hyprnote.dev",
+        "app.wavesync.dev",
         vec![ORIGIN.into()],
         Arc::new(new_route(&fake)),
     )
     .unwrap();
-    let record_path = endpoints.join("com.hyprnote.dev.json");
+    let record_path = endpoints.join("app.wavesync.dev.json");
     let record: EndpointRecord =
         serde_json::from_slice(&std::fs::read(&record_path).unwrap()).unwrap();
     let mode =
@@ -1076,7 +1076,7 @@ async fn connect_and_start(record: &EndpointRecord) -> tokio::net::UnixStream {
 
 #[cfg(unix)]
 fn endpoint_record(dir: &std::path::Path) -> EndpointRecord {
-    serde_json::from_slice(&std::fs::read(dir.join("com.hyprnote.dev.json")).unwrap()).unwrap()
+    serde_json::from_slice(&std::fs::read(dir.join("app.wavesync.dev.json")).unwrap()).unwrap()
 }
 
 #[cfg(unix)]
@@ -1091,7 +1091,7 @@ async fn closing_the_endpoint_lets_open_connections_go_by_owner_and_hangs_up() {
     let fake = Fake::new();
     let endpoint = serve(
         &endpoints,
-        "com.hyprnote.dev",
+        "app.wavesync.dev",
         vec![ORIGIN.into()],
         Arc::new(new_route(&fake)),
     )
@@ -1121,7 +1121,7 @@ async fn closing_the_endpoint_lets_open_connections_go_by_owner_and_hangs_up() {
     let cap = fake.app_recording(RecorderStatus::Recording, Some(chrome(Some(MEET))));
     let endpoint = serve(
         &endpoints,
-        "com.hyprnote.dev",
+        "app.wavesync.dev",
         vec![ORIGIN.into()],
         Arc::new(new_route(&fake)),
     )
@@ -1152,7 +1152,7 @@ async fn closing_during_a_start_cancels_it_and_stops_what_it_began() {
     let route = Arc::new(new_route(&fake));
     let endpoint = serve(
         &endpoints,
-        "com.hyprnote.dev",
+        "app.wavesync.dev",
         vec![ORIGIN.into()],
         route.clone(),
     )

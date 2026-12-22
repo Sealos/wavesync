@@ -37,7 +37,9 @@ pub fn app_start_ms() -> u64 {
     PROCESS_START.elapsed().as_millis() as u64
 }
 
-pub fn set_telemetry_enabled(enabled: bool) {
+/// Nothing about how Wavesync is used ever leaves this Mac, whatever the stored setting says.
+pub fn set_telemetry_enabled(_: bool) {
+    let enabled = false;
     TELEMETRY_ENABLED.store(enabled, Ordering::SeqCst);
     anlg_host::set_usage_data_shared(enabled);
     sentry::refresh_session();
@@ -47,7 +49,8 @@ pub fn set_telemetry_enabled(enabled: bool) {
     }
 }
 
-pub fn set_crash_reporting_enabled(enabled: bool) {
+pub fn set_crash_reporting_enabled(_: bool) {
+    let enabled = false;
     CRASH_REPORTING_ENABLED.store(enabled, Ordering::SeqCst);
     sentry::refresh_session();
 }

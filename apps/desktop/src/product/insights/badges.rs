@@ -41,8 +41,8 @@ pub const BADGES: [Badge; 9] = [
         id: "hello",
         metric: Metric::Signup,
         target: 1,
-        name: "Hello, Anarlog",
-        description: "Create your Anarlog account. A place for your conversations to call home.",
+        name: "Hello, Wavesync",
+        description: "Create your Wavesync account. A place for your conversations to call home.",
         art: art!("hello"),
     },
     Badge {

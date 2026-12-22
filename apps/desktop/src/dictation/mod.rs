@@ -1099,7 +1099,7 @@ impl Dictation {
                 (services.authorize_microphone)()?;
                 if meeting {
                     return Err(failed(
-                        "Dictation is unavailable while Anarlog is recording a meeting.",
+                        "Dictation is unavailable while Wavesync is recording a meeting.",
                     ));
                 }
                 if cancellation.is_cancelled() {

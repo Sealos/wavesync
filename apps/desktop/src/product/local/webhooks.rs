@@ -126,7 +126,7 @@ pub async fn test(pool: &SqlitePool, id: &str) -> Result<WebhookDelivery> {
     let _permit = deliveries().acquire().await.map_err(failure)?;
     let body = envelope(
         EVENT_TEST,
-        serde_json::json!({ "message": "This is a test delivery from Anarlog." }),
+        serde_json::json!({ "message": "This is a test delivery from Wavesync." }),
     );
     let delivery = deliver(&endpoint, EVENT_TEST, &body, &delivery_id()).await;
     record(pool, &endpoint.id, &delivery.status).await;

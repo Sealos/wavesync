@@ -1333,7 +1333,7 @@ mod tests {
         };
         let mut toasts = store();
         toasts.insert(
-            Toast::info("Updated to Anarlog 2.0.14")
+            Toast::info("Updated to Wavesync 2.0.14")
                 .id("info")
                 .on_timeout(|_| {}),
             start,
@@ -1389,7 +1389,7 @@ mod tests {
         let start = cx.executor().now();
         let at = |ms: u64| start + Duration::from_millis(ms);
         let restart = || {
-            Toast::info("Anarlog 1.2.0 is ready to install")
+            Toast::info("Wavesync 1.2.0 is ready to install")
                 .id("update")
                 .countdown_action(
                     crate::i18n::LocalizedText::english("Restart"),
@@ -1440,7 +1440,7 @@ mod tests {
             let store = install(cx);
             store.update(cx, |toasts, _| {
                 toasts.insert(
-                    Toast::info("Anarlog 1.2.0 is ready to install")
+                    Toast::info("Wavesync 1.2.0 is ready to install")
                         .id("update")
                         .countdown_action(
                             crate::i18n::LocalizedText::english("Restart"),
@@ -1498,7 +1498,7 @@ mod tests {
         let counting_under = |newer: Toast, leave: Option<u64>| {
             let mut toasts = store();
             toasts.insert(
-                Toast::info("Anarlog 1.2.0 is ready to install")
+                Toast::info("Wavesync 1.2.0 is ready to install")
                     .id("update")
                     .countdown_action(
                         crate::i18n::LocalizedText::english("Restart"),
@@ -1533,7 +1533,7 @@ mod tests {
         let start = cx.executor().now();
         let mut toasts = store();
         toasts.insert(
-            Toast::info("Anarlog 1.2.0 is ready to install")
+            Toast::info("Wavesync 1.2.0 is ready to install")
                 .id("update")
                 .countdown_action(
                     crate::i18n::LocalizedText::english("Restart"),

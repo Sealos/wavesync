@@ -458,11 +458,11 @@ mod portal {
 
     fn description_for(id: &str) -> &'static str {
         match id {
-            id if is_record_shortcut_id(id) => "Start or stop Anarlog recording",
-            "dictation" => "Dictate with Anarlog",
-            id if id.starts_with("dictation-trigger-") => "Dictate with Anarlog",
-            "dictation-cancel" | "dictation-cancel-modified" => "Cancel Anarlog dictation",
-            _ => "Anarlog global shortcut",
+            id if is_record_shortcut_id(id) => "Start or stop Wavesync recording",
+            "dictation" => "Dictate with Wavesync",
+            id if id.starts_with("dictation-trigger-") => "Dictate with Wavesync",
+            "dictation-cancel" | "dictation-cancel-modified" => "Cancel Wavesync dictation",
+            _ => "Wavesync global shortcut",
         }
     }
 
@@ -3008,7 +3008,7 @@ mod tests {
         );
 
         let mut shortcut_info = HashMap::<&str, Value<'_>>::new();
-        shortcut_info.insert("description", Value::from("Dictate with Anarlog"));
+        shortcut_info.insert("description", Value::from("Dictate with Wavesync"));
         shortcut_info.insert("trigger_description", Value::from("Ctrl+Alt+Space"));
         let changed = ashpd::zbus::Message::signal(
             "/org/freedesktop/portal/desktop",

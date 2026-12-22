@@ -166,30 +166,29 @@ mod test {
         for (channel, current, legacy) in [
             (
                 crate::Channel::Dev,
-                "com.hyprnote.dev/auth.json",
-                "com.hyprnote.dev/auth.json",
+                "app.wavesync.dev/auth.json",
+                "app.wavesync.dev/auth.json",
             ),
             (
                 crate::Channel::Staging,
-                "com.hyprnote.staging/auth.json",
-                "com.hyprnote.staging/auth.json",
+                "app.wavesync.staging/auth.json",
+                "app.wavesync.staging/auth.json",
             ),
             (
                 crate::Channel::Nightly,
-                "com.hyprnote.nightly/auth.json",
-                "com.hyprnote.nightly/auth.json",
+                "app.wavesync.nightly/auth.json",
+                "app.wavesync.nightly/auth.json",
             ),
             (
                 crate::Channel::Stable,
-                "com.hyprnote.stable/auth.json",
-                "anarlog/auth.json",
+                "app.wavesync.stable/auth.json",
+                "app.wavesync.stable/auth.json",
             ),
         ] {
             let locations = Locations::resolve_in(
                 data.path(),
                 local.path(),
                 channel.identifier(),
-                channel == crate::Channel::Dev,
             );
             let paths = AuthPaths::new(&locations);
             assert_eq!(paths.current, local.path().join(current), "{channel:?}");
@@ -217,7 +216,7 @@ mod test {
         let new_auth_path = temp
             .path()
             .join("nested")
-            .join("com.hyprnote.stable")
+            .join("app.wavesync.stable")
             .join(FILENAME);
 
         std::fs::create_dir_all(legacy_auth_path.parent().unwrap()).unwrap();
@@ -237,7 +236,7 @@ mod test {
         let temp = tempdir().unwrap();
         let legacy_auth_path = temp.path().join("hyprnote").join(FILENAME);
         let legacy_store_json_path = temp.path().join("hyprnote").join("store.json");
-        let new_auth_path = temp.path().join("com.hyprnote.stable").join(FILENAME);
+        let new_auth_path = temp.path().join("app.wavesync.stable").join(FILENAME);
 
         std::fs::create_dir_all(legacy_auth_path.parent().unwrap()).unwrap();
         std::fs::create_dir_all(new_auth_path.parent().unwrap()).unwrap();
@@ -258,7 +257,7 @@ mod test {
         let temp = tempdir().unwrap();
         let legacy_auth_path = temp.path().join("hyprnote").join(FILENAME);
         let legacy_store_json_path = temp.path().join("hyprnote").join("store.json");
-        let new_auth_path = temp.path().join("com.hyprnote.stable").join(FILENAME);
+        let new_auth_path = temp.path().join("app.wavesync.stable").join(FILENAME);
 
         std::fs::create_dir_all(new_auth_path.parent().unwrap()).unwrap();
         std::fs::create_dir_all(legacy_store_json_path.parent().unwrap()).unwrap();
@@ -278,7 +277,7 @@ mod test {
         let temp = tempdir().unwrap();
         let legacy_auth_path = temp.path().join("hyprnote").join(FILENAME);
         let legacy_store_json_path = temp.path().join("hyprnote").join("store.json");
-        let new_auth_path = temp.path().join("com.hyprnote.stable").join(FILENAME);
+        let new_auth_path = temp.path().join("app.wavesync.stable").join(FILENAME);
 
         std::fs::create_dir_all(legacy_store_json_path.parent().unwrap()).unwrap();
         std::fs::write(
@@ -311,8 +310,8 @@ mod test {
         let temp = tempdir().unwrap();
         let legacy_auth_path = temp.path().join("hyprnote").join(FILENAME);
         let legacy_store_json_path = temp.path().join("hyprnote").join("store.json");
-        let stable_auth_path = temp.path().join("com.hyprnote.stable").join(FILENAME);
-        let nightly_auth_path = temp.path().join("com.hyprnote.nightly").join(FILENAME);
+        let stable_auth_path = temp.path().join("app.wavesync.stable").join(FILENAME);
+        let nightly_auth_path = temp.path().join("app.wavesync.nightly").join(FILENAME);
 
         std::fs::create_dir_all(legacy_auth_path.parent().unwrap()).unwrap();
         std::fs::write(&legacy_auth_path, auth_json("legacy-token")).unwrap();
@@ -339,7 +338,7 @@ mod test {
         let temp = tempdir().unwrap();
         let legacy_auth_path = temp.path().join("hyprnote").join(FILENAME);
         let legacy_store_json_path = temp.path().join("hyprnote").join("store.json");
-        let new_auth_path = temp.path().join("com.hyprnote.stable").join(FILENAME);
+        let new_auth_path = temp.path().join("app.wavesync.stable").join(FILENAME);
 
         std::fs::create_dir_all(legacy_store_json_path.parent().unwrap()).unwrap();
         std::fs::write(&legacy_store_json_path, "{ invalid json").unwrap();
@@ -360,7 +359,7 @@ mod test {
         let temp = tempdir().unwrap();
         let legacy_auth_path = temp.path().join("hyprnote").join(FILENAME);
         let legacy_store_json_path = temp.path().join("hyprnote").join("store.json");
-        let new_auth_path = temp.path().join("com.hyprnote.stable").join(FILENAME);
+        let new_auth_path = temp.path().join("app.wavesync.stable").join(FILENAME);
 
         std::fs::create_dir_all(legacy_auth_path.parent().unwrap()).unwrap();
         std::fs::create_dir_all(&new_auth_path).unwrap();
@@ -396,11 +395,11 @@ mod test {
 
     #[test]
     fn cli_fallback_is_distinct_from_legacy_plaintext_auth() {
-        let auth_path = Path::new("/data/com.hyprnote.stable/auth.json");
+        let auth_path = Path::new("/data/app.wavesync.stable/auth.json");
 
         assert_eq!(
             cli_fallback_path(auth_path),
-            Path::new("/data/com.hyprnote.stable/auth.cli.json")
+            Path::new("/data/app.wavesync.stable/auth.cli.json")
         );
     }
 

@@ -11,13 +11,13 @@ use uuid::Uuid;
 use super::failure;
 
 const SPEAKER_ONLY_IMPORTED_HUMANS_KEY: &str = "speaker_only_imported_humans";
-const WELCOME: &str = "Welcome to Anarlog 👋\n\nThis note is a quick way to see how Anarlog works.\n\nClick **Join & record** in the top-right corner. It will open a private, prerecorded demo meeting, so you don't have to worry about your camera or microphone. Anarlog will save the audio. To create a transcript and notes, choose a provider in **Settings → Voice**; if one is not ready, Anarlog will show you a setup shortcut.\n\nWhen the video ends, Anarlog will stop listening. If transcription and intelligence are configured, it will start creating your summary automatically.";
+const WELCOME: &str = "Welcome to Wavesync 👋\n\nTo record a meeting, open or create a note and click the record button. Wavesync listens to your microphone and to your Mac's sound, so no bot joins the call.\n\nRecordings, transcripts and notes stay on this Mac. Text or audio goes to an online service only if you connect one in **Settings → Voice** or **Settings → Intelligence**.";
 
 pub async fn complete_onboarding(runtime: &RuntimeHandle) -> Result<SessionId> {
     runtime.submit(|services| async move {
         let existing = services.executor.execute(
             "SELECT id FROM sessions WHERE deleted_at IS NULL AND CASE WHEN json_valid(event_json) THEN json_extract(event_json, '$.tracking_id') END = ? ORDER BY created_at, id LIMIT 1".into(),
-            vec![json!(crate::product::onboarding::demo::TRACKING_ID)],
+            vec![json!(crate::product::onboarding::WELCOME_TRACKING_ID)],
         ).await.map_err(failure)?;
         let id = existing.first().and_then(|row| row["id"].as_str())
             .map(str::to_owned).unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -25,12 +25,12 @@ pub async fn complete_onboarding(runtime: &RuntimeHandle) -> Result<SessionId> {
         if existing.is_empty() {
             let now = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
             statements.push(statement(
-                "INSERT INTO sessions (id,title,kind,event_json) VALUES (?,'Welcome to Anarlog','meeting',?)",
+                "INSERT INTO sessions (id,title,kind,event_json) VALUES (?,'Welcome to Wavesync','meeting',?)",
                 vec![json!(id), json!(json!({
-                    "tracking_id": crate::product::onboarding::demo::TRACKING_ID, "calendar_id": "", "title": "Welcome to Anarlog",
+                    "tracking_id": crate::product::onboarding::WELCOME_TRACKING_ID, "calendar_id": "", "title": "Welcome to Wavesync",
                     "started_at": now, "ended_at": "", "is_all_day": false,
-                    "has_recurrence_rules": false, "meeting_link": crate::product::onboarding::demo::URL,
-                    "description": "A private, prerecorded introduction to Anarlog."
+                    "has_recurrence_rules": false, "meeting_link": "",
+                    "description": "A short introduction to Wavesync."
                 }).to_string())],
             ));
             statements.push(statement(

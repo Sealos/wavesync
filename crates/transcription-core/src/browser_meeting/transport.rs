@@ -40,12 +40,12 @@ pub struct Admission {
 impl Admission {
     fn admit(&self, hello: &Hello) -> Result<Peer, &'static str> {
         if hello.protocol != PROTOCOL_VERSION {
-            return Err("Update Anarlog and the extension together.");
+            return Err("Update Wavesync and the extension together.");
         }
         if !constant_time_eq(hello.secret.as_bytes(), self.secret.as_bytes())
             || !self.allowed_origins.contains(&hello.origin)
         {
-            return Err("Open Anarlog, then click the extension again.");
+            return Err("Open Wavesync, then click the extension again.");
         }
         Ok(Peer {
             origin: hello.origin.clone(),
@@ -119,7 +119,7 @@ where
         refused => {
             let message = match refused {
                 Some(Err(message)) => message,
-                _ => "Update Anarlog and the extension together.",
+                _ => "Update Wavesync and the extension together.",
             };
             let reply = HelloReply::Refused {
                 message: message.into(),

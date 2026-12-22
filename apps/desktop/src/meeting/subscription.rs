@@ -498,7 +498,7 @@ pub async fn complete_code_connect_with_endpoints(
     }
     if session.plan.is_some() {
         return Err(failure(
-            "This sign-in needs Anarlog's ChatGPT plan connection.",
+            "This sign-in needs Wavesync's ChatGPT plan connection.",
         ));
     }
     let client = oauth_client()?;
@@ -1303,7 +1303,7 @@ pub async fn commit_chatgpt_credential(
         Err(error) => {
             tracing::error!(%error, "could not read the previous ChatGPT credential");
             return Ok(Some(
-                "Connected ChatGPT, but Anarlog couldn't check its previous ChatGPT connection, so it may still be signed in there.".into(),
+                "Connected ChatGPT, but Wavesync couldn't check its previous ChatGPT connection, so it may still be signed in there.".into(),
             ));
         }
     };
@@ -1313,9 +1313,9 @@ pub async fn commit_chatgpt_credential(
     let separate_account =
         previous.account_id.is_some() && previous.account_id != new.and_then(|new| new.account_id);
     Ok(Some(if separate_account {
-        "Connected ChatGPT, but Anarlog couldn't confirm it signed out of the previous ChatGPT account. You can remove Anarlog in that account's ChatGPT Settings.".into()
+        "Connected ChatGPT, but Wavesync couldn't confirm it signed out of the previous ChatGPT account. You can remove Wavesync in that account's ChatGPT Settings.".into()
     } else {
-        "Connected ChatGPT, but ChatGPT didn't confirm Anarlog was signed out of the previous connection.".into()
+        "Connected ChatGPT, but ChatGPT didn't confirm Wavesync was signed out of the previous connection.".into()
     }))
 }
 
@@ -2664,7 +2664,7 @@ mod tests {
         let make_store = || {
             let keychain = keychain.clone();
             anlg_desktop_identity::SecureStore::new(
-                "com.hyprnote.stable",
+                "app.wavesync.stable",
                 move |service, account| {
                     Ok(MemorySlot {
                         keychain: keychain.clone(),
@@ -3309,7 +3309,7 @@ mod tests {
         let make_store = || {
             let keychain = keychain.clone();
             anlg_desktop_identity::SecureStore::new(
-                "com.hyprnote.stable",
+                "app.wavesync.stable",
                 move |service, account| {
                     Ok(ChunkedSlot {
                         keychain: keychain.clone(),
@@ -4864,7 +4864,7 @@ mod tests {
         assert!(registration.host_id.starts_with("urn:uuid:"));
         let session = chatgpt_plan::start(&registration, None, 4321);
         assert!(session.url.contains("client_id=dynamic_agent_client"));
-        assert!(session.url.contains("agent_name_hint=Anarlog"));
+        assert!(session.url.contains("agent_name_hint=Wavesync"));
         assert!(session.url.contains("chatgpt.tokens.use.direct"));
         let nonce = session.plan.as_ref().unwrap().nonce.clone();
 
@@ -5258,7 +5258,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(notice.contains("didn't confirm"), "{notice}");
-        assert!(!notice.contains("remove Anarlog"), "{notice}");
+        assert!(!notice.contains("remove Wavesync"), "{notice}");
 
         let mut unreadable = fixture.services.clone();
         unreadable.secret = {
@@ -5279,7 +5279,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(notice.contains("couldn't check"), "{notice}");
-        assert!(!notice.contains("remove Anarlog"), "{notice}");
+        assert!(!notice.contains("remove Wavesync"), "{notice}");
 
         let mut unknown = plan_credential("oaiapp_first", "first-sub", "first-refresh");
         unknown.account_id = None;
@@ -5291,7 +5291,7 @@ mod tests {
             .unwrap()
             .unwrap();
         assert!(notice.contains("didn't confirm"), "{notice}");
-        assert!(!notice.contains("remove Anarlog"), "{notice}");
+        assert!(!notice.contains("remove Wavesync"), "{notice}");
 
         fixture.runtime.shutdown().await.unwrap();
     }
@@ -5457,7 +5457,7 @@ mod tests {
         fixture.mount_revoke(400).await;
         let error = fixture.connect(&session).await.unwrap_err().to_string();
         assert!(
-            error.contains("remove Anarlog in that account's ChatGPT Settings"),
+            error.contains("remove Wavesync in that account's ChatGPT Settings"),
             "{error}"
         );
 
@@ -5472,7 +5472,7 @@ mod tests {
             error.contains("current ChatGPT connection is unchanged"),
             "{error}"
         );
-        assert!(!error.contains("remove Anarlog"), "{error}");
+        assert!(!error.contains("remove Wavesync"), "{error}");
         assert_eq!(fixture.revocations().await.len(), 1);
 
         let registration = fixture.registration();

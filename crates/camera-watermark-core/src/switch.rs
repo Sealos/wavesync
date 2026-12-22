@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::prefs::{BackgroundRevision, CameraBackground, PrefsStore};
 
-pub const CAMERA_NAME: &str = "Anarlog Camera";
+pub const CAMERA_NAME: &str = "Wavesync Camera";
 pub const SETTLE: Duration = Duration::from_millis(1_500);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

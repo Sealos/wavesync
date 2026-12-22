@@ -17,13 +17,13 @@ cargo run --locked
 cargo run --locked -- --profile /absolute/path/to/sandbox
 ```
 
-The default is `$HOME/.anarlog-gpui-sandbox/library.sqlite` (Windows:
-`%USERPROFILE%\.anarlog-gpui-sandbox\library.sqlite`). `--profile`
+The default is `$HOME/.wavesync-dev/library.sqlite` (Windows:
+`%USERPROFILE%\.wavesync-dev\library.sqlite`). `--profile`
 is a directory, not a database filename. Only use an isolated directory or a
 consistent SQLite backup; do not copy a live WAL database's main file alone.
 
 Packaged builds will instead run in channel mode: CD compiles in
-`ANARLOG_CHANNEL=stable|staging|nightly|dev`, and the app finds that channel's
+`WAVESYNC_CHANNEL=stable|staging|nightly|dev`, and the app finds that channel's
 shipping data through `crates/desktop-identity` (`src/launch.rs`). Unset builds,
 `cargo run` and tests stay in the sandbox, `--profile` always selects the sandbox,
 and a build kind that would resolve different folders than the shipping channel
@@ -155,7 +155,7 @@ resources in `packaging/`.
 # Stage the sidecars as desktop_cd.yaml does: `cargo xtask prepare-binaries` for the
 # CLI and Chrome host.
 # The channel is compiled in; keep it the one you bundle, which verify checks.
-ANARLOG_CHANNEL=staging APP_VERSION=1.5.0-dev.1+abc1234 cargo build --locked --release \
+WAVESYNC_CHANNEL=staging APP_VERSION=1.5.0-dev.1+abc1234 cargo build --locked --release \
   --target aarch64-apple-darwin
 python3 packaging/bundle.py bundle --channel staging --target aarch64-apple-darwin \
   --binary target/aarch64-apple-darwin/release/desktop-gpui \
@@ -176,7 +176,7 @@ The release build finds its files where the bundler puts them, as Tauri's
 `Contents/Resources`, the deb's `/usr/lib/<product>/`, the AppImage's
 `usr/lib/<product>/` and the NSIS install folder, and the CLI sidecar beside the
 executable. The bundle keeps shipping's layout with no bridge. Build with
-`ANARLOG_CHANNEL` and `APP_VERSION` set to the bundle's channel and version: `verify`
+`WAVESYNC_CHANNEL` and `APP_VERSION` set to the bundle's channel and version: `verify`
 runs the bundled binary with `--print-package` (the macOS app and the deb's copy) and
 checks the channel, version and package type it reports, and that the folders it reads
 resources and sidecars from are where the bundler put them. `--bundles` limits both
@@ -190,13 +190,13 @@ signing key are compiled in from the channel `desktop.conf*.json` configs in
 filled in (`darwin-aarch64`, `linux-x86_64-appimage`, `linux-x86_64-deb`,
 `windows-x86_64-nsis`). Stable and nightly have a feed; dev and staging have none, as in
 shipping. A `--profile` run of a channel build doesn't update the package it shares.
-`ANARLOG_NATIVE_UPDATE_URL` replaces the feed for rehearsals (also in a `--profile` run); the
+`WAVESYNC_NATIVE_UPDATE_URL` replaces the feed for rehearsals (also in a `--profile` run); the
 signing key stays the compiled one.
 
 The feed is checked at startup and every 30 minutes. With "Automatically install updates" on
 (shipping's `automatic_updates` setting), a check outside a meeting also downloads in the
 background, quietly, and the app never restarts itself while it's in use. Once the download
-finishes, one toast says "Anarlog X is ready to install" with Restart and Later, never during a
+finishes, one toast says "Wavesync X is ready to install" with Restart and Later, never during a
 meeting (it waits for the meeting to end). It always names the latest downloaded version, and a
 newer download replaces it. Once it has shown (Later, Restart, or its timeout), it stays hidden
 for that version, also after a relaunch, until a newer version downloads. Quitting never
@@ -218,7 +218,7 @@ the toast and tray offer Download and Restart, nothing is saved for the next lau
 them off removes a saved update, also when quit follows the change at once. A downloaded update
 installs only while the feed still offers that version, which every install re-checks (waiting at
 most 10 seconds while the app runs, 5 at launch); one the feed withdrew or replaced (a rollback)
-is dropped. After an update, the first launch shows an "Updated to Anarlog X" notice whose What's
+is dropped. After an update, the first launch shows an "Updated to Wavesync X" notice whose What's
 new opens the release notes; Settings › Release notes and ⌘K also open them. Installing pauses
 writers and quits through the drain; Restart relaunches into the new version:
 

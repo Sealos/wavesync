@@ -27,7 +27,6 @@ impl Locations {
             &dirs::data_dir()?,
             &dirs::data_local_dir()?,
             identifier,
-            cfg!(debug_assertions),
         ))
     }
 
@@ -35,12 +34,11 @@ impl Locations {
         data_dir: &Path,
         data_local_dir: &Path,
         identifier: &str,
-        is_debug: bool,
     ) -> Self {
         Self {
             identifier: identifier.to_string(),
-            base: compute_default_base_in(data_dir, identifier, is_debug),
-            database_dir: desktop_db_dir_in(data_dir, identifier, is_debug),
+            base: compute_default_base_in(data_dir, identifier),
+            database_dir: desktop_db_dir_in(data_dir, identifier),
             local_data_dir: data_local_dir.join(identifier),
         }
     }
@@ -82,16 +80,8 @@ pub fn database_identifier(identifier: &str) -> &str {
     }
 }
 
-fn desktop_db_dir_in(data_dir: &Path, identifier: &str, is_debug: bool) -> PathBuf {
-    let identifier = database_identifier(identifier);
-    let default_dir = compute_default_base_in(data_dir, identifier, is_debug);
-    let identifier_dir = data_dir.join(identifier);
-
-    if identifier_dir.join(DB_FILENAME).is_file() && !default_dir.join(DB_FILENAME).is_file() {
-        identifier_dir
-    } else {
-        default_dir
-    }
+fn desktop_db_dir_in(data_dir: &Path, identifier: &str) -> PathBuf {
+    compute_default_base_in(data_dir, database_identifier(identifier))
 }
 
 pub fn apply_pending_database_reset(dir: &Path) -> Result<Option<PathBuf>, String> {
@@ -159,29 +149,33 @@ mod tests {
         for (channel, base, database_dir, local_data_dir) in [
             (
                 Channel::Dev,
-                "com.hyprnote.dev",
-                "com.hyprnote.dev",
-                "com.hyprnote.dev",
+                "app.wavesync.dev",
+                "app.wavesync.dev",
+                "app.wavesync.dev",
             ),
             (
                 Channel::Staging,
-                "com.hyprnote.staging",
-                "com.hyprnote.staging",
-                "com.hyprnote.staging",
+                "app.wavesync.staging",
+                "app.wavesync.staging",
+                "app.wavesync.staging",
             ),
             (
                 Channel::Nightly,
-                "com.hyprnote.nightly",
-                "anarlog",
-                "com.hyprnote.nightly",
+                "app.wavesync.nightly",
+                "app.wavesync.stable",
+                "app.wavesync.nightly",
             ),
-            (Channel::Stable, "anarlog", "anarlog", "com.hyprnote.stable"),
+            (
+                Channel::Stable,
+                "app.wavesync.stable",
+                "app.wavesync.stable",
+                "app.wavesync.stable",
+            ),
         ] {
             let locations = Locations::resolve_in(
                 data.path(),
                 local.path(),
                 channel.identifier(),
-                channel == Channel::Dev,
             );
             assert_eq!(locations.identifier, channel.identifier());
             assert_eq!(relative(data.path(), &locations.base), base, "{channel:?}");
@@ -200,44 +194,10 @@ mod tests {
         assert_eq!(LAUNCH_LOCK_FILENAME, "launch.lock");
         assert_eq!(
             channel_lock_filename(STABLE_IDENTIFIER),
-            "com.hyprnote.stable.running.lock"
+            "app.wavesync.stable.running.lock"
         );
         assert_eq!(DB_RESET_MARKER, "app.db.reset-requested");
         assert_eq!(STORE_FILENAME, "store.json");
-    }
-
-    #[test]
-    fn stable_keeps_the_legacy_hyprnote_base_and_database() {
-        let data = tempfile::tempdir().unwrap();
-        let local = tempfile::tempdir().unwrap();
-        std::fs::create_dir(data.path().join("hyprnote")).unwrap();
-        std::fs::write(data.path().join("hyprnote/app.db"), "").unwrap();
-
-        for identifier in [STABLE_IDENTIFIER, NIGHTLY_IDENTIFIER] {
-            let locations = Locations::resolve_in(data.path(), local.path(), identifier, false);
-            assert_eq!(relative(data.path(), &locations.database_dir), "hyprnote");
-        }
-        let stable = Locations::resolve_in(data.path(), local.path(), STABLE_IDENTIFIER, false);
-        assert_eq!(relative(data.path(), &stable.base), "hyprnote");
-    }
-
-    #[test]
-    fn a_database_left_in_the_bundle_folder_is_used_until_the_base_has_one() {
-        let data = tempfile::tempdir().unwrap();
-        let local = tempfile::tempdir().unwrap();
-        let bundle_dir = data.path().join(STABLE_IDENTIFIER);
-        std::fs::create_dir(&bundle_dir).unwrap();
-        std::fs::write(bundle_dir.join(DB_FILENAME), "").unwrap();
-
-        for identifier in [STABLE_IDENTIFIER, NIGHTLY_IDENTIFIER] {
-            let locations = Locations::resolve_in(data.path(), local.path(), identifier, false);
-            assert_eq!(locations.database_dir, bundle_dir, "{identifier}");
-        }
-
-        std::fs::create_dir(data.path().join("anarlog")).unwrap();
-        std::fs::write(data.path().join("anarlog").join(DB_FILENAME), "").unwrap();
-        let stable = Locations::resolve_in(data.path(), local.path(), STABLE_IDENTIFIER, false);
-        assert_eq!(relative(data.path(), &stable.database_dir), "anarlog");
     }
 
     #[test]
@@ -266,7 +226,6 @@ mod tests {
                 data.path(),
                 local.path(),
                 identifier,
-                channel == Channel::Dev,
             );
             assert_eq!(locations.app_data_dir(), Some(resolved_data));
             assert_eq!(locations.app_cache_dir(), Some(resolved_cache));

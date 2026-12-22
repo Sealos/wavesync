@@ -36,7 +36,7 @@ pub(crate) fn build_reqwest_client(destination: &str) -> reqwest::Client {
         builder
     }
     .build()
-    .expect("valid Anarlog user agent")
+    .expect("valid Wavesync user agent")
 }
 
 pub(crate) fn create_client_without_redirects(destination: &str) -> ClientWithMiddleware {
@@ -48,7 +48,7 @@ pub(crate) fn create_client_without_redirects(destination: &str) -> ClientWithMi
     } else {
         builder
     };
-    ClientBuilder::new(builder.build().expect("valid Anarlog user agent"))
+    ClientBuilder::new(builder.build().expect("valid Wavesync user agent"))
         .with(TracingMiddleware::default())
         .build()
 }
@@ -80,7 +80,7 @@ pub fn create_client_with_headers(
         }
         client
             .build()
-            .unwrap_or_else(|_| builder(false).build().expect("valid Anarlog user agent"))
+            .unwrap_or_else(|_| builder(false).build().expect("valid Wavesync user agent"))
     };
     let direct = build(true);
     let mut client = ClientBuilder::new(build(false)).with(TracingMiddleware::default());

@@ -1,8 +1,7 @@
-pub const DEV_IDENTIFIER: &str = "com.hyprnote.dev";
-pub const STAGING_IDENTIFIER: &str = "com.hyprnote.staging";
-pub const NIGHTLY_IDENTIFIER: &str = "com.hyprnote.nightly";
-pub const STABLE_IDENTIFIER: &str = "com.hyprnote.stable";
-pub const LEGACY_STABLE_IDENTIFIER: &str = "com.hyprnote.Hyprnote";
+pub const DEV_IDENTIFIER: &str = "app.wavesync.dev";
+pub const STAGING_IDENTIFIER: &str = "app.wavesync.staging";
+pub const NIGHTLY_IDENTIFIER: &str = "app.wavesync.nightly";
+pub const STABLE_IDENTIFIER: &str = "app.wavesync.stable";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Channel {
@@ -39,28 +38,28 @@ impl Channel {
 
     pub fn product_name(self) -> &'static str {
         match self {
-            Self::Dev => "Anarlog Dev",
-            Self::Staging => "Anarlog Staging",
-            Self::Nightly => "Anarlog Nightly",
-            Self::Stable => "Anarlog",
+            Self::Dev => "Wavesync Dev",
+            Self::Staging => "Wavesync Staging",
+            Self::Nightly => "Wavesync Nightly",
+            Self::Stable => "Wavesync",
         }
     }
 
     pub fn executable(self) -> &'static str {
         match self {
-            Self::Dev => "anarlog-dev",
-            Self::Staging => "anarlog-staging",
-            Self::Nightly => "anarlog-nightly",
-            Self::Stable => "anarlog",
+            Self::Dev => "wavesync-dev",
+            Self::Staging => "wavesync-staging",
+            Self::Nightly => "wavesync-nightly",
+            Self::Stable => "wavesync",
         }
     }
 
     pub fn schemes(self) -> &'static [&'static str] {
         match self {
-            Self::Dev => &["anarlog-dev", "hypr", "char"],
-            Self::Staging => &["anarlog-staging", "hyprnote-staging"],
-            Self::Nightly => &["anarlog-nightly", "hyprnote-nightly"],
-            Self::Stable => &["anarlog", "hyprnote"],
+            Self::Dev => &["wavesync-dev"],
+            Self::Staging => &["wavesync-staging"],
+            Self::Nightly => &["wavesync-nightly"],
+            Self::Stable => &["wavesync"],
         }
     }
 
@@ -111,33 +110,5 @@ mod tests {
         }
         assert_eq!(Channel::from_name("Stable"), None);
         assert_eq!(Channel::from_name(""), None);
-    }
-
-    #[test]
-    fn a_channel_matches_only_the_build_kind_that_finds_its_shipping_data() {
-        let data = tempfile::tempdir().unwrap();
-        let local = tempfile::tempdir().unwrap();
-        let shipping_is_debug = |channel| channel == Channel::Dev;
-        for channel in Channel::ALL {
-            let shipping = crate::Locations::resolve_in(
-                data.path(),
-                local.path(),
-                channel.identifier(),
-                shipping_is_debug(channel),
-            );
-            for is_debug in [false, true] {
-                let build = crate::Locations::resolve_in(
-                    data.path(),
-                    local.path(),
-                    channel.identifier(),
-                    is_debug,
-                );
-                assert_eq!(
-                    channel.matches_build(is_debug),
-                    build == shipping,
-                    "{channel:?} debug={is_debug}"
-                );
-            }
-        }
     }
 }

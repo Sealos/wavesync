@@ -9,7 +9,7 @@ use crate::types::{ResponsesRequest, ResponsesResponse};
 const MAX_ERROR_BODY_BYTES: usize = 64 * 1024;
 
 const APP_REFERER: &str = "https://anarlog.so";
-const APP_TITLE: &str = "Anarlog";
+const APP_TITLE: &str = "Wavesync";
 const APP_CATEGORIES: &str = "writing-assistant,personal-agent";
 
 #[derive(Debug, Clone)]

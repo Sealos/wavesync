@@ -446,7 +446,7 @@ pub fn run(
         }
         let quitting = || database.shutdown_requested.is_cancelled();
         if quitting() {
-            return Err(failure("Anarlog is quitting; run the automation again later"));
+            return Err(failure("Wavesync is quitting; run the automation again later"));
         }
         record(RunEvent::Reserve(Some((
             "running",
@@ -456,7 +456,7 @@ pub fn run(
         for (index, step) in steps.iter().enumerate() {
             let result = if quitting() {
                 Err(StepFailure::non_retryable(failure(
-                    "Anarlog quit before this step",
+                    "Wavesync quit before this step",
                 )))
             } else {
                 execute_step(
@@ -726,7 +726,7 @@ async fn reserve_or_abort(
     shutdown_requested: &CancellationToken,
 ) -> Result<()> {
     if shutdown_requested.is_cancelled() {
-        return Err(failure("Anarlog quit before this step"));
+        return Err(failure("Wavesync quit before this step"));
     }
     let Some(reservation) = reservation else {
         return Ok(());
@@ -749,7 +749,7 @@ async fn reserve_or_abort(
                 "failed to release cancelled starter reservation"
             );
         }
-        return Err(failure("Anarlog quit before this step"));
+        return Err(failure("Wavesync quit before this step"));
     }
     Ok(())
 }
@@ -762,9 +762,9 @@ async fn acquire_token_for_write(
     writes_started: bool,
 ) -> std::result::Result<Arc<str>, StepFailure> {
     let (cancel, cancel_msg) = if writes_started {
-        (shutdown_cutoff, "Anarlog quit before this step finished")
+        (shutdown_cutoff, "Wavesync quit before this step finished")
     } else {
-        (shutdown_requested, "Anarlog quit before this step")
+        (shutdown_requested, "Wavesync quit before this step")
     };
     match cancellable_request(cancel, cancel_msg, client.acquire_token()).await {
         Ok(token) => Ok(token),
@@ -834,7 +834,7 @@ async fn execute_step(
             .await?;
             cancellable_request(
                 shutdown_cutoff,
-                "Anarlog quit before this step finished",
+                "Wavesync quit before this step finished",
                 client.request_with_token(
                     Method::POST,
                     "/messenger/slack/messages",
@@ -848,7 +848,7 @@ async fn execute_step(
             let summary = summary.ok_or_else(|| failure("No meeting summary is available yet"))?;
             let connection = cancellable_request(
                 shutdown_requested,
-                "Anarlog quit before this step",
+                "Wavesync quit before this step",
                 client.connection("notion"),
             )
             .await
@@ -866,7 +866,7 @@ async fn execute_step(
             .await?;
             cancellable_request(
                 shutdown_cutoff,
-                "Anarlog quit before this step finished",
+                "Wavesync quit before this step finished",
                 client.request_with_token(
                     Method::POST,
                     "/notion/append-update",
@@ -893,7 +893,7 @@ async fn execute_step(
             }
             let connection = cancellable_request(
                 shutdown_requested,
-                "Anarlog quit before this step",
+                "Wavesync quit before this step",
                 client.connection("linear"),
             )
             .await
@@ -914,10 +914,10 @@ async fn execute_step(
                         );
                     }
                     let err = failure(if created == 0 {
-                        "Anarlog quit before this step".to_owned()
+                        "Wavesync quit before this step".to_owned()
                     } else {
                         format!(
-                            "Anarlog quit after creating {created} of {} Linear issues",
+                            "Wavesync quit after creating {created} of {} Linear issues",
                             items.len()
                         )
                     });
@@ -947,11 +947,11 @@ async fn execute_step(
                 })?;
                 cancellable_request(
                     shutdown_cutoff,
-                    "Anarlog quit before this step finished",
+                    "Wavesync quit before this step finished",
                     client.request_with_token(
                         Method::POST,
                         "/ticket/linear/create-issue",
-                        Some(json!({"connection_id":connection,"team_id":target,"title":item.text,"description":format!("Action item from the Anarlog meeting \"{}\" ({date}).",export.meeting.title)})),
+                        Some(json!({"connection_id":connection,"team_id":target,"title":item.text,"description":format!("Action item from the Wavesync meeting \"{}\" ({date}).",export.meeting.title)})),
                         token.as_ref(),
                     ),
                 )
@@ -982,7 +982,7 @@ async fn execute_step(
             }
             let connection = cancellable_request(
                 shutdown_requested,
-                "Anarlog quit before this step",
+                "Wavesync quit before this step",
                 client.connection(target),
             )
             .await
@@ -1019,10 +1019,10 @@ async fn execute_step(
                         );
                     }
                     let err = failure(if logged_count == 0 {
-                        "Anarlog quit before this step".to_owned()
+                        "Wavesync quit before this step".to_owned()
                     } else {
                         format!(
-                            "Anarlog quit after logging notes on {logged_count} contacts in {provider_name}"
+                            "Wavesync quit after logging notes on {logged_count} contacts in {provider_name}"
                         )
                     });
                     return Err(if logged_count == 0 {
@@ -1070,7 +1070,7 @@ async fn execute_step(
                 }
                 let outcome = cancellable_request(
                     shutdown_cutoff,
-                    "Anarlog quit before this step finished",
+                    "Wavesync quit before this step finished",
                     client.crm_log_note_with_token(payload, token.as_ref()),
                 )
                 .await

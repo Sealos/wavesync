@@ -259,7 +259,7 @@ impl ProviderAdapter for HttpProvider {
                 Protocol::Responses => {
                     let functions = tools.iter().map(|tool| json!({"type":"function", "name":tool["name"], "description":tool["description"], "parameters":tool["parameters"], "strict":false})).collect::<Vec<_>>();
                     if plan {
-                        json!([{"type": "namespace", "name": PLAN_TOOL_NAMESPACE, "description": "Read and update the user's local Anarlog meetings and notes.", "tools": functions}])
+                        json!([{"type": "namespace", "name": PLAN_TOOL_NAMESPACE, "description": "Read and update the user's local Wavesync meetings and notes.", "tools": functions}])
                     } else {
                         json!(functions)
                     }
@@ -974,7 +974,7 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "list_meetings",
-            "List recent Anarlog meetings with pagination metadata. Use query to narrow by title or meeting id and folder_path to scope to a folder and its subfolders, then pass next_offset as offset to continue.",
+            "List recent Wavesync meetings with pagination metadata. Use query to narrow by title or meeting id and folder_path to scope to a folder and its subfolders, then pass next_offset as offset to continue.",
             json!({
                 "query": string("Case-insensitive title or meeting id substring"),
                 "series_id": string("Exact recurring series id"),
@@ -986,15 +986,15 @@ fn tool_definitions() -> Vec<Value> {
         ),
         tool(
             "get_meeting",
-            "Get one Anarlog meeting with its canonical note, summaries, participants, and action items. Use get_meeting_transcript separately for transcript words.",
-            json!({"meeting_id": string("Anarlog meeting id")}),
+            "Get one Wavesync meeting with its canonical note, summaries, participants, and action items. Use get_meeting_transcript separately for transcript words.",
+            json!({"meeting_id": string("Wavesync meeting id")}),
             &["meeting_id"],
         ),
         tool(
             "get_meeting_transcript",
-            "Get a bounded page of transcript words and readable text for an Anarlog meeting. Pass pagination.next_offset as offset to continue.",
+            "Get a bounded page of transcript words and readable text for an Wavesync meeting. Pass pagination.next_offset as offset to continue.",
             json!({
-                "meeting_id": string("Anarlog meeting id"),
+                "meeting_id": string("Wavesync meeting id"),
                 "offset": {"type": "integer", "minimum": 0, "description": "Word offset; defaults to 0"},
                 "limit": integer(1, 500, "Maximum words; defaults to 200 and is capped at 500"),
             }),
@@ -1335,7 +1335,7 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/v1/chat/completions"))
-            .and(header("user-agent", "Anarlog"))
+            .and(header("user-agent", "Wavesync"))
             .respond_with(
                 ResponseTemplate::new(200)
                     .insert_header("content-type", "text/event-stream")

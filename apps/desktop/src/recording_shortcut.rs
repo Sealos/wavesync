@@ -1886,7 +1886,7 @@ mod tests {
         futures::executor::block_on(seed_runtime.shutdown()).unwrap();
 
         let held =
-            std::fs::File::create(directory.path().join("com.hyprnote.staging.running.lock"))
+            std::fs::File::create(directory.path().join("app.wavesync.staging.running.lock"))
                 .unwrap();
         held.try_lock().unwrap();
         let (runtime, _ready) = RuntimeHandle::start_with(
@@ -1895,7 +1895,7 @@ mod tests {
                 lock_wait: Duration::from_secs(30),
                 ..desktop_runtime::Startup::shipping(
                     directory.path().to_path_buf(),
-                    "com.hyprnote.staging",
+                    "app.wavesync.staging",
                 )
             },
         )

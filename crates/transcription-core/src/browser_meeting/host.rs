@@ -38,10 +38,10 @@ struct PackagedConfig {
 
 pub fn host_name(identifier: &str) -> Option<&'static str> {
     match identifier {
-        "com.hyprnote.stable" => Some("so.anarlog.browser_meeting"),
-        "com.hyprnote.nightly" => Some("so.anarlog.nightly.browser_meeting"),
-        "com.hyprnote.staging" => Some("so.anarlog.staging.browser_meeting"),
-        "com.hyprnote.dev" => Some("so.anarlog.dev.browser_meeting"),
+        "app.wavesync.stable" => Some("app.wavesync.browser_meeting"),
+        "app.wavesync.nightly" => Some("app.wavesync.nightly.browser_meeting"),
+        "app.wavesync.staging" => Some("app.wavesync.staging.browser_meeting"),
+        "app.wavesync.dev" => Some("app.wavesync.dev.browser_meeting"),
         _ => None,
     }
 }
@@ -134,7 +134,7 @@ pub fn register_host_tracking(
 ) -> std::io::Result<()> {
     let manifest = serde_json::json!({
         "name": host_name,
-        "description": "Anarlog Google Meet bridge",
+        "description": "Wavesync Google Meet bridge",
         "path": host_path,
         "type": "stdio",
         "allowed_origins": [allowed_origin(extension_id)],
@@ -195,22 +195,22 @@ mod tests {
     #[test]
     fn host_name_maps_each_direct_channel_and_rejects_app_store() {
         assert_eq!(
-            host_name("com.hyprnote.stable"),
-            Some("so.anarlog.browser_meeting")
+            host_name("app.wavesync.stable"),
+            Some("app.wavesync.browser_meeting")
         );
         assert_eq!(
-            host_name("com.hyprnote.nightly"),
-            Some("so.anarlog.nightly.browser_meeting")
+            host_name("app.wavesync.nightly"),
+            Some("app.wavesync.nightly.browser_meeting")
         );
         assert_eq!(
-            host_name("com.hyprnote.staging"),
-            Some("so.anarlog.staging.browser_meeting")
+            host_name("app.wavesync.staging"),
+            Some("app.wavesync.staging.browser_meeting")
         );
         assert_eq!(
-            host_name("com.hyprnote.dev"),
-            Some("so.anarlog.dev.browser_meeting")
+            host_name("app.wavesync.dev"),
+            Some("app.wavesync.dev.browser_meeting")
         );
-        assert_eq!(host_name("com.hyprnote.desktop"), None);
+        assert_eq!(host_name("app.wavesync.desktop"), None);
         assert_eq!(host_name("unknown"), None);
     }
 
@@ -224,16 +224,16 @@ mod tests {
         let config = |host: &str, id: &str| {
             format!(r#"{{"version":1,"extensionId":"{id}","nativeHost":"{host}"}}"#)
         };
-        let (_dir, path) = packaged(&config("so.anarlog.nightly.browser_meeting", ID));
+        let (_dir, path) = packaged(&config("app.wavesync.nightly.browser_meeting", ID));
         assert_eq!(
-            packaged_extension_id(&path, "com.hyprnote.nightly"),
+            packaged_extension_id(&path, "app.wavesync.nightly"),
             Ok(ID.to_string())
         );
 
         for identifier in [
-            "com.hyprnote.stable",
-            "com.hyprnote.desktop",
-            "so.anarlog.Anarlog",
+            "app.wavesync.stable",
+            "app.wavesync.desktop",
+            "app.wavesync.Wavesync",
         ] {
             assert!(
                 packaged_extension_id(&path, identifier).is_err(),
@@ -241,26 +241,26 @@ mod tests {
             );
         }
         assert!(
-            packaged_extension_id(&path.with_file_name("absent.json"), "com.hyprnote.nightly")
+            packaged_extension_id(&path.with_file_name("absent.json"), "app.wavesync.nightly")
                 .is_err()
         );
         for broken in [
             config(
-                "so.anarlog.nightly.browser_meeting",
+                "app.wavesync.nightly.browser_meeting",
                 "abcdefghijklmnopabcdefghijklmnoq",
             ),
-            config("so.anarlog.nightly.browser_meeting", &ID.to_uppercase()),
-            config("so.anarlog.nightly.browser_meeting", &ID[..31]),
-            config("so.anarlog.nightly.browser_meeting", &format!("{ID}a")),
-            config("so.anarlog.nightly.browser_meeting", ""),
-            r#"{"version":2,"extensionId":"abcdefghijklmnopabcdefghijklmnop","nativeHost":"so.anarlog.nightly.browser_meeting"}"#.into(),
-            r#"{"version":1,"extensionId":"abcdefghijklmnopabcdefghijklmnop","nativeHost":"so.anarlog.nightly.browser_meeting","key":"x"}"#.into(),
-            r#"{"version":1,"nativeHost":"so.anarlog.nightly.browser_meeting"}"#.into(),
+            config("app.wavesync.nightly.browser_meeting", &ID.to_uppercase()),
+            config("app.wavesync.nightly.browser_meeting", &ID[..31]),
+            config("app.wavesync.nightly.browser_meeting", &format!("{ID}a")),
+            config("app.wavesync.nightly.browser_meeting", ""),
+            r#"{"version":2,"extensionId":"abcdefghijklmnopabcdefghijklmnop","nativeHost":"app.wavesync.nightly.browser_meeting"}"#.into(),
+            r#"{"version":1,"extensionId":"abcdefghijklmnopabcdefghijklmnop","nativeHost":"app.wavesync.nightly.browser_meeting","key":"x"}"#.into(),
+            r#"{"version":1,"nativeHost":"app.wavesync.nightly.browser_meeting"}"#.into(),
             "not json".into(),
         ] {
             let (_dir, path) = packaged(&broken);
             assert!(
-                packaged_extension_id(&path, "com.hyprnote.nightly").is_err(),
+                packaged_extension_id(&path, "app.wavesync.nightly").is_err(),
                 "{broken}"
             );
         }
@@ -274,14 +274,14 @@ mod tests {
         std::fs::write(
             &packaged_path,
             format!(
-                r#"{{"version":1,"extensionId":"{ID}","nativeHost":"so.anarlog.dev.browser_meeting"}}"#
+                r#"{{"version":1,"extensionId":"{ID}","nativeHost":"app.wavesync.dev.browser_meeting"}}"#
             ),
         )
         .unwrap();
 
         assert!(
             resolve_extension_id_with_dev_override(
-                "com.hyprnote.dev",
+                "app.wavesync.dev",
                 Some(resources.path()),
                 true,
                 Some(ID),
@@ -290,7 +290,7 @@ mod tests {
         );
         assert_eq!(
             resolve_extension_id_with_dev_override(
-                "com.hyprnote.dev",
+                "app.wavesync.dev",
                 Some(resources.path()),
                 false,
                 None,
@@ -299,12 +299,12 @@ mod tests {
         );
         let other_id = "ponmlkjihgfedcbaponmlkjihgfedcba";
         assert_eq!(
-            resolve_extension_id_with_dev_override("com.hyprnote.dev", None, false, Some(other_id),),
+            resolve_extension_id_with_dev_override("app.wavesync.dev", None, false, Some(other_id),),
             Ok(other_id.to_string())
         );
         assert!(
             resolve_extension_id_with_dev_override(
-                "com.hyprnote.dev",
+                "app.wavesync.dev",
                 None,
                 false,
                 Some("not-valid"),
@@ -313,7 +313,7 @@ mod tests {
         );
         assert!(
             resolve_extension_id_with_dev_override(
-                "com.hyprnote.desktop",
+                "app.wavesync.desktop",
                 None,
                 false,
                 Some(other_id),
@@ -329,8 +329,8 @@ mod tests {
         std::fs::create_dir_all(base.path().join(BROWSER_FOLDERS[0])).unwrap();
         let written = register_host(
             base.path(),
-            "so.anarlog.dev.browser_meeting",
-            Path::new("/Applications/Anarlog.app/Contents/MacOS/char-chrome-native-host"),
+            "app.wavesync.dev.browser_meeting",
+            Path::new("/Applications/Wavesync.app/Contents/MacOS/char-chrome-native-host"),
             ID,
         )
         .unwrap();
@@ -343,7 +343,7 @@ mod tests {
         );
         assert!(!base.path().join(BROWSER_FOLDERS[1]).exists());
 
-        unregister_host(base.path(), "so.anarlog.dev.browser_meeting").unwrap();
+        unregister_host(base.path(), "app.wavesync.dev.browser_meeting").unwrap();
         assert!(!written[0].exists());
     }
 }

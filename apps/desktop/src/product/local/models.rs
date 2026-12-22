@@ -194,7 +194,7 @@ impl ModelService {
         match self.unavailable(model) {
             Some(UNAVAILABLE_ON_PLATFORM) => Err(failure(NEEDS_APPLE_SILICON)),
             Some(_) => Err(failure(format!(
-                "{} is not available in this build of Anarlog; choose another model or provider",
+                "{} is not available in this build of Wavesync; choose another model or provider",
                 model.display_name()
             ))),
             None => Ok(()),

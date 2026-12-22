@@ -50,7 +50,7 @@ pub enum BatchProvider {
     ZoomScribe,
     Meta,
     #[serde(alias = "hyprnote")]
-    Anarlog,
+    Wavesync,
     Am,
     Soniqo,
     AppleSpeech,
@@ -99,7 +99,7 @@ impl BatchProvider {
             Self::Mistral => Some(AdapterKind::Mistral),
             Self::ZoomScribe => Some(AdapterKind::ZoomScribe),
             Self::Meta => Some(AdapterKind::Meta),
-            Self::Anarlog => Some(AdapterKind::Anarlog),
+            Self::Wavesync => Some(AdapterKind::Wavesync),
             Self::AquaVoice => Some(AdapterKind::AquaVoice),
             Self::Cartesia => Some(AdapterKind::Cartesia),
             Self::Cohere => Some(AdapterKind::Cohere),
@@ -548,7 +548,7 @@ mod tests {
     #[test]
     fn only_local_batches_expect_progressive() {
         let cases = [
-            (BatchProvider::Anarlog, "https://api.anarlog.so/stt", false),
+            (BatchProvider::Wavesync, "https://api.anarlog.so/stt", false),
             (BatchProvider::Am, "https://api.anarlog.so/stt", false),
             (BatchProvider::Am, "http://localhost:50060/v1", true),
             (BatchProvider::OpenAI, "http://localhost:9000/v1", true),

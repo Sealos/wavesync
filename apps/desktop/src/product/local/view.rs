@@ -962,7 +962,7 @@ mod tests {
             ("microphone", "Microphone access denied in System Settings"),
             (
                 "screen_recording",
-                "Enable Screen Recording for Anarlog in System Settings",
+                "Enable Screen Recording for Wavesync in System Settings",
             ),
         ] {
             assert_eq!(super::permission_action(id, denied, false), expected);

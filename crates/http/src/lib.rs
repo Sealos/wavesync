@@ -2,7 +2,7 @@ use std::future::Future;
 
 pub type Error = Box<dyn std::error::Error + Send + Sync>;
 
-pub const ANARLOG_USER_AGENT: &str = "Anarlog";
+pub const ANARLOG_USER_AGENT: &str = "Wavesync";
 
 pub fn is_loopback_host(host: &str) -> bool {
     let host = host.trim_end_matches('.').to_ascii_lowercase();

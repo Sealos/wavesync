@@ -117,7 +117,7 @@ pub fn status_view(
             ),
             SyncBlock::UpdateRequired => view(
                 StatusKind::Error,
-                "Update Anarlog to keep syncing",
+                "Update Wavesync to keep syncing",
                 t(
                     "This version can no longer sync. Your notes stay on this device, and changes made here will sync after you update.",
                 ),
@@ -127,7 +127,7 @@ pub fn status_view(
                 ..view(
                     StatusKind::Error,
                     "Sync needs attention",
-                    t("Anarlog could not start cloud sync on this device. It will keep retrying."),
+                    t("Wavesync could not start cloud sync on this device. It will keep retrying."),
                 )
             },
             SyncBlock::SetupRequired => view(
@@ -155,7 +155,7 @@ pub fn status_view(
         return view(
             StatusKind::Error,
             "Sync needs attention",
-            t("Anarlog will keep retrying."),
+            t("Wavesync will keep retrying."),
         );
     }
     if status.activity_paused {
@@ -1325,7 +1325,7 @@ impl SyncView {
         if self.add_device {
             return Some(plain_dialog(
                 i18n::t("Add another device", cx),
-                i18n::t("Install Anarlog and sign in with this account on the new device. This device will ask you to approve it after you check that both show the same code.", cx),
+                i18n::t("Install Wavesync and sign in with this account on the new device. This device will ask you to approve it after you check that both show the same code.", cx),
                 div()
                     .text_xs()
                     .line_height(px(20.))
@@ -1607,7 +1607,7 @@ impl SyncView {
                                 .max_w(px(260.))
                                 .text_size(px(13.))
                                 .line_height(px(17.7))
-                                .child(i18n::t("Your recovery key encrypts synced notes before they leave this device. Anarlog cannot read or recover it.", cx)),
+                                .child(i18n::t("Your recovery key encrypts synced notes before they leave this device. Wavesync cannot read or recover it.", cx)),
                         ),
                 )
                 .child(

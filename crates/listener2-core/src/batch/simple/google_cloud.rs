@@ -73,7 +73,7 @@ fn preparation_failed() -> crate::BatchFailure {
     crate::BatchFailure::DirectRequestFailed {
         provider: "google_cloud".to_string(),
         kind: crate::BatchFailureKind::Internal,
-        message: "Anarlog couldn't prepare this recording for transcription.".to_string(),
+        message: "Wavesync couldn't prepare this recording for transcription.".to_string(),
     }
 }
 

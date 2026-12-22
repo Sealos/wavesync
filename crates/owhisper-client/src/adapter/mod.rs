@@ -586,7 +586,7 @@ pub enum AdapterKind {
     #[strum(serialize = "smallestai")]
     SmallestAI,
     #[strum(serialize = "anarlog")]
-    Anarlog,
+    Wavesync,
 }
 
 impl AdapterKind {
@@ -649,7 +649,7 @@ impl AdapterKind {
             return Self::WisprFlow;
         }
         if is_anarlog_proxy(base_url) {
-            return Self::Anarlog;
+            return Self::Wavesync;
         }
 
         if is_local_argmax(base_url) {
@@ -772,7 +772,7 @@ impl AdapterKind {
             | Self::SmallestAI
             | Self::WisprFlow
             | Self::GoogleGenerativeAi
-            | Self::Anarlog => true,
+            | Self::Wavesync => true,
         }
     }
 
@@ -823,7 +823,7 @@ impl AdapterKind {
             Self::Nari => NariAdapter::language_support_live(languages, model),
             Self::SmallestAI => SmallestAIAdapter::language_support_live(languages, model),
             Self::GoogleGenerativeAi => GoogleGenerativeAiAdapter::language_support_live(languages),
-            Self::Anarlog => AnarlogAdapter::language_support_live(languages, model),
+            Self::Wavesync => AnarlogAdapter::language_support_live(languages, model),
         }
     }
 
@@ -876,7 +876,7 @@ impl AdapterKind {
             Self::GoogleGenerativeAi => {
                 GoogleGenerativeAiAdapter::language_support_batch(languages)
             }
-            Self::Anarlog => AnarlogAdapter::language_support_batch(languages, model),
+            Self::Wavesync => AnarlogAdapter::language_support_batch(languages, model),
         }
     }
 

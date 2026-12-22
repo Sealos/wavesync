@@ -465,7 +465,7 @@ async fn within<T>(
 
 fn tool_attempt() -> Error {
     Error::Failed(
-        "Google Antigravity tried to use a tool, which Anarlog doesn't allow, so the reply was stopped."
+        "Google Antigravity tried to use a tool, which Wavesync doesn't allow, so the reply was stopped."
             .into(),
     )
 }
@@ -480,7 +480,7 @@ pub(crate) async fn initialize(agent: &Agent, client_version: &str) -> Result<Va
                     "fs": {"readTextFile": false, "writeTextFile": false},
                     "terminal": false,
                 },
-                "clientInfo": {"name": "anarlog", "title": "Anarlog", "version": client_version},
+                "clientInfo": {"name": "anarlog", "title": "Wavesync", "version": client_version},
             }),
         )
         .await

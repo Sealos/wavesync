@@ -1926,7 +1926,7 @@ fn cache_unreadable() -> State {
     State::Unavailable {
         icon: "sharing/AlertCircleIcon.svg",
         title: "Shared note unavailable",
-        description: "Anarlog could not read the local shared-note cache.",
+        description: "Wavesync could not read the local shared-note cache.",
     }
 }
 

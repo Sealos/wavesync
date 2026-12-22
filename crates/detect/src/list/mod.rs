@@ -22,6 +22,11 @@ pub fn list_installed_apps() -> Vec<InstalledApp> {
 }
 
 const SELF_BUNDLE_IDS: &[&str] = &[
+    "app.wavesync.dev",
+    "app.wavesync.stable",
+    "app.wavesync.staging",
+    "app.wavesync.nightly",
+    "app.wavesync.gpui.sandbox",
     "com.anarlog.dev",
     "com.anarlog.stable",
     "com.anarlog.staging",
@@ -33,6 +38,8 @@ const SELF_BUNDLE_IDS: &[&str] = &[
 ];
 
 const SELF_APP_NAMES: &[&str] = &[
+    "wavesync",
+    "wavesync dev",
     "anarlog",
     "anarlog dev",
     "anarlog staging",
@@ -46,6 +53,7 @@ const SELF_APP_NAMES: &[&str] = &[
 ];
 
 const SELF_APP_PATH_SEGMENTS: &[&str] = &[
+    "/wavesync.app/",
     "/anarlog.app/",
     "/anarlog staging.app/",
     "/anarlog nightly.app/",

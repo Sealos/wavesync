@@ -411,12 +411,12 @@ mod tests {
             keywords: keywords.iter().map(|keyword| keyword.to_string()).collect(),
             ..ListenParams::default()
         };
-        let terms = &["Anarlog", "  Q4 roadmap ", " "];
+        let terms = &["Wavesync", "  Q4 roadmap ", " "];
 
         for model in [None, Some("fast-transcription"), Some("MAI-Transcribe-2.5")] {
             assert_eq!(
                 transcription_definition(&params(model, terms))["phraseList"],
-                serde_json::json!({ "phrases": ["Anarlog", "Q4 roadmap"] }),
+                serde_json::json!({ "phrases": ["Wavesync", "Q4 roadmap"] }),
                 "model: {model:?}"
             );
             assert!(

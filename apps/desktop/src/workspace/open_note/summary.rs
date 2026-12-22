@@ -1896,7 +1896,7 @@ impl NoteView {
             } else {
                 (
                     crate::i18n::t("Analyzing structure...", cx),
-                    crate::i18n::t("Tip: The Anarlog team loves our users!", cx),
+                    crate::i18n::t("Tip: The Wavesync team loves our users!", cx),
                 )
             };
             return frame

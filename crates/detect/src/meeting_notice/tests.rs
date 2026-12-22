@@ -48,7 +48,7 @@ impl NoticeHost for Arc<Host> {
     }
 
     fn message(&self) -> String {
-        "I'm using Anarlog to record and transcribe this meeting.".into()
+        "I'm using Wavesync to record and transcribe this meeting.".into()
     }
 
     fn now_ms(&self) -> i64 {

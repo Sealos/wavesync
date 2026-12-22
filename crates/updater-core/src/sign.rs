@@ -118,11 +118,11 @@ mod tests {
 
         for (secret, password) in [(&raw_unencrypted, None), (&b64_unencrypted, Some(""))] {
             let signature =
-                sign_artifact_with_filename(artifact, Some("Anarlog.app.tar.gz"), secret, password)
+                sign_artifact_with_filename(artifact, Some("Wavesync.app.tar.gz"), secret, password)
                     .unwrap();
             verify_signature(artifact, &signature, &unencrypted_pub).unwrap();
             let decoded_sig = base64_to_utf8(&signature).unwrap();
-            assert!(decoded_sig.contains("\tfile:Anarlog.app.tar.gz\n"));
+            assert!(decoded_sig.contains("\tfile:Wavesync.app.tar.gz\n"));
         }
 
         let empty_pw = KeyPair::generate_encrypted_keypair(Some(String::new())).unwrap();

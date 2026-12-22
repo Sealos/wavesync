@@ -67,7 +67,7 @@ pub(super) fn init(channel: Option<Channel>) -> Option<::sentry::ClientInitGuard
     if std::env::var_os("ANARLOG_DISABLE_SENTRY").is_some() {
         return None;
     }
-    let dsn = parse_dsn(option_env!("SENTRY_DSN"))?;
+    let dsn = parse_dsn(None)?;
     Some(start(dsn, channel, Arc::new(DefaultTransportFactory)))
 }
 
@@ -831,14 +831,14 @@ pub(super) mod tests {
         let mut event = Event::default();
         event.debug_meta.to_mut().images = vec![
             ::sentry::protocol::DebugImage::Symbolic(::sentry::protocol::SymbolicDebugImage {
-                name: "/Users/alice/Applications/Anarlog.app/Contents/MacOS/Anarlog".into(),
+                name: "/Users/alice/Applications/Wavesync.app/Contents/MacOS/Wavesync".into(),
                 arch: Some("arm64".into()),
                 image_addr: ::sentry::protocol::Addr(0x1000_0000),
                 image_size: 4096,
                 image_vmaddr: ::sentry::protocol::Addr(0x1000_0000),
                 id: debug_id,
                 code_id: Some(code_id.clone()),
-                debug_file: Some("/Users/alice/builds/Anarlog.dSYM".into()),
+                debug_file: Some("/Users/alice/builds/Wavesync.dSYM".into()),
             }),
             ::sentry::protocol::DebugImage::Apple(::sentry::protocol::AppleDebugImage {
                 name: "/Users/alice/lib/libfoo.dylib".into(),
@@ -856,8 +856,8 @@ pub(super) mod tests {
         assert_eq!(sanitized.debug_meta.images.len(), 2);
         match &sanitized.debug_meta.images[0] {
             ::sentry::protocol::DebugImage::Symbolic(symbolic) => {
-                assert_eq!(symbolic.name, "Anarlog");
-                assert_eq!(symbolic.debug_file.as_deref(), Some("Anarlog.dSYM"));
+                assert_eq!(symbolic.name, "Wavesync");
+                assert_eq!(symbolic.debug_file.as_deref(), Some("Wavesync.dSYM"));
                 assert_eq!(symbolic.id, debug_id);
                 assert_eq!(symbolic.code_id.as_ref(), Some(&code_id));
                 assert_eq!(symbolic.image_addr, ::sentry::protocol::Addr(0x1000_0000));

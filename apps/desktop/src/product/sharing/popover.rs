@@ -2209,7 +2209,7 @@ impl SharePopover {
         colors: Theme,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let label = i18n::t_resolved("Anarlog footer", cx);
+        let label = i18n::t_resolved("Wavesync footer", cx);
         let footer = self
             .recap_footer
             .as_ref()
@@ -2243,7 +2243,7 @@ impl SharePopover {
                             .line_height(px(16.))
                             .text_color(colors.muted_foreground)
                             .child(i18n::t(
-                                "Ends the email with \"Made with Anarlog\" and a download link.",
+                                "Ends the email with \"Made with Wavesync\" and a download link.",
                                 cx,
                             )),
                     ),

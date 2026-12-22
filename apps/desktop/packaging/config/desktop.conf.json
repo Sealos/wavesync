@@ -1,7 +1,7 @@
 {
-  "productName": "Anarlog Dev",
-  "mainBinaryName": "anarlog-dev",
-  "identifier": "com.hyprnote.dev",
+  "productName": "Wavesync Dev",
+  "mainBinaryName": "wavesync-dev",
+  "identifier": "app.wavesync.dev",
   "bundle": {
     "publisher": "Fastrepl",
     "active": true,
@@ -29,7 +29,10 @@
           "desktop-file-utils",
           "xdg-utils"
         ],
-        "recommends": ["libvulkan1", "mesa-vulkan-drivers | vulkan-icd"]
+        "recommends": [
+          "libvulkan1",
+          "mesa-vulkan-drivers | vulkan-icd"
+        ]
       }
     },
     "icon": [
@@ -42,19 +45,10 @@
     "resources": {
       "../../../crates/cloudsync/vendor/cloudsync/LICENSE": "sqlite-sync-LICENSE.txt",
       "../assets/fonts/GeistMono-OFL.txt": "GeistMono-OFL.txt",
-      "resources/anagram/AppIcon.icns": "icons/anagram.icns",
-      "resources/anagram-dark/AppIcon.icns": "icons/anagram-dark.icns",
       "resources/dev/AppIcon.icns": "icons/dev.icns",
       "resources/dev-dark/AppIcon.icns": "icons/dev-dark.icns",
-      "resources/journal/AppIcon.icns": "icons/journal.icns",
-      "resources/notepad/AppIcon.icns": "icons/notepad.icns",
-      "resources/stone/AppIcon.icns": "icons/stone.icns",
-      "resources/staging/AppIcon.icns": "icons/staging.icns",
-      "resources/staging-dark/AppIcon.icns": "icons/staging-dark.icns",
       "icons/stable/icon.icns": "icons/stable.icns",
       "resources/stable-dark/AppIcon.icns": "icons/stable-dark.icns",
-      "resources/typewriter-key/AppIcon.icns": "icons/typewriter-key.icns",
-      "resources/walnut/AppIcon.icns": "icons/walnut.icns",
       "resources/notification-icons": "notification-icons"
     },
     "macOS": {
@@ -85,10 +79,8 @@
     }
   },
   "deepLink": {
-    "schemes": ["anarlog-dev", "hypr", "char"]
-  },
-  "updater": {
-    "active": false,
-    "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFFNUI0ODhBNzhBMTEwQQpSV1FLRVlxbmlMVGxDdXJvaUVTTnlwNEF5R1Bodzh3WThMZUpNMVk4K0hhbnV4TDZ1TFFucC9Gbwo="
+    "schemes": [
+      "wavesync-dev"
+    ]
   }
 }

@@ -10,7 +10,7 @@ final class ClipboardSnapshotTests: XCTestCase {
 
     let first = NSPasteboardItem()
     first.setString("Synthetic dictation clipboard", forType: .string)
-    let customType = NSPasteboard.PasteboardType("so.anarlog.test.clipboard")
+    let customType = NSPasteboard.PasteboardType("app.wavesync.test.clipboard")
     let customData = Data([0, 1, 255])
     first.setData(customData, forType: customType)
     let second = NSPasteboardItem()

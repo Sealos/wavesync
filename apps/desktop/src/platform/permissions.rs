@@ -130,7 +130,7 @@ impl NativePermissions {
                     Err(error) => return Err(ServiceError::Failed(error.to_string().into())),
                 }
             }
-            Err(ServiceError::Failed("Open your desktop's Sound settings and allow the microphone and PipeWire portal capture for Anarlog.".into()))
+            Err(ServiceError::Failed("Open your desktop's Sound settings and allow the microphone and PipeWire portal capture for Wavesync.".into()))
         }
         #[cfg(not(target_os = "linux"))]
         {
@@ -215,7 +215,7 @@ fn screen_recording_status() -> Status {
 fn missing_screen_recording_access(tcc: isize) -> Status {
     match tcc {
         anlg_tcc::NEVER_ASKED => Status::Denied(NOT_REQUESTED.into()),
-        _ => Status::Denied("Enable Screen Recording for Anarlog in System Settings".into()),
+        _ => Status::Denied("Enable Screen Recording for Wavesync in System Settings".into()),
     }
 }
 
@@ -280,7 +280,7 @@ fn accessibility(request: bool) -> Status {
         Status::Granted
     } else {
         Status::Denied(format!(
-            "Enable Anarlog in Privacy & Security → {}",
+            "Enable Wavesync in Privacy & Security → {}",
             *ACCESSIBILITY_PANE
         ))
     }

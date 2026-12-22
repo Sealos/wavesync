@@ -16,11 +16,11 @@ pub const START_REPLY_EVENT: &str = "anlg:browser-meeting-start-reply";
 pub const WINDOW_TIMEOUT: Duration = Duration::from_secs(10);
 pub const START_TIMEOUT: Duration = Duration::from_secs(60);
 
-const NO_WINDOW: &str = "Open Anarlog, then click the extension again.";
+const NO_WINDOW: &str = "Open Wavesync, then click the extension again.";
 const WINDOW_SILENT: &str =
-    "Anarlog's window didn't answer. Open Anarlog, then click the extension again.";
-const TOO_SLOW: &str = "Anarlog took too long to start recording. Start it in Anarlog instead.";
-const DIDNT_START: &str = "Anarlog couldn't start recording this meeting.";
+    "Wavesync's window didn't answer. Open Wavesync, then click the extension again.";
+const TOO_SLOW: &str = "Wavesync took too long to start recording. Start it in Wavesync instead.";
+const DIDNT_START: &str = "Wavesync couldn't start recording this meeting.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -590,11 +590,11 @@ mod tests {
         let request_id = next_request(&host).await;
         starts.reply(StartReply::Refused {
             request_id,
-            message: "Anarlog is already recording.".into(),
+            message: "Wavesync is already recording.".into(),
         });
         assert_eq!(
             start.await.unwrap(),
-            Err("Anarlog is already recording.".into())
+            Err("Wavesync is already recording.".into())
         );
 
         let start = spawn_start(&starts);

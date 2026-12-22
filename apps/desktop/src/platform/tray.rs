@@ -179,7 +179,7 @@ impl TrayModel {
                 checked: state.show_events,
             },
             TrayItem::Separator,
-            item("anlg_tray_open", tr("Open Anarlog"), true),
+            item("anlg_tray_open", tr("Open Wavesync"), true),
             item(
                 "anlg_tray_start",
                 tr("Start a new meeting"),
@@ -188,11 +188,6 @@ impl TrayModel {
             item("anlg_tray_settings", tr("Settings"), true),
             TrayItem::Separator,
             item("anlg_tray_version", version_label(), false),
-            item(
-                "anlg_tray_check_update",
-                state.update.label_for(locale),
-                state.update.enabled(),
-            ),
             TrayItem::Separator,
             item("anlg_tray_hide", tr("Hide"), true),
             item("anlg_tray_quit", tr("Quit"), true),
@@ -472,7 +467,7 @@ impl NativeTray {
         gtk::init().map_err(failure)?;
         let builder = tray_icon::TrayIconBuilder::new()
             .with_id(TRAY_ID)
-            .with_tooltip("Anarlog")
+            .with_tooltip("Wavesync")
             .with_menu_on_left_click(!cfg!(target_os = "windows"));
         let icon = native_icon(TrayIcon::Default)?;
         #[cfg(target_os = "macos")]
@@ -579,8 +574,8 @@ impl TrayAdapter for NativeTray {
             #[cfg(target_os = "windows")]
             {
                 let tooltip = match model.title.as_deref() {
-                    Some(title) if !title.is_empty() => format!("Anarlog — {title}"),
-                    _ => "Anarlog".to_string(),
+                    Some(title) if !title.is_empty() => format!("Wavesync — {title}"),
+                    _ => "Wavesync".to_string(),
                 };
                 let _ = self.icon.set_tooltip(Some(tooltip));
             }
@@ -838,7 +833,7 @@ mod tests {
             label(&ko, "anlg_tray_show_events"),
             Some("메뉴 막대에 일정 표시")
         );
-        assert_eq!(label(&ko, "anlg_tray_open"), Some("Anarlog 열기"));
+        assert_eq!(label(&ko, "anlg_tray_open"), Some("Wavesync 열기"));
         assert_eq!(label(&ko, "anlg_tray_start"), Some("새 회의 시작"));
         assert_eq!(
             label(&ko, "anlg_tray_check_update"),

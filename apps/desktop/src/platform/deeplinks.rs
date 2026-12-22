@@ -46,15 +46,10 @@ impl NativeDeepLinks {
 }
 
 pub const SCHEMES: &[&str] = &[
-    "anarlog",
-    "anarlog-staging",
-    "anarlog-nightly",
-    "anarlog-dev",
-    "hyprnote",
-    "hyprnote-staging",
-    "hyprnote-nightly",
-    "hypr",
-    "char",
+    "wavesync",
+    "wavesync-staging",
+    "wavesync-nightly",
+    "wavesync-dev",
 ];
 
 pub fn register_handler(channel: Channel) {
@@ -167,14 +162,14 @@ mod tests {
         let (name, entry) = handler_entry(
             Channel::Staging,
             Path::new("/tmp/.mount_anarlo/usr/bin/anarlog-staging"),
-            Path::new("/home/me/Apps/Anarlog \"100%\".AppImage"),
+            Path::new("/home/me/Apps/Wavesync \"100%\".AppImage"),
         )
         .unwrap();
         assert_eq!(name, "anarlog-staging-handler.desktop");
         assert_eq!(
             entry,
-            "[Desktop Entry]\nType=Application\nName=Anarlog Staging\n\
-             Exec=\"/home/me/Apps/Anarlog \\\\\"100%%\\\\\".AppImage\" %u\nTerminal=false\n\
+            "[Desktop Entry]\nType=Application\nName=Wavesync Staging\n\
+             Exec=\"/home/me/Apps/Wavesync \\\\\"100%%\\\\\".AppImage\" %u\nTerminal=false\n\
              MimeType=x-scheme-handler/anarlog-staging;x-scheme-handler/hyprnote-staging;\n\
              NoDisplay=true\n"
         );

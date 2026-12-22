@@ -31,7 +31,7 @@ impl ProviderKind {
     }
 }
 
-pub(crate) const SIGN_IN_FOR_AI: &str = "Sign in to use Anarlog AI";
+pub(crate) const SIGN_IN_FOR_AI: &str = "Sign in to use Wavesync AI";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setup {
@@ -47,10 +47,10 @@ impl Setup {
         match self {
             Self::Provider => "Transcription isn't set up. Choose a provider in Settings.",
             Self::SignIn => {
-                "Anarlog transcription needs you to sign in. Sign in, or choose another provider in Settings."
+                "Wavesync transcription needs you to sign in. Sign in, or choose another provider in Settings."
             }
             Self::Plan => {
-                "Anarlog transcription needs an active plan or trial. Choose on-device transcription or your own API key in Settings."
+                "Wavesync transcription needs an active plan or trial. Choose on-device transcription or your own API key in Settings."
             }
             Self::ApiKey => "Your transcription provider needs an API key. Add it in Settings.",
             Self::Model => {
@@ -716,8 +716,8 @@ pub(crate) fn transcription_languages(
 
 pub(crate) const NO_PROVIDER: &str = "Choose a provider and model in settings.";
 pub(crate) const NO_LOCAL_MODEL_FILE: &str = "Choose a local transcription model file.";
-pub(crate) const SIGNED_OUT_CLOUD: &str = "Sign in to use Anarlog AI.";
-pub(crate) const PLAN_LAPSED: &str = "Anarlog AI requires an active paid plan or trial.";
+pub(crate) const SIGNED_OUT_CLOUD: &str = "Sign in to use Wavesync AI.";
+pub(crate) const PLAN_LAPSED: &str = "Wavesync AI requires an active paid plan or trial.";
 pub(crate) const MISSING_BASE_URL: &str = "Configure this provider's base URL.";
 pub(crate) const MISSING_API_KEY: &str = "Save this provider's API key in secure settings.";
 pub(crate) const NVIDIA_ONE_LANGUAGE: &str =
@@ -780,7 +780,7 @@ pub(crate) fn batch_provider(provider: &str, model: &str) -> Result<BatchProvide
     }
     match provider {
         "custom" | "cloudflare_workers_ai" => Ok(BatchProvider::Deepgram),
-        "hyprnote" => Ok(BatchProvider::Anarlog),
+        "hyprnote" => Ok(BatchProvider::Wavesync),
         provider => provider.parse().map_err(failure),
     }
 }

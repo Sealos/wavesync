@@ -452,7 +452,7 @@ pub fn paused_message(degraded: Option<&DegradedError>, provider: &str, online: 
     let cause = match degraded {
         _ if !online && !local => "you're offline".to_owned(),
         Some(DegradedError::AuthenticationFailed { .. }) if cloud => {
-            "Anarlog couldn't verify your account".to_owned()
+            "Wavesync couldn't verify your account".to_owned()
         }
         Some(DegradedError::AuthenticationFailed { .. }) => format!("{name} rejected your API key"),
         Some(DegradedError::ProviderConfiguration { .. }) if cloud => {
@@ -468,10 +468,10 @@ pub fn paused_message(degraded: Option<&DegradedError>, provider: &str, online: 
                 format!("{name} is having an outage")
             }
         }
-        Some(_) if cloud => "Anarlog's transcription server is having issues".to_owned(),
+        Some(_) if cloud => "Wavesync's transcription server is having issues".to_owned(),
         Some(_) if local => "the local transcription model stopped responding".to_owned(),
-        Some(_) => format!("Anarlog can't reach {name}"),
-        None if cloud => "Anarlog's transcription server stopped sending words".to_owned(),
+        Some(_) => format!("Wavesync can't reach {name}"),
+        None if cloud => "Wavesync's transcription server stopped sending words".to_owned(),
         None => format!("{name} stopped sending words"),
     };
     format!(
@@ -772,7 +772,7 @@ mod tests {
         };
         assert!(
             paused_message(Some(&auth), "anarlog", true)
-                .contains("because Anarlog couldn't verify your account.")
+                .contains("because Wavesync couldn't verify your account.")
         );
         assert!(
             paused_message(Some(&DegradedError::ConnectionTimeout), "soniqo", true)

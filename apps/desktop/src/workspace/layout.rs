@@ -98,11 +98,6 @@ impl WorkspaceView {
         let colors = theme(window);
         let column = div().size_full().flex().justify_center();
         let timeline = self.home_shows_timeline(cx);
-        let card = timeline
-            .then(|| self.star_prompt_card(window, cx))
-            .flatten();
-        self.library
-            .update(cx, |library, _| library.set_banner(card));
         if !timeline {
             let header = div()
                 .absolute()
@@ -502,7 +497,7 @@ impl Render for WorkspaceView {
                                         .child(
                                             div()
                                                 .text_color(colors.muted_foreground)
-                                                .child("Retry restarts Anarlog."),
+                                                .child("Retry restarts Wavesync."),
                                         )
                                         .child(
                                             div()
@@ -590,7 +585,6 @@ impl Render for WorkspaceView {
             )
             .capture_key_down(cx.listener(Self::shortcuts))
             .on_key_down(cx.listener(Self::dismiss_overlay))
-            .on_key_down(cx.listener(Self::tab_through_star_prompt))
             .children(sidebar)
             .child(
                 div()

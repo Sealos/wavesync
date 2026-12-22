@@ -505,17 +505,17 @@ impl ApplicationView {
                         cx.spawn(async move |cx| {
                             let check = this.update(cx, |this, _| {
                                 if this.extension_start_blocked() {
-                                    return Err("Anarlog is busy. Try again shortly.".to_string());
+                                    return Err("Wavesync is busy. Try again shortly.".to_string());
                                 }
                                 if !matches!(this.live_phase().0, Phase::Idle | Phase::Failed) {
                                     return Err(
-                                        "Anarlog is already recording a meeting. Stop it first."
+                                        "Wavesync is already recording a meeting. Stop it first."
                                             .to_string(),
                                     );
                                 }
                                 let Some(services) = this.services.as_ref() else {
                                     return Err(
-                                        "Anarlog is still starting. Try again shortly.".to_string()
+                                        "Wavesync is still starting. Try again shortly.".to_string()
                                     );
                                 };
                                 Ok((this.runtime.clone(), services.capture.clone()))
@@ -532,7 +532,7 @@ impl ApplicationView {
                                 Err(_) => {
                                     starts.reply(StartReply::Refused {
                                         request_id: request.request_id,
-                                        message: "Open Anarlog, then click the extension again."
+                                        message: "Open Wavesync, then click the extension again."
                                             .to_string(),
                                     });
                                     return;
@@ -549,7 +549,7 @@ impl ApplicationView {
                             }
                             let created_reply = this.update(cx, |this, _| {
                                 if this.extension_start_blocked() {
-                                    return Err("Anarlog is busy. Try again shortly.".to_string());
+                                    return Err("Wavesync is busy. Try again shortly.".to_string());
                                 }
                                 Ok(this.runtime.create_note("".into()))
                             });
@@ -566,7 +566,7 @@ impl ApplicationView {
                                 Err(_) => {
                                     starts.reply(StartReply::Refused {
                                         request_id: request.request_id,
-                                        message: "Open Anarlog, then click the extension again."
+                                        message: "Open Wavesync, then click the extension again."
                                             .to_string(),
                                     });
                                     return;
@@ -609,7 +609,7 @@ impl ApplicationView {
                                 request_id: go.request_id,
                                 session_id: go.session_id,
                                 message: Some(
-                                    "Anarlog couldn't verify the active account for this recording."
+                                    "Wavesync couldn't verify the active account for this recording."
                                         .into(),
                                 ),
                             });
@@ -620,7 +620,7 @@ impl ApplicationView {
                         cx.spawn(async move |cx| {
                             let start_reply = this.update(cx, |this, _| {
                                 if this.extension_start_blocked() {
-                                    return Err("Anarlog is busy. Try again shortly.".to_string());
+                                    return Err("Wavesync is busy. Try again shortly.".to_string());
                                 }
                                 let Some(services) = this.services.as_ref() else {
                                     return Err(desktop_runtime::ServiceError::Closed.to_string());

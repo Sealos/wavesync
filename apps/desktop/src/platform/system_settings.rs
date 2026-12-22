@@ -32,17 +32,8 @@ pub fn dock_icon(icon: &str, theme: &str, system_dark: bool) -> Effect {
         icon
     };
     Effect::DockIcon(match (icon, dark) {
-        ("anagram", false) => "anagram",
-        ("anagram", true) => "anagram-dark",
         ("dev", false) => "dev",
         ("dev", true) => "dev-dark",
-        ("staging", false) => "staging",
-        ("staging", true) => "staging-dark",
-        ("journal", _) => "journal",
-        ("notepad", _) => "notepad",
-        ("stone", _) => "stone",
-        ("typewriter-key", _) => "typewriter-key",
-        ("walnut", _) => "walnut",
         (_, false) => "stable",
         (_, true) => "stable-dark",
     })
@@ -122,7 +113,7 @@ pub struct LoginItem {
     pub profile: Option<PathBuf>,
 }
 
-const LOGIN_ITEM_PREFIX: &str = "Anarlog Native Preview";
+const LOGIN_ITEM_PREFIX: &str = "Wavesync Native Preview";
 
 fn normalize_identity_path(path: &Path) -> PathBuf {
     #[cfg(target_os = "windows")]
@@ -191,7 +182,7 @@ fn paths_match(a: &Path, b: &Path) -> bool {
 }
 
 fn default_sandbox_path() -> Option<PathBuf> {
-    std::env::home_dir().map(|home| home.join(".anarlog-gpui-sandbox"))
+    std::env::home_dir().map(|home| home.join(".wavesync-dev"))
 }
 
 fn extract_profile_arg(args: &[String]) -> Option<PathBuf> {
@@ -791,12 +782,9 @@ mod tests {
             Effect::DockIcon("stable-dark")
         );
         assert_eq!(
-            dock_icon("anagram", "light", true),
-            Effect::DockIcon("anagram")
-        );
-        assert_eq!(
             dock_icon("walnut", "dark", false),
-            Effect::DockIcon("walnut")
+            Effect::DockIcon("stable-dark"),
+            "a removed icon falls back to Wavesync's own"
         );
         assert_eq!(effect("use_24_hour_time", &json!(true)), None);
     }
@@ -806,7 +794,7 @@ mod tests {
     fn login_item_is_written_and_removed_in_its_directory() {
         let directory = tempfile::tempdir().unwrap();
         let item = LoginItem {
-            name: "Anarlog Native Preview".into(),
+            name: "Wavesync Native Preview".into(),
             program: "/Applications/A & B.app/Contents/MacOS/desktop-gpui".into(),
             args: vec!["--profile".into(), "/tmp/my profile".into()],
             directory: directory.path().join("agents"),
@@ -829,23 +817,23 @@ mod tests {
     #[test]
     fn windows_login_item_command_quotes_paths_and_strips_verbatim_prefix() {
         let cmd = windows_command(
-            Path::new(r"\\?\C:\Program Files\Anarlog\Anarlog.exe"),
-            &["--profile".into(), r"C:\Users\Jane Doe\Anarlog\".into()],
+            Path::new(r"\\?\C:\Program Files\Wavesync\Wavesync.exe"),
+            &["--profile".into(), r"C:\Users\Jane Doe\Wavesync\".into()],
         );
         assert_eq!(
             cmd,
-            r#""C:\Program Files\Anarlog\Anarlog.exe" --profile "C:\Users\Jane Doe\Anarlog\\""#
+            r#""C:\Program Files\Wavesync\Wavesync.exe" --profile "C:\Users\Jane Doe\Wavesync\\""#
         );
         assert_eq!(
             parse_windows_command(&cmd),
             Some((
-                PathBuf::from(r"C:\Program Files\Anarlog\Anarlog.exe"),
-                vec!["--profile".into(), r"C:\Users\Jane Doe\Anarlog\".into()],
+                PathBuf::from(r"C:\Program Files\Wavesync\Wavesync.exe"),
+                vec!["--profile".into(), r"C:\Users\Jane Doe\Wavesync\".into()],
             ))
         );
         assert_eq!(
-            strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\Anarlog.exe")),
-            PathBuf::from(r"\\server\share\Anarlog.exe")
+            strip_windows_verbatim_prefix(Path::new(r"\\?\UNC\server\share\Wavesync.exe")),
+            PathBuf::from(r"\\server\share\Wavesync.exe")
         );
     }
 
@@ -880,7 +868,7 @@ mod tests {
         let profile_b = dir.path().join("sandbox-b");
         std::fs::create_dir_all(&profile_a).unwrap();
         std::fs::create_dir_all(&profile_b).unwrap();
-        let program = PathBuf::from("/Applications/Anarlog.app/Contents/MacOS/desktop-gpui");
+        let program = PathBuf::from("/Applications/Wavesync.app/Contents/MacOS/desktop-gpui");
 
         let legacy_a = LoginItem {
             name: LOGIN_ITEM_PREFIX.into(),
@@ -916,7 +904,7 @@ mod tests {
         };
         let item_staging = LoginItem {
             name: scoped_login_item_name(Some(Channel::Staging), None),
-            program: PathBuf::from("/Applications/Anarlog Staging.app/Contents/MacOS/desktop-gpui"),
+            program: PathBuf::from("/Applications/Wavesync Staging.app/Contents/MacOS/desktop-gpui"),
             args: Vec::new(),
             directory: agents.clone(),
             channel: Some(Channel::Staging),

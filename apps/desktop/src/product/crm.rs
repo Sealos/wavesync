@@ -808,7 +808,7 @@ impl Render for CrmView {
             .flex_col()
             .gap_6()
             .child(muted(crate::i18n::t(
-                "Connect a CRM to look up your contacts from Anarlog. Connections are managed through your Anarlog account.",
+                "Connect a CRM to look up your contacts from Wavesync. Connections are managed through your Wavesync account.",
                 cx,
             )))
             .map(|view| {

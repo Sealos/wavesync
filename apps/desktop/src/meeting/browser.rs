@@ -37,15 +37,15 @@ use futures::channel::mpsc;
 
 use super::{capture::CaptureService, model::failure};
 
-const SANDBOX_IDENTIFIER: &str = "com.anarlog.gpui.sandbox";
-const DEV_IDENTIFIER: &str = "com.hyprnote.dev";
+const SANDBOX_IDENTIFIER: &str = "app.wavesync.gpui.sandbox";
+const DEV_IDENTIFIER: &str = "app.wavesync.dev";
 const LOCAL_ACCOUNT: &str = "local";
 const NATIVE_HANDOFF_TIMEOUT: Duration = Duration::from_millis(500);
 const RELEASE_RETRY_ATTEMPTS: usize = 12;
 const RELEASE_RETRY_DELAY: Duration = Duration::from_millis(15);
 const CLAIM_BUSY_RETRY_ATTEMPTS: usize = 12;
 const CLAIM_BUSY_RETRY_DELAY: Duration = Duration::from_millis(15);
-pub const NEEDS_CALL_RECORDER: &str = "Only Anarlog's call recorder can confirm a Meet call, and it isn't on. Start the recording in Anarlog instead.";
+pub const NEEDS_CALL_RECORDER: &str = "Only Wavesync's call recorder can confirm a Meet call, and it isn't on. Start the recording in Wavesync instead.";
 
 pub async fn effective_microphone(
     runtime: &RuntimeHandle,
@@ -1081,7 +1081,7 @@ impl StartHost for GpuiStartHost {
             .reserve_extension_start(request_id, session_id)
             .map_err(|error| match error {
                 MeetingError::CaptureActive => {
-                    "Anarlog is already recording a meeting. Stop it first.".to_string()
+                    "Wavesync is already recording a meeting. Stop it first.".to_string()
                 }
                 other => other.to_string(),
             })
@@ -1098,7 +1098,7 @@ impl StartHost for GpuiStartHost {
             .reserve_extension_start_for_account(request_id, session_id, account_id, LOCAL_ACCOUNT)
             .map_err(|error| match error {
                 MeetingError::CaptureActive => {
-                    "Anarlog is already recording a meeting. Stop it first.".to_string()
+                    "Wavesync is already recording a meeting. Stop it first.".to_string()
                 }
                 other => other.to_string(),
             })
@@ -1742,18 +1742,18 @@ mod tests {
     fn channel_identifiers_and_fail_closed_packaged_extension_id() {
         assert_eq!(
             bridge_identifier(Some(Channel::Stable), false),
-            "com.hyprnote.stable"
+            "app.wavesync.stable"
         );
         assert_eq!(
             bridge_identifier(Some(Channel::Staging), false),
-            "com.hyprnote.staging"
+            "app.wavesync.staging"
         );
         assert_eq!(bridge_identifier(None, false), SANDBOX_IDENTIFIER);
         assert_eq!(host_name(SANDBOX_IDENTIFIER), None);
-        assert_eq!(host_name("com.hyprnote.desktop"), None);
+        assert_eq!(host_name("app.wavesync.desktop"), None);
         assert_eq!(
-            host_name("com.hyprnote.stable"),
-            Some("so.anarlog.browser_meeting")
+            host_name("app.wavesync.stable"),
+            Some("app.wavesync.browser_meeting")
         );
 
         let dir = tempfile::tempdir().unwrap();
@@ -1762,16 +1762,16 @@ mod tests {
         std::fs::write(
             &config,
             format!(
-                r#"{{"version":1,"extensionId":"{EXT_ID}","nativeHost":"so.anarlog.staging.browser_meeting"}}"#
+                r#"{{"version":1,"extensionId":"{EXT_ID}","nativeHost":"app.wavesync.staging.browser_meeting"}}"#
             ),
         )
         .unwrap();
 
         assert_eq!(
-            packaged_extension_id(&config, "com.hyprnote.staging"),
+            packaged_extension_id(&config, "app.wavesync.staging"),
             Ok(EXT_ID.to_string())
         );
-        assert!(packaged_extension_id(&config, "com.hyprnote.stable").is_err());
+        assert!(packaged_extension_id(&config, "app.wavesync.stable").is_err());
         assert!(packaged_extension_id(&config, SANDBOX_IDENTIFIER).is_err());
     }
 
@@ -1782,15 +1782,15 @@ mod tests {
         std::fs::create_dir_all(base.path().join(BROWSER_FOLDERS[0])).unwrap();
         let written = register_host(
             base.path(),
-            "so.anarlog.staging.browser_meeting",
-            Path::new("/Applications/Anarlog Staging.app/Contents/MacOS/char-chrome-native-host"),
+            "app.wavesync.staging.browser_meeting",
+            Path::new("/Applications/Wavesync Staging.app/Contents/MacOS/char-chrome-native-host"),
             EXT_ID,
         )
         .unwrap();
         assert_eq!(written.len(), 1);
         assert!(!base.path().join(BROWSER_FOLDERS[1]).exists());
 
-        unregister_host(base.path(), "so.anarlog.staging.browser_meeting").unwrap();
+        unregister_host(base.path(), "app.wavesync.staging.browser_meeting").unwrap();
         assert!(!written[0].exists());
     }
 
@@ -2172,7 +2172,7 @@ mod tests {
         )
         .unwrap();
 
-        let host = host_name("com.hyprnote.stable").unwrap();
+        let host = host_name("app.wavesync.stable").unwrap();
         let browsers = dir.path().join("browsers");
         let existing_hosts = browsers
             .join(BROWSER_FOLDERS[0])
@@ -2187,14 +2187,14 @@ mod tests {
             capture.clone(),
             stub_watermark(dir.path()),
             NoticeCoordinator::new(runtime.clone()),
-            "com.hyprnote.stable".to_string(),
+            "app.wavesync.stable".to_string(),
             Some(empty_resources),
         );
         assert!(
             failing_bridge
                 .enable_with(
                     PathBuf::from(
-                        "/Applications/Anarlog.app/Contents/MacOS/char-chrome-native-host"
+                        "/Applications/Wavesync.app/Contents/MacOS/char-chrome-native-host"
                     ),
                     Some(dir.path().join("ep1")),
                     Some(browsers.clone()),
@@ -2232,14 +2232,14 @@ mod tests {
             capture.clone(),
             stub_watermark(dir.path()),
             NoticeCoordinator::new(runtime.clone()),
-            "com.hyprnote.stable".to_string(),
+            "app.wavesync.stable".to_string(),
             Some(resources),
         );
         assert!(
             partial_bridge
                 .enable_with(
                     PathBuf::from(
-                        "/Applications/Anarlog.app/Contents/MacOS/char-chrome-native-host"
+                        "/Applications/Wavesync.app/Contents/MacOS/char-chrome-native-host"
                     ),
                     Some(dir.path().join("ep2")),
                     Some(browsers.clone()),

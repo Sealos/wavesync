@@ -345,7 +345,7 @@ impl NoteView {
             .is_some_and(CloudApi::may_have_copies)
             .then(|| {
                 i18n::t(
-                    "If Cloud API is on, a copy it already made can stay on Anarlog's server until you delete the note or turn off Cloud API.",
+                    "If Cloud API is on, a copy it already made can stay on Wavesync's server until you delete the note or turn off Cloud API.",
                     cx,
                 )
             });

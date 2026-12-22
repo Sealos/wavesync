@@ -32,7 +32,7 @@ impl Core {
             if request.scope.account_id.is_some() {
                 return Err(desktop_runtime::ServiceError::Conflict);
             }
-            panel.status = tr("Sign in to Anarlog").into();
+            panel.status = tr("Sign in to Wavesync").into();
             panel.operations = Arc::from([operation(Action::SignIn, "Continue with browser")]);
             return Ok(panel);
         }
@@ -44,7 +44,7 @@ impl Core {
             Surface::Account => {
                 rows.push(row(
                     "account",
-                    lease.identity.email.as_deref().unwrap_or("Anarlog account"),
+                    lease.identity.email.as_deref().unwrap_or("Wavesync account"),
                     account(&lease)?,
                 ));
                 panel.status = "Your account".into();

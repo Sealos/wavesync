@@ -110,7 +110,6 @@ pub struct ApplicationView {
     workspace: Entity<WorkspaceView>,
     editor: Option<Entity<EditorPane>>,
     meeting_host: MeetingHost,
-    welcome_demo: Option<(SessionId, desktop_runtime::CancellationToken)>,
     main_window_active: bool,
     pending_floating_bar: Option<gpui::Task<()>>,
     floating_pinned_session: Option<SessionId>,
@@ -613,12 +612,6 @@ impl ApplicationView {
                     cx.set_global(services.clone());
                     cx.set_global(ai);
                     cx.set_global(native.providers.clone());
-                    this.subscriptions
-                        .push(crate::product::providers::configure_when_paid(
-                            native.providers.clone(),
-                            crate::product::processing::os_in_eu(),
-                            cx,
-                        ));
                     if let Some(dictation) = &this.dictation {
                         let voice = dictation.read(cx).voice(native.providers.clone());
                         cx.set_global(voice);
@@ -734,7 +727,6 @@ impl ApplicationView {
             workspace,
             editor: None,
             meeting_host,
-            welcome_demo: None,
             main_window_active: window.is_window_active(),
             pending_floating_bar: None,
             floating_pinned_session: None,
@@ -819,15 +811,7 @@ impl ApplicationView {
                     Ok(desktop_runtime::deeplink::DeepLink::ShareHandoff { request_id }) => {
                         self.open_shared(request_id, true, cx)
                     }
-                    Ok(desktop_runtime::deeplink::DeepLink::OnboardingComplete) => {
-                        if let Some(session) = self
-                            .services
-                            .as_ref()
-                            .and_then(|services| services.capture.take_update(u64::MAX).session)
-                        {
-                            self.stop_welcome_demo(session, cx)
-                        }
-                    }
+                    Ok(desktop_runtime::deeplink::DeepLink::OnboardingComplete) => {}
                     Ok(desktop_runtime::deeplink::DeepLink::Integration(callback)) => {
                         let Some(native) = &self.native else {
                             return;
@@ -999,16 +983,9 @@ impl ApplicationView {
     pub fn native_tick(&mut self, cx: &mut Context<Self>) {
         self.sync_recording_title(cx);
         self.poll_downloads(cx);
-        let Some(services) = &self.services else {
+        if self.services.is_none() {
             return;
-        };
-        let update = services.capture.take_update(u64::MAX);
-        let capturing = matches!(
-            update.phase,
-            Phase::Loading | Phase::Listening | Phase::Finalizing
-        ) || !services.capture.saving_in_background().is_empty();
-        self.workspace
-            .update(cx, |workspace, cx| workspace.set_capturing(capturing, cx));
+        }
         self.schedule_capture_phase(cx);
     }
 
@@ -1884,82 +1861,6 @@ impl ApplicationView {
         }
     }
 
-    fn join_welcome_demo(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        let runtime = self.runtime.clone();
-        let stop = desktop_runtime::CancellationToken::new();
-        if let Some((_, previous)) = self.welcome_demo.replace((session.clone(), stop.clone())) {
-            previous.cancel();
-        }
-        cx.spawn(async move |this, cx| {
-            let result: desktop_runtime::Result<()> = async {
-                if !crate::product::onboarding::demo::is_welcome(&runtime, session.clone()).await? {
-                    return Ok(());
-                }
-                let token = crate::product::onboarding::demo::token();
-                let (bound, port) = futures::channel::oneshot::channel();
-                let ended = runtime.service({
-                    let token = token.clone();
-                    let stop = stop.clone();
-                    move |services| async move {
-                        tokio::select! {
-                            _ = services.shutdown_requested.cancelled() => Ok(false),
-                            ended = crate::product::onboarding::demo::wait_for_end(bound, token, stop) => ended,
-                        }
-                    }
-                })?;
-                let Ok(port) = port.await else {
-                    return ended.receive().await.map(|_| ());
-                };
-                if stop.is_cancelled() {
-                    return Ok(());
-                }
-                this.update(cx, |_, cx| {
-                    cx.open_url(&crate::product::onboarding::demo::link(port, &token))
-                })
-                .map_err(|_| ServiceError::Closed)?;
-                if ended.receive().await? {
-                    this.update(cx, |this, cx| this.stop_welcome_demo(session, cx))
-                        .map_err(|_| ServiceError::Closed)?;
-                }
-                Ok(())
-            }
-            .await;
-            if let Err(error) = result {
-                let _ = this.update(cx, |this, cx| this.status(&error.to_string(), cx));
-            }
-        })
-        .detach();
-    }
-
-    fn stop_welcome_demo(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        let Some(services) = self.services.clone() else {
-            return;
-        };
-        let runtime = self.runtime.clone();
-        cx.spawn(async move |this, cx| {
-            let result: desktop_runtime::Result<()> = async {
-                if crate::product::onboarding::demo::is_welcome(&runtime, session.clone()).await?
-                    && let Some(capture) = services
-                        .capture
-                        .active_capture()
-                        .filter(|capture| *capture.session_id == *session.0)
-                {
-                    services
-                        .capture
-                        .stop_capture(capture)?
-                        .await
-                        .map_err(|_| ServiceError::Closed)??;
-                }
-                Ok(())
-            }
-            .await;
-            if let Err(error) = result {
-                let _ = this.update(cx, |this, cx| this.status(&error.to_string(), cx));
-            }
-        })
-        .detach();
-    }
-
     fn live_changed(&mut self, cx: &mut Context<Self>) {
         let changes = self.meeting_host.recording_changes(cx);
         if !changes.is_empty() {
@@ -1973,11 +1874,6 @@ impl ApplicationView {
             });
         }
         for (session, active) in changes {
-            if !active
-                && let Some((_, stop)) = self.welcome_demo.take_if(|(demo, _)| *demo == session)
-            {
-                stop.cancel();
-            }
             self.workspace.update(cx, |workspace, cx| {
                 workspace.set_recording(session, active, cx)
             });
@@ -2016,17 +1912,9 @@ impl ApplicationView {
             MeetingIntent::Start { session_id } => host::start(&services, session_id.clone()),
             MeetingIntent::Stop { sessions } => services.capture.stop_sessions(sessions.clone()),
         };
-        let started = match intent {
-            MeetingIntent::Start { session_id } => Some(session_id),
-            MeetingIntent::Stop { .. } => None,
-        };
         cx.spawn(
             async move |this, cx| match host::acknowledged(reply).await {
-                Ok(()) => {
-                    if let Some(session) = started {
-                        let _ = this.update(cx, |this, cx| this.join_welcome_demo(session, cx));
-                    }
-                }
+                Ok(()) => {}
                 Err(error) => {
                     let _ = this.update(cx, |this, cx| this.capture_failed(&error, cx));
                 }
@@ -2896,9 +2784,9 @@ fn interrupted_recovery_toast(
         &capture.title
     };
     let retry_guidance = if capture.retries_next_launch {
-        "Anarlog retries at the next launch, or you can discard its unrecovered audio."
+        "Wavesync retries at the next launch, or you can discard its unrecovered audio."
     } else {
-        "Anarlog retries after an update, or you can discard its unrecovered audio."
+        "Wavesync retries after an update, or you can discard its unrecovered audio."
     };
     let description = if error.is_empty() {
         retry_guidance.to_owned()

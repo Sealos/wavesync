@@ -78,7 +78,7 @@ impl DeveloperTools {
             return status(
                 true,
                 CliState::ResourceMissing,
-                Some("The CLI is not included in this build of Anarlog."),
+                Some("The CLI is not included in this build of Wavesync."),
                 false,
             );
         }
@@ -123,7 +123,7 @@ impl DeveloperTools {
             CliState::Conflict => {
                 return Err(status.details.unwrap_or_else(|| {
                     format!(
-                        "Another file already exists at {}. Move it before installing the Anarlog CLI.",
+                        "Another file already exists at {}. Move it before installing the Wavesync CLI.",
                         status.install_path
                     )
                 }));
@@ -160,7 +160,7 @@ impl DeveloperTools {
             CliState::Conflict if !status.can_replace_with_backup => {
                 return Err(status.details.unwrap_or_else(|| {
                     format!(
-                        "Another file already exists at {}. Move it before installing the Anarlog CLI.",
+                        "Another file already exists at {}. Move it before installing the Wavesync CLI.",
                         status.install_path
                     )
                 }));
@@ -317,7 +317,7 @@ fn details(state: CliState, install_path: &Path) -> Option<String> {
     let path = install_path.display();
     match state {
         CliState::Installed | CliState::Shadowed => {
-            Some(format!("Installed at {path} and managed by Anarlog."))
+            Some(format!("Installed at {path} and managed by Wavesync."))
         }
         CliState::Missing => Some(format!("Install the command at {path}.")),
         CliState::Conflict => Some(format!("Another file already exists at {path}.")),
@@ -363,7 +363,7 @@ enum WindowsCliCheck {
 #[cfg(any(target_os = "windows", test))]
 fn windows_install_path(data_local_dir: &Path, command_name: &str) -> PathBuf {
     data_local_dir
-        .join("Anarlog")
+        .join("Wavesync")
         .join("bin")
         .join(format!("{command_name}.exe"))
 }
@@ -461,7 +461,7 @@ fn classify_windows_with(
         Ok(metadata) if metadata.is_file() => {
             if !is_windows_managed(install_path, bundled_cli)? {
                 return Ok(WindowsCliCheck::UnmanagedFile(format!(
-                    "An existing file at {} is not managed by this Anarlog build (for example, an older CLI install). Replace it to upgrade while keeping the existing file as a backup.",
+                    "An existing file at {} is not managed by this Wavesync build (for example, an older CLI install). Replace it to upgrade while keeping the existing file as a backup.",
                     install_path.display()
                 )));
             }
@@ -694,14 +694,14 @@ fn windows_copy_replace_impl(
                 Existing::UnmanagedKeepBackup
             } else {
                 return Err(format!(
-                    "Another file already exists at {}. Move it before installing the Anarlog CLI.",
+                    "Another file already exists at {}. Move it before installing the Wavesync CLI.",
                     install_path.display()
                 ));
             }
         }
         Ok(_) => {
             return Err(format!(
-                "Another file already exists at {}. Move it before installing the Anarlog CLI.",
+                "Another file already exists at {}. Move it before installing the Wavesync CLI.",
                 install_path.display()
             ));
         }
@@ -792,7 +792,7 @@ fn windows_copy_replace_impl(
                 let _ = std::fs::remove_file(&temp_manifest);
                 if rename_no_replace(&backup_path, install_path).is_ok() {
                     return Err(format!(
-                        "Another file replaced {} during installation. Move it before installing the Anarlog CLI.",
+                        "Another file replaced {} during installation. Move it before installing the Wavesync CLI.",
                         install_path.display()
                     ));
                 }
@@ -830,7 +830,7 @@ fn windows_copy_replace_impl(
         }
         if error.kind() == std::io::ErrorKind::AlreadyExists {
             return Err(format!(
-                "Another file already exists at {}. Move it before installing the Anarlog CLI.",
+                "Another file already exists at {}. Move it before installing the Wavesync CLI.",
                 install_path.display()
             ));
         }
@@ -1440,7 +1440,7 @@ fn legacy_app_target(target: &Path) -> bool {
         .and_then(Path::parent);
     matches!(
         name(app).as_deref(),
-        Some("Anarlog.app" | "Anarlog Staging.app" | "Anarlog Dev.app")
+        Some("Wavesync.app" | "Wavesync Staging.app" | "Wavesync Dev.app")
     )
 }
 
@@ -1679,7 +1679,7 @@ mod tests {
         let bundled = dir.path().join("anarlog-cli.exe");
         std::fs::write(&bundled, b"cli-v1").unwrap();
         let install = windows_install_path(dir.path(), "anarlog");
-        assert!(install.ends_with(Path::new("Anarlog").join("bin").join("anarlog.exe")));
+        assert!(install.ends_with(Path::new("Wavesync").join("bin").join("anarlog.exe")));
 
         assert_eq!(
             classify_windows_with(&install, &bundled, |_| Ok(WindowsPathLookup::NotOnPath))
@@ -1763,9 +1763,9 @@ mod tests {
             name.eq_ignore_ascii_case("LOCALAPPDATA")
                 .then(|| r"C:\Users\Jane\AppData\Local".to_owned())
         };
-        let bin_dir = Path::new(r"C:\Users\Jane\AppData\Local\Anarlog\bin");
+        let bin_dir = Path::new(r"C:\Users\Jane\AppData\Local\Wavesync\bin");
         let expandable = WindowsPathValue {
-            raw: r"%SystemRoot%\System32;%LOCALAPPDATA%\Anarlog\bin".into(),
+            raw: r"%SystemRoot%\System32;%LOCALAPPDATA%\Wavesync\bin".into(),
             expandable: true,
         };
         assert!(path_list_contains_with(&expandable, bin_dir, env_lookup));
@@ -1778,7 +1778,7 @@ mod tests {
             Some(r"%SystemRoot%\System32")
         );
         let literal = WindowsPathValue {
-            raw: r"C:\Windows\System32;%LOCALAPPDATA%\Anarlog\bin".into(),
+            raw: r"C:\Windows\System32;%LOCALAPPDATA%\Wavesync\bin".into(),
             expandable: false,
         };
         assert!(!path_list_contains_with(&literal, bin_dir, env_lookup));
@@ -1793,7 +1793,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             added,
-            r"C:\Windows\System32;C:\Users\Jane\AppData\Local\Anarlog\bin"
+            r"C:\Windows\System32;C:\Users\Jane\AppData\Local\Wavesync\bin"
         );
 
         let resolved = resolve_windows_env_with(
@@ -1801,7 +1801,7 @@ mod tests {
             &|name| {
                 name.eq_ignore_ascii_case("CLI_BIN")
                     .then(|| WindowsPathValue {
-                        raw: r"%LOCALAPPDATA%\Anarlog\bin".into(),
+                        raw: r"%LOCALAPPDATA%\Wavesync\bin".into(),
                         expandable: true,
                     })
             },
@@ -1817,12 +1817,12 @@ mod tests {
         );
         assert_eq!(
             resolved.as_deref(),
-            Some(r"C:\Users\Jane\AppData\Local\Anarlog\bin")
+            Some(r"C:\Users\Jane\AppData\Local\Wavesync\bin")
         );
 
         let install_exe = bin_dir.join("anarlog.exe");
         let shadowed = WindowsPathValue {
-            raw: r"C:\CustomTools;%LOCALAPPDATA%\Anarlog\bin".into(),
+            raw: r"C:\CustomTools;%LOCALAPPDATA%\Wavesync\bin".into(),
             expandable: true,
         };
         let lookup =
@@ -1861,7 +1861,7 @@ mod tests {
         assert_eq!(windows_probe_dir(r"D:\").as_deref(), Some(r"D:\"));
         assert_eq!(windows_probe_dir(r#" "D:\\" "#).as_deref(), Some(r"D:\"));
         let drive_root_path = WindowsPathValue {
-            raw: r"D:\;%LOCALAPPDATA%\Anarlog\bin".into(),
+            raw: r"D:\;%LOCALAPPDATA%\Wavesync\bin".into(),
             expandable: true,
         };
         let mut probed = Vec::new();

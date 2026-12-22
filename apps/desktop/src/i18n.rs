@@ -647,8 +647,8 @@ mod tests {
         assert_eq!(t_for("ko", "Main language"), "기본 언어");
         assert_eq!(t_for("ko-KR", "Language & Region"), "언어 및 지역");
         assert_eq!(
-            t_for("ko", "Start Anarlog at login"),
-            "로그인 시 Anarlog 시작"
+            t_for("ko", "Start Wavesync at login"),
+            "로그인 시 Wavesync 시작"
         );
         assert_eq!(t_for("es", "Copied"), "Copiado");
         assert_eq!(t_for("es-MX", "Add language"), "Añadir idioma");

@@ -113,7 +113,7 @@ impl ProviderView {
             ))
         }) else {
             self.antigravity.agent = Some(Err(Error::Failed(
-                "Anarlog couldn't check Google Antigravity. Try again.".into(),
+                "Wavesync couldn't check Google Antigravity. Try again.".into(),
             )));
             cx.notify();
             return;
@@ -378,7 +378,7 @@ impl ProviderView {
             (None, Some(Err(Error::NotInstalled))) => {
                 if let Some(asset) = release::current() {
                     section = section.child(note(format!(
-                        "Anarlog downloads Google's agent, version {}, from dl.google.com: {} MB, {} MB once unpacked. An antigravity-acp on your PATH is used instead when there is one.",
+                        "Wavesync downloads Google's agent, version {}, from dl.google.com: {} MB, {} MB once unpacked. An antigravity-acp on your PATH is used instead when there is one.",
                         asset.version,
                         megabytes(asset.bytes),
                         megabytes(asset.unpacked_bytes)
@@ -414,7 +414,7 @@ impl ProviderView {
                 section = section.child(note(
                     match source {
                         Source::Path => "Uses the antigravity-acp on your PATH.",
-                        Source::Managed => "Uses Google's agent that Anarlog downloaded.",
+                        Source::Managed => "Uses Google's agent that Wavesync downloaded.",
                     }
                     .into(),
                 ));

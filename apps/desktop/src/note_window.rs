@@ -51,7 +51,7 @@ pub struct NoteWindow {
 
 fn window_title<'a>(title: &'a str, cx: &gpui::App) -> &'a str {
     if crate::application::lock::is_gated(cx) {
-        "Anarlog"
+        "Wavesync"
     } else {
         title
     }

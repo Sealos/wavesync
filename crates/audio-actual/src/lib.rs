@@ -13,7 +13,7 @@ pub use cpal;
 pub use anlg_audio::{AudioProvider, CaptureConfig, CaptureFrame, CaptureStream, Error};
 pub use anlg_audio_interface::AsyncSource;
 
-pub const TAP_DEVICE_NAME: &str = "anarlog-audio-tap";
+pub const TAP_DEVICE_NAME: &str = "wavesync-audio-tap";
 
 pub struct AudioOutput {}
 

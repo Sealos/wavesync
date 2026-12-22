@@ -24,7 +24,7 @@ const DERIVED_DIRECTORIES: &[&str] = &["search_index"];
 
 const OWNED_DIRECTORIES: &[&str] = &["sessions", "search_index"];
 const OWNED_FILES: &[&str] = &["settings.json", "store.json"];
-const GENERATED_AGENTS_HEADERS: &[&str] = &["# Anarlog", "# Hyprnote"];
+const GENERATED_AGENTS_HEADERS: &[&str] = &["# Wavesync", "# Hyprnote"];
 
 pub fn copy_vault_items(src: &Path, dst: &Path) -> std::io::Result<()> {
     for dir_name in VAULT_DIRECTORIES {
@@ -202,7 +202,7 @@ mod tests {
         fs::write(vault.join("store.json"), "{}").unwrap();
         fs::write(
             vault.join("AGENTS.md"),
-            "# Anarlog Desktop\n\nauto-generated",
+            "# Wavesync Desktop\n\nauto-generated",
         )
         .unwrap();
 

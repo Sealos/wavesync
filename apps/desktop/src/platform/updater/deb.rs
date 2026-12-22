@@ -54,7 +54,7 @@ fn install_with(programs: &Programs, package: &Path) -> Result<()> {
     if !simulation.status.success() {
         log_output("deb_update_dependencies_unavailable", &simulation);
         return Err(failure(format!(
-            "The update needs system packages apt can't install, so Anarlog stays on its current version ({}). Run `sudo apt update`, then try the update again.",
+            "The update needs system packages apt can't install, so Wavesync stays on its current version ({}). Run `sudo apt update`, then try the update again.",
             reason(&simulation)
         )));
     }
@@ -244,7 +244,7 @@ fn is_sudo_env_denied(output: &Output) -> bool {
 
 fn sudo_env_preservation_unavailable() -> ServiceError {
     install_failed(
-        "sudo policy does not permit running apt noninteractively; update Anarlog using `apt`",
+        "sudo policy does not permit running apt noninteractively; update Wavesync using `apt`",
     )
 }
 
@@ -263,7 +263,7 @@ fn is_non_interactive_sudo_auth_failure(output: &Output) -> bool {
 
 fn non_interactive_auth_unavailable() -> ServiceError {
     install_failed(
-        "no graphical authentication agent (polkit, zenity, or kdialog) or passwordless sudo is available; install a graphical authentication agent or update Anarlog using `apt`",
+        "no graphical authentication agent (polkit, zenity, or kdialog) or passwordless sudo is available; install a graphical authentication agent or update Wavesync using `apt`",
     )
 }
 
@@ -521,7 +521,7 @@ mod tests {
         let env_err = run_sudo_non_interactive(OsStr::new(&deny_env_sudo), &wrapped, Some(&direct))
             .unwrap_err()
             .to_string();
-        assert!(env_err.contains("update Anarlog using `apt`"), "{env_err}");
+        assert!(env_err.contains("update Wavesync using `apt`"), "{env_err}");
 
         let recorded = std::fs::read_to_string(&ran).unwrap();
         let lines = recorded.lines().collect::<Vec<_>>();

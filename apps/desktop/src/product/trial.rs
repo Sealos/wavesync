@@ -509,7 +509,7 @@ impl Render for TrialDialogs {
                 let heading =
                     crate::i18n::t_resolved("Where should your meetings be processed?", cx);
                 let desc = crate::i18n::t(
-                    "Pro includes transcription and summaries on Anarlog Cloud, which runs in the United States. Nothing is sent there unless you choose it.",
+                    "Pro includes transcription and summaries on Wavesync Cloud, which runs in the United States. Nothing is sent there unless you choose it.",
                     cx,
                 )
                 .to_owned();
@@ -603,9 +603,9 @@ impl Render for TrialDialogs {
                     .child(
                         choice(
                             "processing-us",
-                            crate::i18n::t_resolved("Anarlog Cloud (US)", cx),
+                            crate::i18n::t_resolved("Wavesync Cloud (US)", cx),
                             crate::i18n::t(
-                                "Audio and transcripts are processed on Anarlog's servers in the US and by its AI providers.",
+                                "Audio and transcripts are processed on Wavesync's servers in the US and by its AI providers.",
                                 cx,
                             ),
                             &us_focus,

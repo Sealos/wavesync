@@ -328,8 +328,8 @@ msgid "Add an action"
 msgstr "添加操作"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Add Anarlog Camera to macOS"
-msgstr "将 Anarlog Camera 添加到 macOS"
+msgid "Add Wavesync Camera to macOS"
+msgstr "将 Wavesync Camera 添加到 macOS"
 
 #: src/onboarding/calendar.tsx
 msgid "Add another account"
@@ -540,96 +540,96 @@ msgstr "正在分析结构…"
 
 #. placeholder {0}: update.version
 #: src/sidebar/toast/registry.tsx
-msgid "Anarlog {0} is available"
-msgstr "Anarlog {0} 可用"
+msgid "Wavesync {0} is available"
+msgstr "Wavesync {0} 可用"
 
 #. placeholder {0}: update.version
 #: src/sidebar/toast/registry.tsx
-msgid "Anarlog {0} is ready to install"
-msgstr "Anarlog {0} 已准备好安装"
+msgid "Wavesync {0} is ready to install"
+msgstr "Wavesync {0} 已准备好安装"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Anarlog Camera"
-msgstr "Anarlog Camera"
+msgid "Wavesync Camera"
+msgstr "Wavesync Camera"
 
 #: src/services/camera-guidance.tsx
-msgid "Anarlog Camera is hiding your room now. Turn off {app}'s blur or background: it hides the badge."
-msgstr "Anarlog Camera 已隐藏房间背景。请关闭 {app} 的背景模糊或虚拟背景，以免遮住徽章。"
+msgid "Wavesync Camera is hiding your room now. Turn off {app}'s blur or background: it hides the badge."
+msgstr "Wavesync Camera 已隐藏房间背景。请关闭 {app} 的背景模糊或虚拟背景，以免遮住徽章。"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Anarlog Camera needs your camera to show you."
-msgstr "Anarlog Camera 需要访问摄像头才能显示你的画面。"
+msgid "Wavesync Camera needs your camera to show you."
+msgstr "Wavesync Camera 需要访问摄像头才能显示你的画面。"
 
 #: src/onboarding/permissions.tsx
-msgid "Anarlog can hear others"
-msgstr "Anarlog 可以听到其他人的声音"
+msgid "Wavesync can hear others"
+msgstr "Wavesync 可以听到其他人的声音"
 
 #: src/onboarding/permissions.tsx
-msgid "Anarlog can hear your voice"
-msgstr "Anarlog 可以听到你的声音"
+msgid "Wavesync can hear your voice"
+msgstr "Wavesync 可以听到你的声音"
 
 #: src/onboarding/permissions.tsx
-msgid "Anarlog can read meeting details"
-msgstr "Anarlog 可以读取会议详细信息"
+msgid "Wavesync can read meeting details"
+msgstr "Wavesync 可以读取会议详细信息"
 
 #: src/settings/developers/cli.tsx
 #: src/sidebar/settings-nav-groups.ts
-msgid "Anarlog CLI"
-msgstr "Anarlog 命令行工具（CLI）"
+msgid "Wavesync CLI"
+msgstr "Wavesync 命令行工具（CLI）"
 
 #: src/shared-notes/index.tsx
-msgid "Anarlog could not read the local shared-note cache."
-msgstr "Anarlog 无法读取本地共享笔记缓存。"
+msgid "Wavesync could not read the local shared-note cache."
+msgstr "Wavesync 无法读取本地共享笔记缓存。"
 
 #: src/settings/sync/index.tsx
-msgid "Anarlog could not start cloud sync on this device. It will keep retrying."
-msgstr "Anarlog 无法在此设备上启动云同步。它会不断重试。"
+msgid "Wavesync could not start cloud sync on this device. It will keep retrying."
+msgstr "Wavesync 无法在此设备上启动云同步。它会不断重试。"
 
 #: src/settings/general/account.tsx
-msgid "Anarlog couldn't sign you out. Try again."
-msgstr "无法退出 Anarlog 账户，请重试。"
+msgid "Wavesync couldn't sign you out. Try again."
+msgstr "无法退出 Wavesync 账户，请重试。"
 
 #: src/lock/gate.tsx
-msgid "Anarlog is Locked"
-msgstr "Anarlog 已锁定"
+msgid "Wavesync is Locked"
+msgstr "Wavesync 已锁定"
 
 #: src/services/camera-guidance.tsx
-msgid "Anarlog left {app}'s blur or background on because it couldn't confirm Anarlog Camera hides your room yet."
-msgstr "Anarlog 无法确认房间背景是否已隐藏，因此保留了 {app} 的背景模糊或虚拟背景。"
+msgid "Wavesync left {app}'s blur or background on because it couldn't confirm Wavesync Camera hides your room yet."
+msgstr "Wavesync 无法确认房间背景是否已隐藏，因此保留了 {app} 的背景模糊或虚拟背景。"
 
 #: src/session-sharing/access-management.tsx
-msgid "Anarlog member"
-msgstr "Anarlog 成员"
+msgid "Wavesync member"
+msgstr "Wavesync 成员"
 
 #: src/onboarding/index.tsx
-msgid "Anarlog needs access to your microphone and system audio to record and transcribe your meetings"
-msgstr "Anarlog 需要使用麦克风和系统音频来录制并转录会议"
+msgid "Wavesync needs access to your microphone and system audio to record and transcribe your meetings"
+msgstr "Wavesync 需要使用麦克风和系统音频来录制并转录会议"
 
 #: src/onboarding/index.tsx
-msgid "Anarlog needs microphone and system audio to transcribe your meetings, plus Accessibility to read meeting controls, visible chat."
-msgstr "Anarlog 需要访问麦克风和系统音频来转录会议，还需要辅助功能权限来读取会议控件和可见的聊天内容。"
+msgid "Wavesync needs microphone and system audio to transcribe your meetings, plus Accessibility to read meeting controls, visible chat."
+msgstr "Wavesync 需要访问麦克风和系统音频来转录会议，还需要辅助功能权限来读取会议控件和可见的聊天内容。"
 
 #. placeholder {0}: statuses[0].displayName
 #: src/settings/developers/skills.tsx
-msgid "Anarlog skill added to {0}"
-msgstr "已将 Anarlog 技能添加到 {0}"
+msgid "Wavesync skill added to {0}"
+msgstr "已将 Wavesync 技能添加到 {0}"
 
 #. placeholder {0}: statuses.length
 #: src/settings/developers/skills.tsx
-msgid "Anarlog skill added to {0} agents"
-msgstr "已将 Anarlog 技能添加到 {0} 个智能体"
+msgid "Wavesync skill added to {0} agents"
+msgstr "已将 Wavesync 技能添加到 {0} 个智能体"
 
 #: src/session-sharing/access-management.tsx
-msgid "Anarlog user"
-msgstr "Anarlog 用户"
+msgid "Wavesync user"
+msgstr "Wavesync 用户"
 
 #: src/settings/sync/index.tsx
-msgid "Anarlog will keep retrying."
-msgstr "Anarlog 将不断重试。"
+msgid "Wavesync will keep retrying."
+msgstr "Wavesync 将不断重试。"
 
 #: src/onboarding/index.tsx
-msgid "Anarlog will sync your calendar to get meeting reminders"
-msgstr "Anarlog 将同步日历，以便在会前提醒你"
+msgid "Wavesync will sync your calendar to get meeting reminders"
+msgstr "Wavesync 将同步日历，以便在会前提醒你"
 
 #: src/templates/template-icon-picker.tsx
 msgid "Animals & Nature"
@@ -699,8 +699,8 @@ msgid "Approve"
 msgstr "批准"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Approve Anarlog Camera in System Settings under Login Items & Extensions."
-msgstr "在“系统设置”→“登录项与扩展”中允许使用 Anarlog Camera。"
+msgid "Approve Wavesync Camera in System Settings under Login Items & Extensions."
+msgstr "在“系统设置”→“登录项与扩展”中允许使用 Wavesync Camera。"
 
 #: src/product/cloud/sync_view.rs
 msgid "Approve from another device"
@@ -738,8 +738,8 @@ msgid "Authenticating…"
 msgstr "正在验证…"
 
 #: src/instruction/index.tsx
-msgid "Authorize access in your browser, then return to Anarlog."
-msgstr "在浏览器中授权访问，然后返回 Anarlog。"
+msgid "Authorize access in your browser, then return to Wavesync."
+msgstr "在浏览器中授权访问，然后返回 Wavesync。"
 
 #: src/calendar/components/event-chip.tsx
 msgid "Auto-add"
@@ -1188,8 +1188,8 @@ msgid "Cloud API enabled — 1 meeting uploaded"
 msgstr "已启用云 API，已上传 1 场会议"
 
 #: src/settings/developers/cloud-api.tsx
-msgid "Cloud API enabled, but existing meetings could not be uploaded. Anarlog will retry."
-msgstr "云 API 已启用，但现有会议上传失败。Anarlog 将重试。"
+msgid "Cloud API enabled, but existing meetings could not be uploaded. Wavesync will retry."
+msgstr "云 API 已启用，但现有会议上传失败。Wavesync 将重试。"
 
 #: src/settings/developers/cloud-api.tsx
 msgid "Cloud API key copied"
@@ -1286,8 +1286,8 @@ msgid "Complete onboarding. You're ready for your next conversation."
 msgstr "完成初始设置，准备好开始下一次对话。"
 
 #: src/instruction/index.tsx
-msgid "Complete sign-in in your browser, then return to Anarlog."
-msgstr "在浏览器中完成登录，然后返回 Anarlog。"
+msgid "Complete sign-in in your browser, then return to Wavesync."
+msgstr "在浏览器中完成登录，然后返回 Wavesync。"
 
 #: src/settings/general/notification.tsx
 #: src/sidebar/settings-nav-groups.ts
@@ -1336,8 +1336,8 @@ msgid "Connect a CRM in Settings › Integrations › CRM to enrich contacts."
 msgstr "在“设置”→“集成”→“CRM”中连接 CRM，以补全联系人信息。"
 
 #: src/settings/crm/index.tsx
-msgid "Connect a CRM to look up your contacts from Anarlog. Connections are managed through your Anarlog account."
-msgstr "连接 CRM，即可在 Anarlog 中查找联系人。你可以通过 Anarlog 账户管理连接。"
+msgid "Connect a CRM to look up your contacts from Wavesync. Connections are managed through your Wavesync account."
+msgstr "连接 CRM，即可在 Wavesync 中查找联系人。你可以通过 Wavesync 账户管理连接。"
 
 #: src/onboarding/calendar.tsx
 #: src/onboarding/index.tsx
@@ -1679,8 +1679,8 @@ msgid "Create your account"
 msgstr "创建你的账户"
 
 #: src/settings/stats/badge-collection.tsx
-msgid "Create your Anarlog account. A place for your conversations to call home."
-msgstr "创建 Anarlog 账户，安心畅谈。"
+msgid "Create your Wavesync account. A place for your conversations to call home."
+msgstr "创建 Wavesync 账户，安心畅谈。"
 
 #: src/session/components/outer-header/overflow/export-modal.tsx
 msgid "Created"
@@ -1958,8 +1958,8 @@ msgstr "正在下载 {downloadingModel}"
 
 #. placeholder {0}: update.version
 #: src/sidebar/toast/registry.tsx
-msgid "Downloading Anarlog {0}{progress}"
-msgstr "正在下载 Anarlog {0}{progress}"
+msgid "Downloading Wavesync {0}{progress}"
+msgstr "正在下载 Wavesync {0}{progress}"
 
 #: src/settings/automations/index.tsx
 #: src/settings/automations/workflow-builder.tsx
@@ -2131,8 +2131,8 @@ msgid "Every conversation adds to your story."
 msgstr "每一次谈话都会丰富你的故事。"
 
 #: src/settings/automations/google-drive-config.tsx
-msgid "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Anarlog must be open."
-msgstr "启用此自动化后，每篇生成摘要的笔记都会按所选格式保存到此处，每个文件包含摘要和转录文本。请保持 Anarlog 运行。"
+msgid "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Wavesync must be open."
+msgstr "启用此自动化后，每篇生成摘要的笔记都会按所选格式保存到此处，每个文件包含摘要和转录文本。请保持 Wavesync 运行。"
 
 #: src/folders/sidebar.tsx
 msgid "Everyone in {name}"
@@ -2248,8 +2248,8 @@ msgid "Finding Your Rhythm"
 msgstr "找到你的节奏"
 
 #: src/instruction/index.tsx
-msgid "Finish checkout in your browser to unlock more, then return to Anarlog."
-msgstr "在浏览器中完成结账以解锁更多内容，然后返回 Anarlog。"
+msgid "Finish checkout in your browser to unlock more, then return to Wavesync."
+msgstr "在浏览器中完成结账以解锁更多内容，然后返回 Wavesync。"
 
 #: src/settings/general/account.tsx
 msgid "Finish sign-in"
@@ -2449,28 +2449,28 @@ msgid "Heading 1–6"
 msgstr "标题 1–6"
 
 #: src/settings/stats/badge-collection.tsx
-msgid "Hello, Anarlog"
-msgstr "你好，Anarlog"
+msgid "Hello, Wavesync"
+msgstr "你好，Wavesync"
 
 #: src/main/windows-title-bar.tsx
 msgid "Help"
 msgstr "帮助"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Anarlog listen to others"
-msgstr "允许 Anarlog 录制系统音频"
+msgid "Help Wavesync listen to others"
+msgstr "允许 Wavesync 录制系统音频"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Anarlog listen to you"
-msgstr "允许 Anarlog 使用麦克风"
+msgid "Help Wavesync listen to you"
+msgstr "允许 Wavesync 使用麦克风"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Anarlog read meeting activity"
-msgstr "允许 Anarlog 读取会议活动"
+msgid "Help Wavesync read meeting activity"
+msgstr "允许 Wavesync 读取会议活动"
 
 #: src/chat/components/body/empty.tsx
-msgid "Hi, I'm Anarlog AI. Set up a language model and I'll be ready to help."
-msgstr "你好，我是 Anarlog AI。配置语言模型后，我就可以提供帮助。"
+msgid "Hi, I'm Wavesync AI. Set up a language model and I'll be ready to help."
+msgstr "你好，我是 Wavesync AI。配置语言模型后，我就可以提供帮助。"
 
 #: src/settings/automations/index.tsx
 msgid "Hide preview"
@@ -2524,12 +2524,12 @@ msgid "Icons"
 msgstr "图标"
 
 #: src/services/camera-guidance.tsx
-msgid "If {app} blurs or replaces your background, that hides the badge. Keep it on until Anarlog Camera hides your room, then check your video before turning off {app}'s background."
-msgstr "如果 {app} 启用了背景模糊或虚拟背景，徽章会被遮挡。请等 Anarlog Camera 隐藏房间背景并确认视频画面后，再关闭 {app} 的背景效果。"
+msgid "If {app} blurs or replaces your background, that hides the badge. Keep it on until Wavesync Camera hides your room, then check your video before turning off {app}'s background."
+msgstr "如果 {app} 启用了背景模糊或虚拟背景，徽章会被遮挡。请等 Wavesync Camera 隐藏房间背景并确认视频画面后，再关闭 {app} 的背景效果。"
 
 #: src/settings/general/account.tsx
-msgid "If Anarlog stays closed, paste the link in the sign-in window."
-msgstr "如果 Anarlog 保持关闭状态，请将链接粘贴到登录窗口中。"
+msgid "If Wavesync stays closed, paste the link in the sign-in window."
+msgstr "如果 Wavesync 保持关闭状态，请将链接粘贴到登录窗口中。"
 
 #: src/settings/referrals.tsx
 msgid "If your friend signed up through your link and started their free trial, but your free month hasn't appeared, email us and we'll help."
@@ -2565,8 +2565,8 @@ msgid "In a note"
 msgstr "在笔记中"
 
 #: src/product/pages.rs
-msgid "In Anarlog"
-msgstr "在 Anarlog 中"
+msgid "In Wavesync"
+msgstr "在 Wavesync 中"
 
 #: src/product/pages.rs
 msgid "In any app"
@@ -2618,8 +2618,8 @@ msgid "Install"
 msgstr "安装"
 
 #: src/product/cloud/sync_view.rs
-msgid "Install Anarlog and sign in with this account on the new device. This device will ask you to approve it after you check that both show the same code."
-msgstr "在新设备上安装 Anarlog 并登录此账户。请核对两台设备显示的验证码是否一致，然后在本设备上批准连接。"
+msgid "Install Wavesync and sign in with this account on the new device. This device will ask you to approve it after you check that both show the same code."
+msgstr "在新设备上安装 Wavesync 并登录此账户。请核对两台设备显示的验证码是否一致，然后在本设备上批准连接。"
 
 #: src/settings/developers/skills.tsx
 msgid "Install to all agents"
@@ -3216,8 +3216,8 @@ msgid "New folder"
 msgstr "新建文件夹"
 
 #: src/imports/screen.tsx
-msgid "New meetings are imported automatically while Anarlog is running."
-msgstr "当 Anarlog 运行时，新会议会自动导入。"
+msgid "New meetings are imported automatically while Wavesync is running."
+msgstr "当 Wavesync 运行时，新会议会自动导入。"
 
 #: src/main/empty.tsx
 #: src/main/windows-title-bar.tsx
@@ -3369,8 +3369,8 @@ msgid "No page selected yet."
 msgstr "尚未选择页面。"
 
 #: src/settings/automations/starter-config.tsx
-msgid "No pages found. Share the page with the Anarlog integration in Notion first."
-msgstr "未找到页面。请先在 Notion 中将页面共享给 Anarlog 集成。"
+msgid "No pages found. Share the page with the Wavesync integration in Notion first."
+msgstr "未找到页面。请先在 Notion 中将页面共享给 Wavesync 集成。"
 
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 msgid "No people"
@@ -3560,8 +3560,8 @@ msgstr "打开 AI 设置"
 #: src/composer/index.tsx
 #: src/onboarding/final.tsx
 #: src/services/enhancer/summary-notification.ts
-msgid "Open Anarlog"
-msgstr "打开 Anarlog"
+msgid "Open Wavesync"
+msgstr "打开 Wavesync"
 
 #: src/sidebar/timeline/index.tsx
 msgid "Open calendar"
@@ -3682,8 +3682,8 @@ msgid "Paste the authorization code"
 msgstr "粘贴授权码"
 
 #: src/instruction/index.tsx
-msgid "Paste the browser URL here if the browser button did not reopen Anarlog."
-msgstr "如果浏览器按钮没有重新打开 Anarlog，请将浏览器 URL 粘贴到此处。"
+msgid "Paste the browser URL here if the browser button did not reopen Wavesync."
+msgstr "如果浏览器按钮没有重新打开 Wavesync，请将浏览器 URL 粘贴到此处。"
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Paste the localhost redirect URL"
@@ -3754,8 +3754,8 @@ msgid "Phone"
 msgstr "电话"
 
 #: src/services/camera-guidance.tsx
-msgid "Pick Anarlog Camera as your camera. Anarlog couldn't switch it in {app}."
-msgstr "Anarlog 无法在 {app} 中自动切换摄像头。请手动选择“Anarlog Camera”。"
+msgid "Pick Wavesync Camera as your camera. Wavesync couldn't switch it in {app}."
+msgstr "Wavesync 无法在 {app} 中自动切换摄像头。请手动选择“Wavesync Camera”。"
 
 #: src/contacts/contact-page-header.tsx
 msgid "Pin"
@@ -4139,8 +4139,8 @@ msgstr "要求使用单点登录（SSO）"
 
 #: src/shared/open-note-dialog.tsx
 #: src/sidebar/settings.tsx
-msgid "Requires Anarlog Pro"
-msgstr "需要 Anarlog Pro"
+msgid "Requires Wavesync Pro"
+msgstr "需要 Wavesync Pro"
 
 #: src/settings/team/index.tsx
 msgid "Resend invitation"
@@ -4364,8 +4364,8 @@ msgid "Search or type owner/repo"
 msgstr "搜索或输入所有者/仓库名"
 
 #: src/settings/automations/starter-config.tsx
-msgid "Search pages shared with Anarlog…"
-msgstr "搜索与 Anarlog 共享的页面…"
+msgid "Search pages shared with Wavesync…"
+msgstr "搜索与 Wavesync 共享的页面…"
 
 #: src/settings/ai/shared/provider-search.tsx
 msgid "Search providers..."
@@ -4449,8 +4449,8 @@ msgid "Send message"
 msgstr "发送消息"
 
 #: src/sidebar/settings-nav-groups.ts
-msgid "Send sanitized crash and error reports to help improve Anarlog."
-msgstr "发送经过脱敏处理的崩溃报告和错误报告，帮助改进 Anarlog。"
+msgid "Send sanitized crash and error reports to help improve Wavesync."
+msgstr "发送经过脱敏处理的崩溃报告和错误报告，帮助改进 Wavesync。"
 
 #: src/automations/starters.tsx
 msgid "Send the recap to the selected Slack channel."
@@ -4689,8 +4689,8 @@ msgstr "登录以访问私有仓库。"
 
 #: src/settings/general/account.tsx
 #: src/settings/general/billing.tsx
-msgid "Sign in to Anarlog"
-msgstr "登录 Anarlog"
+msgid "Sign in to Wavesync"
+msgstr "登录 Wavesync"
 
 #: src/imports/screen.tsx
 #: src/onboarding/calendar.tsx
@@ -4706,8 +4706,8 @@ msgid "Sign in to create a shared workspace for your team."
 msgstr "登录以为你的团队创建共享工作区。"
 
 #: src/sidebar/toast/registry.tsx
-msgid "Sign in to get the most out of Anarlog"
-msgstr "登录以充分利用 Anarlog"
+msgid "Sign in to get the most out of Wavesync"
+msgstr "登录以充分利用 Wavesync"
 
 #: src/settings/referrals.tsx
 msgid "Sign in to see your referral invites."
@@ -4743,8 +4743,8 @@ msgid "Sign out"
 msgstr "退出登录"
 
 #: src/settings/general/account.tsx
-msgid "Sign out of Anarlog?"
-msgstr "退出 Anarlog 账户？"
+msgid "Sign out of Wavesync?"
+msgstr "退出 Wavesync 账户？"
 
 #: src/product/account_view.rs
 msgid "Sign-in"
@@ -4848,8 +4848,8 @@ msgstr "开始试用 Pro 或添加自己的大语言模型 API 密钥，即可�
 
 #: src/settings/general/app-settings.tsx
 #: src/sidebar/settings-nav-groups.ts
-msgid "Start Anarlog at login"
-msgstr "登录时启动 Anarlog"
+msgid "Start Wavesync at login"
+msgstr "登录时启动 Wavesync"
 
 #: src/settings/general/billing.tsx
 msgid "Start free trial"
@@ -5107,8 +5107,8 @@ msgid "Talk to sales"
 msgstr "联系销售团队"
 
 #: src/settings/developers/skills.tsx
-msgid "Teach coding agents when and how to use the Anarlog CLI and MCP"
-msgstr "指导编程智能体何时以及如何使用 Anarlog CLI 和 MCP"
+msgid "Teach coding agents when and how to use the Wavesync CLI and MCP"
+msgstr "指导编程智能体何时以及如何使用 Wavesync CLI 和 MCP"
 
 #: src/resource-sharing/share-dialog.tsx
 msgid "Team"
@@ -5226,8 +5226,8 @@ msgid "This recording started with on-device transcription."
 msgstr "此录音开始时使用设备端转录。"
 
 #: src/settings/plan-gate.tsx
-msgid "This requires Anarlog Pro"
-msgstr "这需要 Anarlog Pro"
+msgid "This requires Wavesync Pro"
+msgstr "这需要 Wavesync Pro"
 
 #: src/settings/sync/index.tsx
 msgid "This version can no longer sync. Your notes stay on this device, and changes made here will sync after you update."
@@ -5247,8 +5247,8 @@ msgid "Tip: Add teammate names, acronyms, company jargon, and product terms."
 msgstr "提示：可以添加同事姓名、缩写、公司内部用语和产品术语。"
 
 #: src/session/components/note-input/enhanced/streaming.tsx
-msgid "Tip: The Anarlog team loves our users!"
-msgstr "提示：Anarlog 团队热爱我们的用户！"
+msgid "Tip: The Wavesync team loves our users!"
+msgstr "提示：Wavesync 团队热爱我们的用户！"
 
 #: src/workspace/open_note/versions.rs
 msgid "Title"
@@ -5336,12 +5336,12 @@ msgid "Turn assigned follow-ups into Linear issue drafts."
 msgstr "将已分配的后续事项转为 Linear 议题草稿。"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Turn on Anarlog Camera in System Settings under Privacy & Security, Camera."
-msgstr "在“系统设置”→“隐私与安全性”→“相机”中启用 Anarlog Camera。"
+msgid "Turn on Wavesync Camera in System Settings under Privacy & Security, Camera."
+msgstr "在“系统设置”→“隐私与安全性”→“相机”中启用 Wavesync Camera。"
 
 #: src/calendar/components/apple/permission.tsx
-msgid "Turn on Anarlog in System Settings → Privacy & Security → Calendars, then return here."
-msgstr "在“系统设置”→“隐私与安全性”→“日历”中启用 Anarlog，然后返回这里。"
+msgid "Turn on Wavesync in System Settings → Privacy & Security → Calendars, then return here."
+msgstr "在“系统设置”→“隐私与安全性”→“日历”中启用 Wavesync，然后返回这里。"
 
 #: src/product/pages.rs
 msgid "Turn on notifications in Notifications to get this prompt."
@@ -5455,8 +5455,8 @@ msgid "Update"
 msgstr "更新"
 
 #: src/settings/sync/index.tsx
-msgid "Update Anarlog to keep syncing"
-msgstr "更新 Anarlog 以保持同步"
+msgid "Update Wavesync to keep syncing"
+msgstr "更新 Wavesync 以保持同步"
 
 #: src/automations/starters.tsx
 msgid "Update project notes in Notion"
@@ -5518,8 +5518,8 @@ msgid "Upload transcript"
 msgstr "上传转录文本"
 
 #: src/settings/developers/cloud-api.tsx
-msgid "Uploads meeting content for remote access while Anarlog is closed."
-msgstr "上传会议内容，以便在 Anarlog 关闭时仍能远程访问。"
+msgid "Uploads meeting content for remote access while Wavesync is closed."
+msgstr "上传会议内容，以便在 Wavesync 关闭时仍能远程访问。"
 
 #: src/settings/team/index.tsx
 msgid "Usage"
@@ -5606,8 +5606,8 @@ msgid "View"
 msgstr "显示"
 
 #: src/lock/gate.tsx
-msgid "View Anarlog"
-msgstr "查看 Anarlog"
+msgid "View Wavesync"
+msgstr "查看 Wavesync"
 
 #: src/settings/referrals.tsx
 msgid "View billing"
@@ -5618,8 +5618,8 @@ msgid "View Note"
 msgstr "查看笔记"
 
 #: src/chat/components/input/use-dictation.ts
-msgid "Voice input is unavailable while Anarlog is recording a meeting."
-msgstr "当 Anarlog 正在录制会议时，语音输入不可用。"
+msgid "Voice input is unavailable while Wavesync is recording a meeting."
+msgstr "当 Wavesync 正在录制会议时，语音输入不可用。"
 
 #: src/automations/starters.tsx
 msgid "Wait until the meeting recording ends."
@@ -5669,8 +5669,8 @@ msgid "Weekly streak: {0}"
 msgstr "连续活跃周数：{0}"
 
 #: src/onboarding/index.tsx
-msgid "Welcome to Anarlog"
-msgstr "欢迎使用 Anarlog"
+msgid "Welcome to Wavesync"
+msgstr "欢迎使用 Wavesync"
 
 #: src/chat/components/body/empty.tsx
 msgid "What action items have come up so far in this meeting?"
@@ -5701,8 +5701,8 @@ msgid "What's new in {version}?"
 msgstr "{version} 有什么新功能？"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "When Anarlog records a call in {switchApps}, switch its camera to Anarlog Camera."
-msgstr "当 Anarlog 在 {switchApps} 中录制通话时，将摄像头切换为 Anarlog Camera。"
+msgid "When Wavesync records a call in {switchApps}, switch its camera to Wavesync Camera."
+msgstr "当 Wavesync 在 {switchApps} 中录制通话时，将摄像头切换为 Wavesync Camera。"
 
 #: src/billing/trial-payment-reminder-dialog.tsx
 msgid "When they start their free trial, yours gets one more month. Up to 3 friends."
@@ -5871,8 +5871,8 @@ msgid "Your Pro trial just started"
 msgstr "你的 Pro 版试用刚刚开始"
 
 #: src/settings/general/e2ee-setup.tsx
-msgid "Your recovery key encrypts synced notes before they leave this device. Anarlog cannot read or recover it."
-msgstr "同步笔记在离开本设备前会使用恢复密钥加密。Anarlog 无法读取或找回此密钥。"
+msgid "Your recovery key encrypts synced notes before they leave this device. Wavesync cannot read or recover it."
+msgstr "同步笔记在离开本设备前会使用恢复密钥加密。Wavesync 无法读取或找回此密钥。"
 
 #: src/settings/referrals.tsx
 msgid "Your referrals"
@@ -6046,28 +6046,28 @@ msgid "An unexpected error occurred."
 msgstr "发生意外错误。"
 
 #: src/product/providers.rs
-msgid "Anarlog Cloud"
-msgstr "Anarlog Cloud"
+msgid "Wavesync Cloud"
+msgstr "Wavesync Cloud"
 
 #: src/session/components/note-input/enhanced/enhance-error.tsx
-msgid "Anarlog could not generate this summary because you were not signed in. Sign in, then try again."
-msgstr "你尚未登录，Anarlog 无法生成此摘要。请登录后重试。"
+msgid "Wavesync could not generate this summary because you were not signed in. Sign in, then try again."
+msgstr "你尚未登录，Wavesync 无法生成此摘要。请登录后重试。"
 
 #: src/settings/sync/index.tsx
-msgid "Anarlog could not start cloud sync on this device."
-msgstr "Anarlog 无法在此设备上启动云同步。"
+msgid "Wavesync could not start cloud sync on this device."
+msgstr "Wavesync 无法在此设备上启动云同步。"
 
 #: src/settings/general/primary-recording-device.tsx
-msgid "Anarlog Pro coordinates recording across your devices."
-msgstr "Anarlog Pro 可协调多台设备之间的录音。"
+msgid "Wavesync Pro coordinates recording across your devices."
+msgstr "Wavesync Pro 可协调多台设备之间的录音。"
 
 #: src/settings/sync/index.tsx
-msgid "Anarlog will retry automatically."
-msgstr "Anarlog 将自动重试。"
+msgid "Wavesync will retry automatically."
+msgstr "Wavesync 将自动重试。"
 
 #: src/settings/general/storage/legacy-cleanup.tsx
-msgid "Anarlog will retry automatically. This does not affect your notes."
-msgstr "Anarlog 将自动重试。这不会影响你的笔记。"
+msgid "Wavesync will retry automatically. This does not affect your notes."
+msgstr "Wavesync 将自动重试。这不会影响你的笔记。"
 
 #: src/session-sharing/index.tsx
 #: src/session-sharing/management-panel.tsx
@@ -6095,12 +6095,12 @@ msgid "Ask after the microphone is in use for"
 msgstr "麦克风启用后多久询问是否录音"
 
 #: src/composer/index.tsx
-msgid "Ask Anarlog AI anything"
-msgstr "向 Anarlog AI 提问"
+msgid "Ask Wavesync AI anything"
+msgstr "向 Wavesync AI 提问"
 
 #: src/shared/chat-cta.tsx
-msgid "Ask Anarlog anything"
-msgstr "向 Anarlog 提问"
+msgid "Ask Wavesync anything"
+msgstr "向 Wavesync 提问"
 
 #: src/settings/general/primary-recording-device.tsx
 msgid "Ask each meeting"
@@ -6115,8 +6115,8 @@ msgid "Attach Markdown or text"
 msgstr "附加 Markdown 或文本"
 
 #: src/templates/auto-format-examples-dialog.tsx
-msgid "Attach up to three past summaries you like. Anarlog will learn how you prefer meeting notes to be structured and written."
-msgstr "最多可附上三份你喜欢的往期摘要。Anarlog 会学习你整理和撰写会议记录的方式。"
+msgid "Attach up to three past summaries you like. Wavesync will learn how you prefer meeting notes to be structured and written."
+msgstr "最多可附上三份你喜欢的往期摘要。Wavesync 会学习你整理和撰写会议记录的方式。"
 
 #: src/session-sharing/attachment-management.ts
 msgid "Attachment settings updated."
@@ -6537,8 +6537,8 @@ msgid "Favorite template"
 msgstr "收藏的模板"
 
 #: src/settings/referrals.tsx
-msgid "Finish in your browser, then return to Anarlog."
-msgstr "在浏览器中完成，然后返回 Anarlog。"
+msgid "Finish in your browser, then return to Wavesync."
+msgstr "在浏览器中完成，然后返回 Wavesync。"
 
 #: src/folders/folder-editor.tsx
 msgid "Folder actions"
@@ -6613,8 +6613,8 @@ msgid "In {totalSeconds}s"
 msgstr "{totalSeconds} 秒后"
 
 #: src/settings/sync/index.tsx
-msgid "Install Anarlog and sign in with this account on the new device. Keep this device online and the new device will connect automatically."
-msgstr "在新设备上安装 Anarlog 并登录此账户。请保持本设备在线，新设备将自动连接。"
+msgid "Install Wavesync and sign in with this account on the new device. Keep this device online and the new device will connect automatically."
+msgstr "在新设备上安装 Wavesync 并登录此账户。请保持本设备在线，新设备将自动连接。"
 
 #: src/product/pages.rs
 msgid "Install updates automatically"
@@ -6668,8 +6668,8 @@ msgid "Keep using locally"
 msgstr "继续在本机使用"
 
 #: src/dictation/recovery.tsx
-msgid "Kept on this device for 24 hours. Anarlog never inserts these by itself."
-msgstr "在本机保留 24 小时。Anarlog 不会自动插入这些内容。"
+msgid "Kept on this device for 24 hours. Wavesync never inserts these by itself."
+msgstr "在本机保留 24 小时。Wavesync 不会自动插入这些内容。"
 
 #: src/product/pages.rs
 msgid "Language"
@@ -6747,8 +6747,8 @@ msgid "Lower other audio while dictating"
 msgstr "听写时降低其他音频的音量"
 
 #: src/settings/ai/shared/index.tsx
-msgid "macOS cannot access your login Keychain. Repairing briefly locks it and asks for your Mac password before Anarlog retries this API key."
-msgstr "macOS 无法访问登录钥匙串。修复时，钥匙串会短暂锁定。系统会提示你输入 Mac 密码，随后 Anarlog 会重试此 API 密钥。"
+msgid "macOS cannot access your login Keychain. Repairing briefly locks it and asks for your Mac password before Wavesync retries this API key."
+msgstr "macOS 无法访问登录钥匙串。修复时，钥匙串会短暂锁定。系统会提示你输入 Mac 密码，随后 Wavesync 会重试此 API 密钥。"
 
 #: src/session/components/note-input/search/bar.tsx
 msgid "Match whole word"
@@ -6770,8 +6770,8 @@ msgid "Meeting notes sent to #{0}."
 msgstr "会议记录已发送至 #{0}。"
 
 #: src/composer/index.tsx
-msgid "Message Anarlog AI"
-msgstr "向 Anarlog AI 发送消息"
+msgid "Message Wavesync AI"
+msgstr "向 Wavesync AI 发送消息"
 
 #: src/onboarding/permissions.tsx
 msgid "Microphone access turned on"
@@ -6906,8 +6906,8 @@ msgid "Open {0} settings"
 msgstr "打开 {0} 设置"
 
 #: src/settings/sync/index.tsx
-msgid "Open Anarlog on an existing synced device signed in to the same account. This device will connect automatically."
-msgstr "在已登录同一账户的现有同步设备上打开 Anarlog。本设备将自动连接。"
+msgid "Open Wavesync on an existing synced device signed in to the same account. This device will connect automatically."
+msgstr "在已登录同一账户的现有同步设备上打开 Wavesync。本设备将自动连接。"
 
 #: src/task/resource-view.tsx
 msgid "Open on GitHub"
@@ -6927,13 +6927,13 @@ msgstr "正在打开登录页面…"
 
 #. placeholder {0}: accessibilityGuidance.paneTitle ?? "Privacy"
 #: src/onboarding/permissions.tsx
-msgid "Opens System Settings and guides you to add Anarlog to the {0} list"
-msgstr "打开系统设置，引导你将 Anarlog 添加到 {0} 列表"
+msgid "Opens System Settings and guides you to add Wavesync to the {0} list"
+msgstr "打开系统设置，引导你将 Wavesync 添加到 {0} 列表"
 
 #. placeholder {0}: accessibilityGuidance.paneTitle ?? "Privacy"
 #: src/settings/general/permissions.tsx
-msgid "Opens System Settings and guides you to add Anarlog to the {0} list."
-msgstr "打开系统设置，引导你将 Anarlog 添加到 {0} 列表。"
+msgid "Opens System Settings and guides you to add Wavesync to the {0} list."
+msgstr "打开系统设置，引导你将 Wavesync 添加到 {0} 列表。"
 
 #: src/sidebar/note-filter-menu.tsx
 msgid "Ordering"
@@ -7112,8 +7112,8 @@ msgid "Request {0} permission"
 msgstr "请求 {0} 权限"
 
 #: src/product/pages.rs
-msgid "Require unlocking to open Anarlog"
-msgstr "打开 Anarlog 时需要解锁"
+msgid "Require unlocking to open Wavesync"
+msgstr "打开 Wavesync 时需要解锁"
 
 #: src/calendar/components/apple/permission.tsx
 #: src/settings/ai/shared/index.tsx
@@ -7211,8 +7211,8 @@ msgid "Shared screen at {time}"
 msgstr "{time} 的共享屏幕"
 
 #: src/product/pages.rs
-msgid "Shared with Anarlog"
-msgstr "与 Anarlog 共享"
+msgid "Shared with Wavesync"
+msgstr "与 Wavesync 共享"
 
 #: src/resource-sharing/library.tsx
 msgid "Shared with me"
@@ -7280,8 +7280,8 @@ msgid "Sign in with ChatGPT Plus or Pro, then paste the redirect URL from your b
 msgstr "使用 ChatGPT Plus 或 Pro 登录，然后粘贴浏览器中的重定向 URL。"
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
-msgid "Sign in with ChatGPT Plus or Pro. We'll open Anarlog and finish connecting."
-msgstr "使用 ChatGPT Plus 或 Pro 登录。我们将打开 Anarlog 并完成连接。"
+msgid "Sign in with ChatGPT Plus or Pro. We'll open Wavesync and finish connecting."
+msgstr "使用 ChatGPT Plus 或 Pro 登录。我们将打开 Wavesync 并完成连接。"
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Sign in with GitHub Copilot and enter the code below."
@@ -7320,8 +7320,8 @@ msgid "Source: AI model provider"
 msgstr "来源：AI 模型服务商"
 
 #: src/session/components/note-input/enhanced/enhance-error.tsx
-msgid "Source: Anarlog"
-msgstr "来源：Anarlog"
+msgid "Source: Wavesync"
+msgstr "来源：Wavesync"
 
 #: src/session/components/note-input/enhanced/enhance-error.tsx
 msgid "Source: OpenRouter (AI routing service)"
@@ -7419,8 +7419,8 @@ msgid "This device's clock is wrong. Fix the date and time, and sync will contin
 msgstr "此设备的时间不正确。校准日期和时间后，同步将自动继续。"
 
 #: src/session/components/outer-header/index.tsx
-msgid "This is a prerecorded demo, so your camera stays off. Click Join & record to see Anarlog in action."
-msgstr "这是预录的演示，你的摄像头会保持关闭。点击“加入并录音”查看 Anarlog 的使用效果。"
+msgid "This is a prerecorded demo, so your camera stays off. Click Join & record to see Wavesync in action."
+msgstr "这是预录的演示，你的摄像头会保持关闭。点击“加入并录音”查看 Wavesync 的使用效果。"
 
 #: src/store/zustand/listener/general-live.ts
 msgid "This recording follows your Mac's default microphone. To select a different microphone, stop and start a new recording."
@@ -7431,8 +7431,8 @@ msgid "This recording is using batch transcription, so the transcript isn't avai
 msgstr "此录音使用批量转录，因此转录内容尚无法用于聊天。转录完成后再次询问，或切换到 Pro 模型进行实时转录。"
 
 #: src/settings/plan-gate.tsx
-msgid "This requires Anarlog Enterprise"
-msgstr "这需要 Anarlog Enterprise"
+msgid "This requires Wavesync Enterprise"
+msgstr "这需要 Wavesync Enterprise"
 
 #. placeholder {0}: status.fileCount
 #. placeholder {1}: formatBytes(status.totalBytes)
@@ -7469,8 +7469,8 @@ msgid "Unlock"
 msgstr "解锁"
 
 #: src/settings/ai/shared/index.tsx
-msgid "Unlock your login Keychain in the macOS prompt. Anarlog will retry saving this API key automatically."
-msgstr "请按 macOS 提示解锁登录钥匙串。Anarlog 将自动重试保存此 API 密钥。"
+msgid "Unlock your login Keychain in the macOS prompt. Wavesync will retry saving this API key automatically."
+msgstr "请按 macOS 提示解锁登录钥匙串。Wavesync 将自动重试保存此 API 密钥。"
 
 #: src/dictation/recovery.tsx
 msgid "Unsent dictations"
@@ -7590,8 +7590,8 @@ msgid "Your notes remain available locally."
 msgstr "你的笔记在本地仍然可用。"
 
 #: src/settings/sync/index.tsx
-msgid "Your notes remain available locally. Anarlog will keep retrying."
-msgstr "你的笔记在本地仍然可用。Anarlog 将不断重试。"
+msgid "Your notes remain available locally. Wavesync will keep retrying."
+msgstr "你的笔记在本地仍然可用。Wavesync 将不断重试。"
 
 #: src/product/providers.rs
 msgid "Your own providers"

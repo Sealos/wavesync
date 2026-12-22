@@ -241,7 +241,7 @@ struct Services<'a> {
     web: Option<&'a WebAccess>,
 }
 
-pub(crate) const PRO_REQUIRED: &str = "This requires Anarlog Pro. Explain that an upgrade is required; do not claim the action succeeded.";
+pub(crate) const PRO_REQUIRED: &str = "This requires Wavesync Pro. Explain that an upgrade is required; do not claim the action succeeded.";
 
 async fn execute(
     services: Services<'_>,

@@ -358,8 +358,8 @@ msgid "Add an action"
 msgstr "Добавить действие"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Add Anarlog Camera to macOS"
-msgstr "Добавить Anarlog Camera в macOS"
+msgid "Add Wavesync Camera to macOS"
+msgstr "Добавить Wavesync Camera в macOS"
 
 #: src/onboarding/calendar.tsx
 msgid "Add another account"
@@ -526,7 +526,7 @@ msgstr "За всё время"
 
 #: src/product/pages.rs
 msgid "Allow Accessibility access so dictation can type into other apps."
-msgstr "Разрешите Anarlog использовать функции универсального доступа, чтобы вводить текст под диктовку в других приложениях."
+msgstr "Разрешите Wavesync использовать функции универсального доступа, чтобы вводить текст под диктовку в других приложениях."
 
 #: src/settings/team/index.tsx
 msgid "Allow anyone-with-the-link sharing"
@@ -570,7 +570,7 @@ msgstr "Поверх всех окон"
 
 #: src/product/pages.rs
 msgid "An hour before a meeting, writes a short brief from related earlier notes, such as past meetings with the same people or the same recurring series. Your AI model receives the meeting's details and those notes."
-msgstr "За час до встречи Anarlog подготовит краткую справку по связанным заметкам, например о прошлых встречах с теми же участниками или из той же серии. Сведения о встрече и эти заметки будут переданы вашей модели ИИ."
+msgstr "За час до встречи Wavesync подготовит краткую справку по связанным заметкам, например о прошлых встречах с теми же участниками или из той же серии. Сведения о встрече и эти заметки будут переданы вашей модели ИИ."
 
 #: src/shared/control.tsx
 msgid "An unexpected error occurred."
@@ -586,88 +586,88 @@ msgstr "Анализируем структуру…"
 
 #. placeholder {0}: update.version
 #: src/sidebar/toast/registry.tsx
-msgid "Anarlog {0} is available"
-msgstr "Доступна версия Anarlog {0}"
+msgid "Wavesync {0} is available"
+msgstr "Доступна версия Wavesync {0}"
 
 #. placeholder {0}: update.version
 #: src/sidebar/toast/registry.tsx
-msgid "Anarlog {0} is ready to install"
-msgstr "Anarlog {0} готов к установке"
+msgid "Wavesync {0} is ready to install"
+msgstr "Wavesync {0} готов к установке"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Anarlog Camera"
-msgstr "Anarlog Camera"
+msgid "Wavesync Camera"
+msgstr "Wavesync Camera"
 
 #: src/services/camera-guidance.tsx
-msgid "Anarlog Camera is hiding your room now. Turn off {app}'s blur or background: it hides the badge."
-msgstr "Anarlog Camera уже скрывает вашу комнату. Отключите размытие или фон в {app}, чтобы стал виден значок записи."
+msgid "Wavesync Camera is hiding your room now. Turn off {app}'s blur or background: it hides the badge."
+msgstr "Wavesync Camera уже скрывает вашу комнату. Отключите размытие или фон в {app}, чтобы стал виден значок записи."
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Anarlog Camera needs your camera to show you."
-msgstr "Разрешите Anarlog Camera доступ к камере, чтобы вас было видно."
+msgid "Wavesync Camera needs your camera to show you."
+msgstr "Разрешите Wavesync Camera доступ к камере, чтобы вас было видно."
 
 #: src/onboarding/permissions.tsx
-msgid "Anarlog can hear others"
-msgstr "Anarlog слышит собеседников"
+msgid "Wavesync can hear others"
+msgstr "Wavesync слышит собеседников"
 
 #: src/onboarding/permissions.tsx
-msgid "Anarlog can hear your voice"
-msgstr "Anarlog слышит ваш голос"
+msgid "Wavesync can hear your voice"
+msgstr "Wavesync слышит ваш голос"
 
 #: src/onboarding/permissions.tsx
-msgid "Anarlog can read meeting details"
-msgstr "Anarlog может читать сведения о встрече"
+msgid "Wavesync can read meeting details"
+msgstr "Wavesync может читать сведения о встрече"
 
 #: src/settings/developers/cli.tsx
 #: src/sidebar/settings-nav-groups.ts
-msgid "Anarlog CLI"
-msgstr "Anarlog CLI"
+msgid "Wavesync CLI"
+msgstr "Wavesync CLI"
 
 #: src/shared-notes/index.tsx
-msgid "Anarlog could not read the local shared-note cache."
-msgstr "Anarlog не удалось прочитать локальный кеш общей заметки."
+msgid "Wavesync could not read the local shared-note cache."
+msgstr "Wavesync не удалось прочитать локальный кеш общей заметки."
 
 #: src/settings/sync/index.tsx
-msgid "Anarlog could not start cloud sync on this device. It will keep retrying."
-msgstr "Anarlog не удалось запустить облачную синхронизацию на этом устройстве. Попытки продолжатся автоматически."
+msgid "Wavesync could not start cloud sync on this device. It will keep retrying."
+msgstr "Wavesync не удалось запустить облачную синхронизацию на этом устройстве. Попытки продолжатся автоматически."
 
 #: src/settings/general/account.tsx
-msgid "Anarlog couldn't sign you out. Try again."
-msgstr "Anarlog не удалось выйти из учётной записи. Повторите попытку."
+msgid "Wavesync couldn't sign you out. Try again."
+msgstr "Wavesync не удалось выйти из учётной записи. Повторите попытку."
 
 #: src/lock/gate.tsx
-msgid "Anarlog is Locked"
-msgstr "Anarlog заблокирован"
+msgid "Wavesync is Locked"
+msgstr "Wavesync заблокирован"
 
 #: src/services/camera-guidance.tsx
-msgid "Anarlog left {app}'s blur or background on because it couldn't confirm Anarlog Camera hides your room yet."
-msgstr "Фон или размытие в {app} остались включены. Anarlog пока не удалось проверить, скрывает ли Anarlog Camera вашу комнату."
+msgid "Wavesync left {app}'s blur or background on because it couldn't confirm Wavesync Camera hides your room yet."
+msgstr "Фон или размытие в {app} остались включены. Wavesync пока не удалось проверить, скрывает ли Wavesync Camera вашу комнату."
 
 #: src/session-sharing/access-management.tsx
-msgid "Anarlog member"
-msgstr "Участник Anarlog"
+msgid "Wavesync member"
+msgstr "Участник Wavesync"
 
 #. placeholder {0}: statuses[0].displayName
 #: src/settings/developers/skills.tsx
-msgid "Anarlog skill added to {0}"
-msgstr "Навык Anarlog добавлен в {0}"
+msgid "Wavesync skill added to {0}"
+msgstr "Навык Wavesync добавлен в {0}"
 
 #. placeholder {0}: statuses.length
 #: src/settings/developers/skills.tsx
-msgid "Anarlog skill added to {0} agents"
-msgstr "Навык Anarlog добавлен агентам: {0}"
+msgid "Wavesync skill added to {0} agents"
+msgstr "Навык Wavesync добавлен агентам: {0}"
 
 #: src/session-sharing/access-management.tsx
-msgid "Anarlog user"
-msgstr "Пользователь Anarlog"
+msgid "Wavesync user"
+msgstr "Пользователь Wavesync"
 
 #: src/settings/sync/index.tsx
-msgid "Anarlog will keep retrying."
-msgstr "Anarlog продолжит повторять попытки."
+msgid "Wavesync will keep retrying."
+msgstr "Wavesync продолжит повторять попытки."
 
 #: src/onboarding/index.tsx
-msgid "Anarlog will sync your calendar to get meeting reminders"
-msgstr "Anarlog синхронизирует календарь для напоминаний о встречах"
+msgid "Wavesync will sync your calendar to get meeting reminders"
+msgstr "Wavesync синхронизирует календарь для напоминаний о встречах"
 
 #: src/templates/template-icon-picker.tsx
 msgid "Animals & Nature"
@@ -737,8 +737,8 @@ msgid "Approve"
 msgstr "Одобрить"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Approve Anarlog Camera in System Settings under Login Items & Extensions."
-msgstr "Разрешите Anarlog Camera в разделе «Объекты входа и расширения» системных настроек."
+msgid "Approve Wavesync Camera in System Settings under Login Items & Extensions."
+msgstr "Разрешите Wavesync Camera в разделе «Объекты входа и расширения» системных настроек."
 
 #: src/product/cloud/sync_view.rs
 msgid "Approve from another device"
@@ -788,8 +788,8 @@ msgid "Authenticating…"
 msgstr "Проверка подлинности…"
 
 #: src/instruction/index.tsx
-msgid "Authorize access in your browser, then return to Anarlog."
-msgstr "Разрешите доступ в браузере, затем вернитесь в Anarlog."
+msgid "Authorize access in your browser, then return to Wavesync."
+msgstr "Разрешите доступ в браузере, затем вернитесь в Wavesync."
 
 #: src/calendar/components/event-chip.tsx
 msgid "Auto-add"
@@ -1242,8 +1242,8 @@ msgid "Cloud API enabled — 1 meeting uploaded"
 msgstr "Облачный API включён — загружена 1 встреча"
 
 #: src/settings/developers/cloud-api.tsx
-msgid "Cloud API enabled, but existing meetings could not be uploaded. Anarlog will retry."
-msgstr "Облачный API включён, но загрузить существующие встречи не удалось. Anarlog повторит попытку."
+msgid "Cloud API enabled, but existing meetings could not be uploaded. Wavesync will retry."
+msgstr "Облачный API включён, но загрузить существующие встречи не удалось. Wavesync повторит попытку."
 
 #: src/settings/developers/cloud-api.tsx
 msgid "Cloud API key copied"
@@ -1344,8 +1344,8 @@ msgid "Complete onboarding. You're ready for your next conversation."
 msgstr "Завершите настройку. Всё готово к следующему разговору."
 
 #: src/instruction/index.tsx
-msgid "Complete sign-in in your browser, then return to Anarlog."
-msgstr "Завершите вход в браузере, затем вернитесь в Anarlog."
+msgid "Complete sign-in in your browser, then return to Wavesync."
+msgstr "Завершите вход в браузере, затем вернитесь в Wavesync."
 
 #: src/settings/general/notification.tsx
 #: src/sidebar/settings-nav-groups.ts
@@ -1394,8 +1394,8 @@ msgid "Connect a CRM in Settings › Integrations › CRM to enrich contacts."
 msgstr "Подключите CRM в «Настройки» › «Интеграции» › «CRM», чтобы дополнять контакты."
 
 #: src/settings/crm/index.tsx
-msgid "Connect a CRM to look up your contacts from Anarlog. Connections are managed through your Anarlog account."
-msgstr "Подключите CRM для поиска контактов из Anarlog. Подключения управляются через вашу учётную запись Anarlog."
+msgid "Connect a CRM to look up your contacts from Wavesync. Connections are managed through your Wavesync account."
+msgstr "Подключите CRM для поиска контактов из Wavesync. Подключения управляются через вашу учётную запись Wavesync."
 
 #: src/onboarding/calendar.tsx
 #: src/onboarding/index.tsx
@@ -1737,8 +1737,8 @@ msgid "Create your account"
 msgstr "Создайте учётную запись"
 
 #: src/settings/stats/badge-collection.tsx
-msgid "Create your Anarlog account. A place for your conversations to call home."
-msgstr "Создайте учётную запись Anarlog — дом для ваших разговоров."
+msgid "Create your Wavesync account. A place for your conversations to call home."
+msgstr "Создайте учётную запись Wavesync — дом для ваших разговоров."
 
 #: src/session/components/outer-header/overflow/export-modal.tsx
 msgid "Created"
@@ -2020,8 +2020,8 @@ msgstr "Загружаем {downloadingModel}"
 
 #. placeholder {0}: update.version
 #: src/sidebar/toast/registry.tsx
-msgid "Downloading Anarlog {0}{progress}"
-msgstr "Загружаем Anarlog {0}{progress}"
+msgid "Downloading Wavesync {0}{progress}"
+msgstr "Загружаем Wavesync {0}{progress}"
 
 #: src/settings/automations/index.tsx
 #: src/settings/automations/workflow-builder.tsx
@@ -2189,8 +2189,8 @@ msgid "Every conversation adds to your story."
 msgstr "Каждый разговор — часть вашей истории."
 
 #: src/settings/automations/google-drive-config.tsx
-msgid "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Anarlog must be open."
-msgstr "Каждая встреча, для которой создан конспект после включения этого сценария, сохраняется здесь одним файлом с конспектом и транскрипцией в выбранном формате. Anarlog должен быть открыт."
+msgid "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Wavesync must be open."
+msgstr "Каждая встреча, для которой создан конспект после включения этого сценария, сохраняется здесь одним файлом с конспектом и транскрипцией в выбранном формате. Wavesync должен быть открыт."
 
 #: src/folders/sidebar.tsx
 msgid "Everyone in {name}"
@@ -2306,8 +2306,8 @@ msgid "Finding Your Rhythm"
 msgstr "В своём ритме"
 
 #: src/instruction/index.tsx
-msgid "Finish checkout in your browser to unlock more, then return to Anarlog."
-msgstr "Завершите оплату в браузере, чтобы открыть дополнительные возможности, затем вернитесь в Anarlog."
+msgid "Finish checkout in your browser to unlock more, then return to Wavesync."
+msgstr "Завершите оплату в браузере, чтобы открыть дополнительные возможности, затем вернитесь в Wavesync."
 
 #: src/settings/general/account.tsx
 msgid "Finish sign-in"
@@ -2502,28 +2502,28 @@ msgid "Heading 1–6"
 msgstr "Заголовок 1–6"
 
 #: src/settings/stats/badge-collection.tsx
-msgid "Hello, Anarlog"
-msgstr "Привет, Anarlog"
+msgid "Hello, Wavesync"
+msgstr "Привет, Wavesync"
 
 #: src/main/windows-title-bar.tsx
 msgid "Help"
 msgstr "Справка"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Anarlog listen to others"
-msgstr "Помогите Anarlog услышать собеседников"
+msgid "Help Wavesync listen to others"
+msgstr "Помогите Wavesync услышать собеседников"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Anarlog listen to you"
-msgstr "Помогите Anarlog услышать вас"
+msgid "Help Wavesync listen to you"
+msgstr "Помогите Wavesync услышать вас"
 
 #: src/onboarding/permissions.tsx
-msgid "Help Anarlog read meeting activity"
-msgstr "Помогите Anarlog читать сведения о встрече"
+msgid "Help Wavesync read meeting activity"
+msgstr "Помогите Wavesync читать сведения о встрече"
 
 #: src/chat/components/body/empty.tsx
-msgid "Hi, I'm Anarlog AI. Set up a language model and I'll be ready to help."
-msgstr "Привет! Я Anarlog AI. Настройте языковую модель, и я смогу помочь."
+msgid "Hi, I'm Wavesync AI. Set up a language model and I'll be ready to help."
+msgstr "Привет! Я Wavesync AI. Настройте языковую модель, и я смогу помочь."
 
 #: src/settings/automations/index.tsx
 msgid "Hide preview"
@@ -2577,12 +2577,12 @@ msgid "Icons"
 msgstr "Значки"
 
 #: src/services/camera-guidance.tsx
-msgid "If {app} blurs or replaces your background, that hides the badge. Keep it on until Anarlog Camera hides your room, then check your video before turning off {app}'s background."
-msgstr "Размытие или замена фона в {app} скрывает значок записи. Дождитесь, пока Anarlog Camera скроет комнату, и проверьте своё видео перед отключением фона в {app}."
+msgid "If {app} blurs or replaces your background, that hides the badge. Keep it on until Wavesync Camera hides your room, then check your video before turning off {app}'s background."
+msgstr "Размытие или замена фона в {app} скрывает значок записи. Дождитесь, пока Wavesync Camera скроет комнату, и проверьте своё видео перед отключением фона в {app}."
 
 #: src/settings/general/account.tsx
-msgid "If Anarlog stays closed, paste the link in the sign-in window."
-msgstr "Если Anarlog не откроется, вставьте ссылку в окне входа."
+msgid "If Wavesync stays closed, paste the link in the sign-in window."
+msgstr "Если Wavesync не откроется, вставьте ссылку в окне входа."
 
 #: src/settings/referrals.tsx
 msgid "If your friend signed up through your link and started their free trial, but your free month hasn't appeared, email us and we'll help."
@@ -2618,8 +2618,8 @@ msgid "In a note"
 msgstr "В заметке"
 
 #: src/product/pages.rs
-msgid "In Anarlog"
-msgstr "В Anarlog"
+msgid "In Wavesync"
+msgstr "В Wavesync"
 
 #: src/product/pages.rs
 msgid "In any app"
@@ -2671,8 +2671,8 @@ msgid "Install"
 msgstr "Установить"
 
 #: src/product/cloud/sync_view.rs
-msgid "Install Anarlog and sign in with this account on the new device. This device will ask you to approve it after you check that both show the same code."
-msgstr "Установите Anarlog на новом устройстве и войдите в эту учётную запись. На этом устройстве появится запрос на одобрение. Прежде чем одобрить его, убедитесь, что коды на обоих устройствах совпадают."
+msgid "Install Wavesync and sign in with this account on the new device. This device will ask you to approve it after you check that both show the same code."
+msgstr "Установите Wavesync на новом устройстве и войдите в эту учётную запись. На этом устройстве появится запрос на одобрение. Прежде чем одобрить его, убедитесь, что коды на обоих устройствах совпадают."
 
 #: src/settings/developers/skills.tsx
 msgid "Install to all agents"
@@ -3303,8 +3303,8 @@ msgid "New folder"
 msgstr "Новая папка"
 
 #: src/imports/screen.tsx
-msgid "New meetings are imported automatically while Anarlog is running."
-msgstr "Новые встречи импортируются автоматически, пока Anarlog запущен."
+msgid "New meetings are imported automatically while Wavesync is running."
+msgstr "Новые встречи импортируются автоматически, пока Wavesync запущен."
 
 #: src/main/empty.tsx
 #: src/main/windows-title-bar.tsx
@@ -3456,8 +3456,8 @@ msgid "No page selected yet."
 msgstr "Страница пока не выбрана."
 
 #: src/settings/automations/starter-config.tsx
-msgid "No pages found. Share the page with the Anarlog integration in Notion first."
-msgstr "Страницы не найдены. Сначала предоставьте интеграции Anarlog доступ к странице в Notion."
+msgid "No pages found. Share the page with the Wavesync integration in Notion first."
+msgstr "Страницы не найдены. Сначала предоставьте интеграции Wavesync доступ к странице в Notion."
 
 #: src/session/components/note-input/transcript/renderer/speaker-assign.tsx
 msgid "No people"
@@ -3660,8 +3660,8 @@ msgstr "Открыть настройки ИИ"
 #: src/composer/index.tsx
 #: src/onboarding/final.tsx
 #: src/services/enhancer/summary-notification.ts
-msgid "Open Anarlog"
-msgstr "Открыть Anarlog"
+msgid "Open Wavesync"
+msgstr "Открыть Wavesync"
 
 #: src/sidebar/timeline/index.tsx
 msgid "Open calendar"
@@ -3798,8 +3798,8 @@ msgid "Paste the authorization code"
 msgstr "Вставьте код авторизации"
 
 #: src/instruction/index.tsx
-msgid "Paste the browser URL here if the browser button did not reopen Anarlog."
-msgstr "Если кнопка в браузере не открыла Anarlog, вставьте сюда URL из браузера."
+msgid "Paste the browser URL here if the browser button did not reopen Wavesync."
+msgstr "Если кнопка в браузере не открыла Wavesync, вставьте сюда URL из браузера."
 
 #: src/settings/ai/llm/subscriptions/connect.tsx
 msgid "Paste the localhost redirect URL"
@@ -3866,8 +3866,8 @@ msgid "Phone"
 msgstr "Телефон"
 
 #: src/services/camera-guidance.tsx
-msgid "Pick Anarlog Camera as your camera. Anarlog couldn't switch it in {app}."
-msgstr "Выберите Anarlog Camera в настройках камеры. Не удалось переключить камеру в {app} автоматически."
+msgid "Pick Wavesync Camera as your camera. Wavesync couldn't switch it in {app}."
+msgstr "Выберите Wavesync Camera в настройках камеры. Не удалось переключить камеру в {app} автоматически."
 
 #: src/product/providers.rs
 msgid "Pick a model to download."
@@ -4278,13 +4278,13 @@ msgid "Require SSO"
 msgstr "Требовать SSO"
 
 #: src/product/pages.rs
-msgid "Require unlocking to open Anarlog"
-msgstr "Запрашивать разблокировку при открытии Anarlog"
+msgid "Require unlocking to open Wavesync"
+msgstr "Запрашивать разблокировку при открытии Wavesync"
 
 #: src/shared/open-note-dialog.tsx
 #: src/sidebar/settings.tsx
-msgid "Requires Anarlog Pro"
-msgstr "Требуется Anarlog Pro"
+msgid "Requires Wavesync Pro"
+msgstr "Требуется Wavesync Pro"
 
 #: src/settings/team/index.tsx
 msgid "Resend invitation"
@@ -4516,8 +4516,8 @@ msgid "Search or type owner/repo"
 msgstr "Найдите или введите владелец/репозиторий"
 
 #: src/settings/automations/starter-config.tsx
-msgid "Search pages shared with Anarlog…"
-msgstr "Поиск страниц с доступом для Anarlog…"
+msgid "Search pages shared with Wavesync…"
+msgstr "Поиск страниц с доступом для Wavesync…"
 
 #: src/settings/ai/shared/provider-search.tsx
 msgid "Search providers..."
@@ -4601,8 +4601,8 @@ msgid "Send message"
 msgstr "Отправить сообщение"
 
 #: src/sidebar/settings-nav-groups.ts
-msgid "Send sanitized crash and error reports to help improve Anarlog."
-msgstr "Отправлять очищенные от личных данных отчёты о сбоях и ошибках, чтобы помочь улучшить Anarlog."
+msgid "Send sanitized crash and error reports to help improve Wavesync."
+msgstr "Отправлять очищенные от личных данных отчёты о сбоях и ошибках, чтобы помочь улучшить Wavesync."
 
 #: src/automations/starters.tsx
 msgid "Send the recap to the selected Slack channel."
@@ -4735,8 +4735,8 @@ msgid "Shared summary"
 msgstr "Общий конспект"
 
 #: src/product/pages.rs
-msgid "Shared with Anarlog"
-msgstr "Данные, передаваемые Anarlog"
+msgid "Shared with Wavesync"
+msgstr "Данные, передаваемые Wavesync"
 
 #: src/shared-notes/index.tsx
 msgid "Shared with me · Can comment"
@@ -4865,8 +4865,8 @@ msgstr "Войдите для доступа к закрытым репозит�
 
 #: src/settings/general/account.tsx
 #: src/settings/general/billing.tsx
-msgid "Sign in to Anarlog"
-msgstr "Войти в Anarlog"
+msgid "Sign in to Wavesync"
+msgstr "Войти в Wavesync"
 
 #: src/imports/screen.tsx
 #: src/onboarding/calendar.tsx
@@ -4882,8 +4882,8 @@ msgid "Sign in to create a shared workspace for your team."
 msgstr "Войдите, чтобы создать общее рабочее пространство команды."
 
 #: src/sidebar/toast/registry.tsx
-msgid "Sign in to get the most out of Anarlog"
-msgstr "Войдите, чтобы использовать все возможности Anarlog"
+msgid "Sign in to get the most out of Wavesync"
+msgstr "Войдите, чтобы использовать все возможности Wavesync"
 
 #: src/settings/referrals.tsx
 msgid "Sign in to see your referral invites."
@@ -4919,8 +4919,8 @@ msgid "Sign out"
 msgstr "Выйти"
 
 #: src/settings/general/account.tsx
-msgid "Sign out of Anarlog?"
-msgstr "Выйти из Anarlog?"
+msgid "Sign out of Wavesync?"
+msgstr "Выйти из Wavesync?"
 
 #: src/product/account_view.rs
 msgid "Sign-in"
@@ -5028,8 +5028,8 @@ msgstr "Начните пробный период Pro или добавьте �
 
 #: src/settings/general/app-settings.tsx
 #: src/sidebar/settings-nav-groups.ts
-msgid "Start Anarlog at login"
-msgstr "Запускать Anarlog при входе в систему"
+msgid "Start Wavesync at login"
+msgstr "Запускать Wavesync при входе в систему"
 
 #: src/settings/general/billing.tsx
 msgid "Start free trial"
@@ -5299,8 +5299,8 @@ msgid "Talk to sales"
 msgstr "Связаться с отделом продаж"
 
 #: src/settings/developers/skills.tsx
-msgid "Teach coding agents when and how to use the Anarlog CLI and MCP"
-msgstr "Научите агентов для разработки использовать Anarlog CLI и MCP"
+msgid "Teach coding agents when and how to use the Wavesync CLI and MCP"
+msgstr "Научите агентов для разработки использовать Wavesync CLI и MCP"
 
 #: src/resource-sharing/share-dialog.tsx
 msgid "Team"
@@ -5418,8 +5418,8 @@ msgid "This recording started with on-device transcription."
 msgstr "Эта запись началась с расшифровкой на устройстве."
 
 #: src/settings/plan-gate.tsx
-msgid "This requires Anarlog Pro"
-msgstr "Требуется Anarlog Pro"
+msgid "This requires Wavesync Pro"
+msgstr "Требуется Wavesync Pro"
 
 #: src/settings/sync/index.tsx
 msgid "This version can no longer sync. Your notes stay on this device, and changes made here will sync after you update."
@@ -5439,8 +5439,8 @@ msgid "Tip: Add teammate names, acronyms, company jargon, and product terms."
 msgstr "Совет: добавьте имена коллег, сокращения, профессиональную лексику и названия продуктов."
 
 #: src/session/components/note-input/enhanced/streaming.tsx
-msgid "Tip: The Anarlog team loves our users!"
-msgstr "Совет: команда Anarlog любит своих пользователей!"
+msgid "Tip: The Wavesync team loves our users!"
+msgstr "Совет: команда Wavesync любит своих пользователей!"
 
 #: src/workspace/open_note/versions.rs
 msgid "Title"
@@ -5528,12 +5528,12 @@ msgid "Turn assigned follow-ups into Linear issue drafts."
 msgstr "Превращать назначенные дальнейшие действия в черновики задач Linear."
 
 #: src/settings/general/camera-watermark.tsx
-msgid "Turn on Anarlog Camera in System Settings under Privacy & Security, Camera."
-msgstr "Откройте системные настройки, выберите «Конфиденциальность и безопасность» → «Камера» и разрешите доступ для Anarlog Camera."
+msgid "Turn on Wavesync Camera in System Settings under Privacy & Security, Camera."
+msgstr "Откройте системные настройки, выберите «Конфиденциальность и безопасность» → «Камера» и разрешите доступ для Wavesync Camera."
 
 #: src/calendar/components/apple/permission.tsx
-msgid "Turn on Anarlog in System Settings → Privacy & Security → Calendars, then return here."
-msgstr "Включите Anarlog в «Системных настройках» → «Конфиденциальность и безопасность» → «Календари», затем вернитесь сюда."
+msgid "Turn on Wavesync in System Settings → Privacy & Security → Calendars, then return here."
+msgstr "Включите Wavesync в «Системных настройках» → «Конфиденциальность и безопасность» → «Календари», затем вернитесь сюда."
 
 #: src/product/pages.rs
 msgid "Turn on notifications in Notifications to get this prompt."
@@ -5651,8 +5651,8 @@ msgid "Update"
 msgstr "Обновить"
 
 #: src/settings/sync/index.tsx
-msgid "Update Anarlog to keep syncing"
-msgstr "Обновите Anarlog для синхронизации"
+msgid "Update Wavesync to keep syncing"
+msgstr "Обновите Wavesync для синхронизации"
 
 #: src/automations/starters.tsx
 msgid "Update project notes in Notion"
@@ -5714,8 +5714,8 @@ msgid "Upload transcript"
 msgstr "Загрузить транскрипцию"
 
 #: src/settings/developers/cloud-api.tsx
-msgid "Uploads meeting content for remote access while Anarlog is closed."
-msgstr "Загружает содержимое встреч для удалённого доступа, когда Anarlog закрыт."
+msgid "Uploads meeting content for remote access while Wavesync is closed."
+msgstr "Загружает содержимое встреч для удалённого доступа, когда Wavesync закрыт."
 
 #: src/settings/team/index.tsx
 msgid "Usage"
@@ -5810,8 +5810,8 @@ msgid "View"
 msgstr "Вид"
 
 #: src/lock/gate.tsx
-msgid "View Anarlog"
-msgstr "Показать Anarlog"
+msgid "View Wavesync"
+msgstr "Показать Wavesync"
 
 #: src/settings/referrals.tsx
 msgid "View billing"
@@ -5830,8 +5830,8 @@ msgid "Voice"
 msgstr "Голос"
 
 #: src/chat/components/input/use-dictation.ts
-msgid "Voice input is unavailable while Anarlog is recording a meeting."
-msgstr "Голосовой ввод недоступен, пока Anarlog записывает встречу."
+msgid "Voice input is unavailable while Wavesync is recording a meeting."
+msgstr "Голосовой ввод недоступен, пока Wavesync записывает встречу."
 
 #: src/automations/starters.tsx
 msgid "Wait until the meeting recording ends."
@@ -5881,8 +5881,8 @@ msgid "Weekly streak: {0}"
 msgstr "Недель подряд: {0}"
 
 #: src/onboarding/index.tsx
-msgid "Welcome to Anarlog"
-msgstr "Добро пожаловать в Anarlog"
+msgid "Welcome to Wavesync"
+msgstr "Добро пожаловать в Wavesync"
 
 #: src/chat/components/body/empty.tsx
 msgid "What action items have come up so far in this meeting?"
@@ -5917,8 +5917,8 @@ msgid "What's new in {version}?"
 msgstr "Что нового в {version}?"
 
 #: src/settings/general/camera-watermark.tsx
-msgid "When Anarlog records a call in {switchApps}, switch its camera to Anarlog Camera."
-msgstr "Когда Anarlog записывает звонок в {switchApps}, переключать камеру этого приложения на Anarlog Camera."
+msgid "When Wavesync records a call in {switchApps}, switch its camera to Wavesync Camera."
+msgstr "Когда Wavesync записывает звонок в {switchApps}, переключать камеру этого приложения на Wavesync Camera."
 
 #: src/billing/trial-payment-reminder-dialog.tsx
 msgid "When they start their free trial, yours gets one more month. Up to 3 friends."
@@ -6095,8 +6095,8 @@ msgid "Your Pro trial just started"
 msgstr "Ваш пробный период Pro начался"
 
 #: src/settings/general/e2ee-setup.tsx
-msgid "Your recovery key encrypts synced notes before they leave this device. Anarlog cannot read or recover it."
-msgstr "Ключ восстановления шифрует синхронизируемые заметки до отправки с устройства. Anarlog не может прочитать или восстановить его."
+msgid "Your recovery key encrypts synced notes before they leave this device. Wavesync cannot read or recover it."
+msgstr "Ключ восстановления шифрует синхронизируемые заметки до отправки с устройства. Wavesync не может прочитать или восстановить его."
 
 #: src/settings/referrals.tsx
 msgid "Your referrals"

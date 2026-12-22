@@ -104,7 +104,7 @@ impl Harness {
             Profile {
                 database: base.join("app.db"),
             },
-            Startup::shipping(base, "com.hyprnote.staging"),
+            Startup::shipping(base, "app.wavesync.staging"),
         )
         .unwrap();
         let mut state = runtime.state();

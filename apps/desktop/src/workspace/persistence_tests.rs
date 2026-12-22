@@ -319,7 +319,7 @@ fn picker_entities_include_catalog_folders_and_organizations() {
 
 fn opening_runtime(directory: &tempfile::TempDir) -> (RuntimeHandle, std::fs::File) {
     let held =
-        std::fs::File::create(directory.path().join("com.hyprnote.staging.running.lock")).unwrap();
+        std::fs::File::create(directory.path().join("app.wavesync.staging.running.lock")).unwrap();
     held.try_lock().unwrap();
     let (runtime, _ready) = RuntimeHandle::start_with(
         Profile {
@@ -329,7 +329,7 @@ fn opening_runtime(directory: &tempfile::TempDir) -> (RuntimeHandle, std::fs::Fi
             lock_wait: std::time::Duration::from_secs(30),
             ..desktop_runtime::Startup::shipping(
                 directory.path().to_path_buf(),
-                "com.hyprnote.staging",
+                "app.wavesync.staging",
             )
         },
     )
@@ -1359,7 +1359,7 @@ fn a_starter_cancelled_during_reservation_stays_retryable_after_relaunch() {
         }
         continue_tx.send(()).unwrap();
         let messages = starters.receive().await.unwrap();
-        assert_eq!(messages, ["Anarlog quit before this step"]);
+        assert_eq!(messages, ["Wavesync quit before this step"]);
         quitting.join().unwrap().unwrap();
         stop_server.store(true, std::sync::atomic::Ordering::SeqCst);
         TcpStream::connect(server_address).expect("wake the fixture listener");

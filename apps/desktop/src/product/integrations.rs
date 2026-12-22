@@ -6,7 +6,7 @@ use gpui::{App, AsyncApp, Global};
 use serde_json::Value;
 
 pub const SETUP_ERROR: &str = "Could not start the integration setup. Try again.";
-pub const PRO_REQUIRED: &str = "This requires Anarlog Pro";
+pub const PRO_REQUIRED: &str = "This requires Wavesync Pro";
 pub const POLL: Duration = Duration::from_secs(2);
 pub const TIMEOUT: Duration = Duration::from_secs(5 * 60);
 

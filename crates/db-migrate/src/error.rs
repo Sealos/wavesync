@@ -24,14 +24,14 @@ pub enum MigrateError {
     )]
     BreakingNoTransactionStep { step_id: &'static str },
     #[error(
-        "the database was created by a newer version of Anarlog: it requires migration {min_supported_version}, but this build only includes migrations up to {max_known_version}"
+        "the database was created by a newer version of Wavesync: it requires migration {min_supported_version}, but this build only includes migrations up to {max_known_version}"
     )]
     SchemaFromNewerApp {
         min_supported_version: i64,
         max_known_version: i64,
     },
     #[error(
-        "migration {missing_version} cannot be applied because the database was created by a newer version of Anarlog (max applied migration {max_applied_version})"
+        "migration {missing_version} cannot be applied because the database was created by a newer version of Wavesync (max applied migration {max_applied_version})"
     )]
     DatabaseAhead {
         missing_version: i64,

@@ -993,7 +993,7 @@ impl ChatView {
         let speaker_label = if user {
             crate::i18n::t_resolved("You", cx)
         } else {
-            crate::i18n::LocalizedText::english("Anarlog AI")
+            crate::i18n::LocalizedText::english("Wavesync AI")
         };
         let copy_message_label = crate::i18n::t_resolved("Copy message", cx);
         let regenerate_message_label = crate::i18n::t_resolved("Regenerate message", cx);
@@ -1111,12 +1111,12 @@ impl ChatView {
                             .child(
                                 div()
                                     .id("chat-setup-title")
-                                    .a11y_heading("Anarlog AI", 2)
+                                    .a11y_heading("Wavesync AI", 2)
                                     .text_sm()
                                     .line_height(px(20.))
                                     .font(crate::ui::theme::heading_font())
                                     .text_color(colors.foreground)
-                                    .child("Anarlog AI"),
+                                    .child("Wavesync AI"),
                             )
                             .child(
                                 div()
@@ -1135,7 +1135,7 @@ impl ChatView {
                     )
                     .child({
                         let description = crate::i18n::t_resolved(
-                            "Hi, I'm Anarlog AI. Set up a language model and I'll be ready to help.",
+                            "Hi, I'm Wavesync AI. Set up a language model and I'll be ready to help.",
                             cx,
                         );
                         div()

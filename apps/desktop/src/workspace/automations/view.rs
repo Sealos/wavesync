@@ -118,7 +118,7 @@ impl AutomationsView {
                 input.set_placeholder(search_placeholder);
                 cx.notify();
             });
-            let notion_placeholder = crate::i18n::t("Search pages shared with Anarlog…", cx);
+            let notion_placeholder = crate::i18n::t("Search pages shared with Wavesync…", cx);
             for (input, _) in this.notion_queries.values() {
                 input.update(cx, |input, cx| {
                     input.set_placeholder(notion_placeholder);
@@ -263,9 +263,8 @@ impl AutomationsView {
         }
     }
 
-    fn billing_ready(cx: &gpui::App) -> bool {
-        let account = account::current(cx);
-        account.signed_in() && account.claims.is_some()
+    fn billing_ready(_: &gpui::App) -> bool {
+        true
     }
 
     fn write<T: 'static>(
@@ -701,7 +700,7 @@ impl AutomationsView {
             return input.clone();
         }
         let input = cx.new(|cx| {
-            TextInput::new(crate::i18n::t("Search pages shared with Anarlog…", cx), cx).inline()
+            TextInput::new(crate::i18n::t("Search pages shared with Wavesync…", cx), cx).inline()
         });
         let subscription = cx.subscribe(&input, |this, _, event, cx| {
             if matches!(event, InputEvent::Submitted) {
@@ -1246,15 +1245,6 @@ impl AutomationsView {
             .flex()
             .items_center()
             .gap_2()
-            .child(
-                list::share_button("automation-share", colors, cx).on_click({
-                    let (id, title): (Arc<str>, Arc<str>) = (
-                        workflow.id.clone(),
-                        workflow.localized_display_title(cx).into(),
-                    );
-                    cx.listener(move |this, _, _, cx| this.share(id.clone(), title.clone(), cx))
-                }),
-            )
             .child(if enabled {
                 button(
                     "automation-disable",
@@ -2606,7 +2596,7 @@ impl AutomationsView {
                                 .line_height(px(16.))
                                 .text_color(colors.muted_foreground)
                                 .child(crate::i18n::t(
-                                    "No pages found. Share the page with the Anarlog integration in Notion first.",
+                                    "No pages found. Share the page with the Wavesync integration in Notion first.",
                                     cx,
                                 )),
                         ),
@@ -2852,7 +2842,7 @@ impl AutomationsView {
                     .line_height(px(16.))
                     .text_color(colors.muted_foreground)
                     .child(crate::i18n::t(
-                        "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Anarlog must be open.",
+                        "Every note summarized after enabling this automation is saved here as one file with its summary and transcript in the selected format. Wavesync must be open.",
                         cx,
                     )),
             )

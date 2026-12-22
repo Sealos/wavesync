@@ -446,7 +446,7 @@ mod tests {
         let params = ListenParams {
             model: Some("cloud".to_string()),
             languages: vec![anlg_language::ISO639::En.into()],
-            keywords: vec!["Anarlog".to_string(), "a, b".to_string()],
+            keywords: vec!["Wavesync".to_string(), "a, b".to_string()],
             num_speakers: Some(2),
             ..Default::default()
         };
@@ -522,7 +522,7 @@ mod tests {
             .mount(&server)
             .await;
         let params = ListenParams {
-            keywords: vec!["Anarlog".to_string()],
+            keywords: vec!["Wavesync".to_string()],
             ..Default::default()
         };
 

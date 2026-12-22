@@ -23,7 +23,7 @@ pub const USAGE_URL: &str = "https://chatgpt.com/settings/usage";
 pub const REGISTRATION_SLOT: &str = "chatgpt_registration";
 
 const DYNAMIC_CLIENT: &str = "dynamic_agent_client";
-const AGENT_NAME: &str = "Anarlog";
+const AGENT_NAME: &str = "Wavesync";
 const SCOPE: &str = "openid profile email offline_access resource.invoke chatgpt.tokens.use.direct";
 const PLAN_SCOPE: &str = "chatgpt.tokens.use.direct";
 const FALLBACK: &str = "Could not connect your ChatGPT plan.";
@@ -218,7 +218,7 @@ pub async fn complete(
         (None, Some(issued)) if issued != DYNAMIC_CLIENT => issued,
         (None, _) => {
             return Err(failure(
-                "ChatGPT didn't finish registering Anarlog. Try connecting again.",
+                "ChatGPT didn't finish registering Wavesync. Try connecting again.",
             ));
         }
     };
@@ -318,7 +318,7 @@ pub async fn complete(
         )
         .await;
         return Err(failure(format!(
-            "ChatGPT plan use wasn't allowed for Anarlog, so nothing was connected. Connect again and allow Anarlog to use your ChatGPT plan, or add an API key instead. {cleanup}"
+            "ChatGPT plan use wasn't allowed for Wavesync, so nothing was connected. Connect again and allow Wavesync to use your ChatGPT plan, or add an API key instead. {cleanup}"
         )));
     }
     let expires_in = body["expires_in"].as_u64().unwrap_or(3600);
@@ -480,7 +480,7 @@ async fn discard(
     endpoints: &OAuthEndpoints,
 ) -> &'static str {
     let Some(active) = crate::log_err!(active(services).await) else {
-        return "Anarlog couldn't check your current ChatGPT connection, so it didn't sign out of that sign-in.";
+        return "Wavesync couldn't check your current ChatGPT connection, so it didn't sign out of that sign-in.";
     };
     if active
         .as_ref()
@@ -498,7 +498,7 @@ async fn discard(
         client_id: Some(client_id.to_owned()),
     };
     if revoke(&grant, endpoints).await {
-        return "Anarlog signed out of that ChatGPT sign-in.";
+        return "Wavesync signed out of that ChatGPT sign-in.";
     }
     let separate = match (&active, subject) {
         (None, _) => true,
@@ -506,9 +506,9 @@ async fn discard(
         (Some(_), None) => false,
     };
     if separate {
-        "ChatGPT didn't confirm Anarlog was signed out of that sign-in. You can remove Anarlog in that account's ChatGPT Settings."
+        "ChatGPT didn't confirm Wavesync was signed out of that sign-in. You can remove Wavesync in that account's ChatGPT Settings."
     } else {
-        "ChatGPT didn't confirm Anarlog was signed out of that sign-in. Your current ChatGPT connection is unchanged."
+        "ChatGPT didn't confirm Wavesync was signed out of that sign-in. Your current ChatGPT connection is unchanged."
     }
 }
 
@@ -627,10 +627,10 @@ pub fn request_error(status: u16, body: &Value) -> ServiceError {
     let code = body["error"]["code"].as_str().unwrap_or_default();
     let message = match code {
         "subscription_sharing_user_not_eligible" => {
-            "Your ChatGPT plan can't be used in Anarlog for this account or workspace.".to_owned()
+            "Your ChatGPT plan can't be used in Wavesync for this account or workspace.".to_owned()
         }
         "subscription_sharing_usage_limit_exceeded" => format!(
-            "You've reached the ChatGPT plan limit for Anarlog. Check usage in ChatGPT Settings → Usage ({USAGE_URL})."
+            "You've reached the ChatGPT plan limit for Wavesync. Check usage in ChatGPT Settings → Usage ({USAGE_URL})."
         ),
         "subscription_sharing_usage_unavailable" | "subscription_sharing_user_unavailable" => {
             "ChatGPT couldn't check your plan right now. Try again in a few minutes.".to_owned()

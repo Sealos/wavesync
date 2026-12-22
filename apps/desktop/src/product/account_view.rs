@@ -409,7 +409,7 @@ impl ProductPane {
                         this.account_ui.signing_out = false;
                         if action == Action::SignOut {
                             toasts::error(
-                                crate::i18n::t("Anarlog couldn't sign you out. Try again.", cx),
+                                crate::i18n::t("Wavesync couldn't sign you out. Try again.", cx),
                                 cx,
                             );
                         } else if !matches!(error, desktop_runtime::ServiceError::Cancelled) {
@@ -541,7 +541,6 @@ impl ProductPane {
                     "Connected apps",
                     &[
                         ("calendar", "Calendars"),
-                        ("crm", "CRM"),
                         ("imports", "Import notes"),
                         ("automations", "Automations"),
                     ],
@@ -632,7 +631,7 @@ impl ProductPane {
                                     .line_height(px(16.))
                                     .text_color(colors.muted_foreground)
                                     .child(crate::i18n::t(
-                                        "If Anarlog stays closed, paste the link in the sign-in window.",
+                                        "If Wavesync stays closed, paste the link in the sign-in window.",
                                         cx,
                                     )),
                             ),
@@ -654,7 +653,7 @@ impl ProductPane {
                             .flex()
                             .flex_col()
                             .gap_2()
-                            .child(heading(crate::i18n::t_resolved("Sign in to Anarlog", cx)))
+                            .child(heading(crate::i18n::t_resolved("Sign in to Wavesync", cx)))
                             .child(text_sm(colors, true).child(crate::i18n::t(
                                 "Sign in for cloud transcription, AI models, and sharing.",
                                 cx,
@@ -855,7 +854,7 @@ impl ProductPane {
             (colors.primary, colors.primary_foreground)
         };
         let confirm_hover = confirm_bg.opacity(0.9);
-        let title = crate::i18n::t_resolved("Sign out of Anarlog?", cx);
+        let title = crate::i18n::t_resolved("Sign out of Wavesync?", cx);
         let description = crate::i18n::t(
             "You'll need to sign in again to use cloud sync and account features.",
             cx,
@@ -1329,7 +1328,7 @@ impl ProductPane {
                                         .text_base()
                                         .line_height(px(24.))
                                         .font(crate::ui::theme::heading_font())
-                                        .child(format!("Anarlog {label}")),
+                                        .child(format!("Wavesync {label}")),
                                 )
                                 .child(
                                     text_sm(colors, true)

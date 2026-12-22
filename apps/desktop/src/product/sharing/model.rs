@@ -91,7 +91,7 @@ impl AccessEntry {
         contact
             .filter(|name| !name.is_empty())
             .or(self.email.as_deref())
-            .unwrap_or_else(|| crate::i18n::t_static(crate::i18n::active_locale(), "Anarlog user"))
+            .unwrap_or_else(|| crate::i18n::t_static(crate::i18n::active_locale(), "Wavesync user"))
             .to_owned()
     }
 
@@ -100,7 +100,7 @@ impl AccessEntry {
         match (contact.filter(|name| !name.is_empty()), &self.email) {
             (Some(_), Some(email)) => email.to_string(),
             _ => match self.kind {
-                EntryKind::Grant => crate::i18n::t_static(locale, "Anarlog member").into(),
+                EntryKind::Grant => crate::i18n::t_static(locale, "Wavesync member").into(),
                 EntryKind::Invitation => crate::i18n::t_static(locale, "Invitation pending").into(),
                 EntryKind::Request => {
                     let capability = self.capability.label().to_lowercase();
@@ -489,8 +489,8 @@ mod tests {
     #[test]
     fn access_rows_parse_and_describe_like_shipping() {
         let grant = AccessEntry::parse(&json!({"entry_type":"grant","entry_id":"g","user_id":"u","user_email":null,"capability":"commenter"})).unwrap();
-        assert_eq!(grant.label(None), "Anarlog user");
-        assert_eq!(grant.detail(None), "Anarlog member");
+        assert_eq!(grant.label(None), "Wavesync user");
+        assert_eq!(grant.detail(None), "Wavesync member");
         let invitation = AccessEntry::parse(&json!({"entry_type":"invitation","entry_id":"i","user_id":null,"user_email":"maya@northwind.example","capability":"viewer"})).unwrap();
         assert_eq!(invitation.label(Some("Maya Chen")), "Maya Chen");
         assert_eq!(

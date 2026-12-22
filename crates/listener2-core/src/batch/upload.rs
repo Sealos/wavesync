@@ -117,7 +117,7 @@ pub(super) async fn split_batch_upload_with_channels(
         );
         failure(
             crate::BatchFailureKind::Internal,
-            "Anarlog couldn't prepare this recording for transcription.",
+            "Wavesync couldn't prepare this recording for transcription.",
         )
     })?;
 
@@ -134,7 +134,7 @@ pub(super) async fn split_batch_upload_with_channels(
         );
         failure(
             crate::BatchFailureKind::Internal,
-            "Anarlog couldn't prepare this recording for transcription.",
+            "Wavesync couldn't prepare this recording for transcription.",
         )
     })?
     .map_err(|_error| {
@@ -144,7 +144,7 @@ pub(super) async fn split_batch_upload_with_channels(
         );
         failure(
             crate::BatchFailureKind::AudioUnreadable,
-            "Anarlog couldn't split this recording for transcription.",
+            "Wavesync couldn't split this recording for transcription.",
         )
     })?;
 

@@ -31,7 +31,7 @@ fn current_model(model: &str) -> &str {
 }
 
 const APP_REFERER: &str = "https://anarlog.so";
-const APP_TITLE: &str = "Anarlog";
+const APP_TITLE: &str = "Wavesync";
 const APP_CATEGORIES: &str = "writing-assistant,personal-agent";
 
 pub(crate) fn with_attribution_headers(
@@ -389,7 +389,7 @@ mod tests {
         let params = ListenParams {
             model: Some("openai/gpt-transcribe".to_string()),
             languages: vec![anlg_language::ISO639::En.into()],
-            keywords: vec!["Hyprnote".to_string(), "Anarlog".to_string()],
+            keywords: vec!["Hyprnote".to_string(), "Wavesync".to_string()],
             ..Default::default()
         };
 
@@ -409,7 +409,7 @@ mod tests {
         assert!(body.get("response_format").is_none());
         assert_eq!(
             body["provider"]["options"]["openai"]["keywords"],
-            serde_json::json!(["Hyprnote", "Anarlog"])
+            serde_json::json!(["Hyprnote", "Wavesync"])
         );
     }
 
@@ -417,7 +417,7 @@ mod tests {
     async fn whisper_models_get_no_prompt_through_openrouter() {
         let params = ListenParams {
             model: Some("openai/whisper-large-v3-turbo".to_string()),
-            keywords: vec!["Anarlog".to_string()],
+            keywords: vec!["Wavesync".to_string()],
             ..Default::default()
         };
 

@@ -80,7 +80,7 @@ mod tests {
             .mount(&server)
             .await;
         let params = ListenParams {
-            keywords: vec!["Anarlog".to_string(), "CloudSync".to_string()],
+            keywords: vec!["Wavesync".to_string(), "CloudSync".to_string()],
             ..Default::default()
         };
 

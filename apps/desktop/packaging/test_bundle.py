@@ -28,7 +28,7 @@ if "--print-package" not in sys.argv:
 # Mirror platform/package.rs: `APPDIR` and executable path determine resources & executables.
 exe = Path(sys.argv[0]).resolve()
 executables = exe.parent
-product = os.environ.get("TEST_PRODUCT", "Anarlog Staging")
+product = os.environ.get("TEST_PRODUCT", "Wavesync Staging")
 beside = executables.parent / "lib" / product
 if beside.is_dir():
     resources = beside
@@ -84,7 +84,7 @@ def write_fake_appdir_contents(
     binary = usr_bin / exe
     script = (
         FAKE_PRINT_PACKAGE_SCRIPT.replace(
-            'os.environ.get("TEST_PRODUCT", "Anarlog Staging")', repr(product)
+            'os.environ.get("TEST_PRODUCT", "Wavesync Staging")', repr(product)
         )
         .replace('os.environ.get("TEST_CHANNEL", "staging")', repr(channel))
         .replace('os.environ.get("TEST_VERSION", "1.5.0")', repr(version))
@@ -159,11 +159,11 @@ sys.exit(1)
     path.chmod(0o644)
 
 
-def make_config(product="Anarlog Staging", exe="anarlog-staging"):
+def make_config(product="Wavesync Staging", exe="anarlog-staging"):
     return {
         "productName": product,
         "mainBinaryName": exe,
-        "identifier": "com.hyprnote.staging",
+        "identifier": "app.wavesync.staging",
         "bundle": {
             "publisher": "Fastrepl",
             "resources": {"src/staging.icns": "icons/staging.icns"},
@@ -189,9 +189,9 @@ def make_args(bundle_dir: Path, *, target="x86_64-unknown-linux-gnu"):
 class ConfigAndGeneratorTests(unittest.TestCase):
     def test_load_config_merges_gpui_configs_without_tauri_or_cabinsketch(self):
         arm_stable = bundle.load_config("stable", "aarch64-apple-darwin")
-        self.assertEqual(arm_stable["productName"], "Anarlog")
+        self.assertEqual(arm_stable["productName"], "Wavesync")
         self.assertEqual(arm_stable["mainBinaryName"], "anarlog")
-        self.assertEqual(arm_stable["identifier"], "com.hyprnote.stable")
+        self.assertEqual(arm_stable["identifier"], "app.wavesync.stable")
         self.assertEqual(bundle.deep_link_schemes(arm_stable), ["anarlog", "hyprnote"])
         self.assertEqual(
             arm_stable["updater"]["endpoints"],
@@ -235,10 +235,10 @@ class ConfigAndGeneratorTests(unittest.TestCase):
     def test_build_macos_info_plist_sets_version_schemes_and_omits_lsuielement(self):
         config = bundle.load_config("stable", "aarch64-apple-darwin")
         info = bundle.build_macos_info_plist(config, "2.1.0")
-        self.assertEqual(info["CFBundleIdentifier"], "com.hyprnote.stable")
+        self.assertEqual(info["CFBundleIdentifier"], "app.wavesync.stable")
         self.assertEqual(info["CFBundleExecutable"], "anarlog")
-        self.assertEqual(info["CFBundleName"], "Anarlog")
-        self.assertEqual(info["CFBundleDisplayName"], "Anarlog")
+        self.assertEqual(info["CFBundleName"], "Wavesync")
+        self.assertEqual(info["CFBundleDisplayName"], "Wavesync")
         self.assertEqual(info["CFBundleShortVersionString"], "2.1.0")
         self.assertEqual(info["CFBundleVersion"], "2.1.0")
         self.assertEqual(info["LSMinimumSystemVersion"], "15.0")
@@ -289,14 +289,14 @@ class ConfigAndGeneratorTests(unittest.TestCase):
             Path("/icons/icon.ico"),
         )
         for expected in (
-            'Name "Anarlog"',
+            'Name "Wavesync"',
             'OutFile "/out/Anarlog_2.1.0_x64-setup.exe"',
             '${GetOptions} $R0 "/P" $R1',
             '${GetOptions} $R0 "/R" $R1',
             '${GetOptions} $R0 "/UPDATE" $R1',
             '${GetOptions} $R0 "/ARGS" $R1',
             'taskkill /F /IM "anarlog.exe"',
-            '"Anarlog is running. Select OK to close it and continue." /SD IDOK IDOK close_app',
+            '"Wavesync is running. Select OK to close it and continue." /SD IDOK IDOK close_app',
             'WriteRegStr HKCU "Software\\Classes\\anarlog" "URL Protocol" ""',
             'WriteRegStr HKCU "Software\\Classes\\hyprnote" "URL Protocol" ""',
             'WriteUninstaller "$INSTDIR\\uninstall.exe"',
@@ -312,8 +312,8 @@ class ConfigAndGeneratorTests(unittest.TestCase):
                 config, "2.1.0", stage, Path("/out/setup.exe"), None
             )
         install = script.split('Section "Uninstall"')[0]
-        tauri_key = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Anarlog"
-        gpui_key = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\com.hyprnote.stable"
+        tauri_key = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Wavesync"
+        gpui_key = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\app.wavesync.stable"
 
         cleanup = install.index(f'ReadRegStr $R0 HKCU "{tauri_key}" "InstallLocation"')
         self.assertLess(
@@ -364,7 +364,7 @@ class ConfigAndGeneratorTests(unittest.TestCase):
     def test_sign_updater_artifact_uses_custom_signer_and_requires_non_empty_sig(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            artifact = root / "Anarlog.app.tar.gz"
+            artifact = root / "Wavesync.app.tar.gz"
             artifact.write_bytes(b"archive")
             signer = root / "fake-signer.py"
             signer.write_text(
@@ -389,7 +389,7 @@ class ConfigAndGeneratorTests(unittest.TestCase):
             root = Path(tmp)
             sys_lib = root / "syslib"
             sys_lib.mkdir()
-            appdir = root / "Anarlog.AppDir"
+            appdir = root / "Wavesync.AppDir"
             exe = appdir / "usr/bin/anarlog"
             exe.parent.mkdir(parents=True)
             exe.write_bytes(b"elf")
@@ -462,10 +462,10 @@ class VerifyLinuxAppImageTests(unittest.TestCase):
             bundle_dir = Path(tmp) / "bundle"
             appimage_dir = bundle_dir / "appimage"
             appimage_dir.mkdir(parents=True)
-            appimage = appimage_dir / "Anarlog Staging_1.5.0_amd64.AppImage"
+            appimage = appimage_dir / "Wavesync Staging_1.5.0_amd64.AppImage"
             write_self_extracting_appimage(
                 appimage,
-                product="Anarlog Staging",
+                product="Wavesync Staging",
                 exe="anarlog-staging",
                 channel="staging",
                 version="1.5.0",
@@ -521,10 +521,10 @@ class VerifyLinuxAppImageTests(unittest.TestCase):
             bundle_dir = Path(tmp) / "bundle"
             appimage_dir = bundle_dir / "appimage"
             appimage_dir.mkdir(parents=True)
-            appimage = appimage_dir / "Anarlog Staging_1.5.0_amd64.AppImage"
+            appimage = appimage_dir / "Wavesync Staging_1.5.0_amd64.AppImage"
             write_self_extracting_appimage(
                 appimage,
-                product="Anarlog Staging",
+                product="Wavesync Staging",
                 exe="anarlog-staging",
                 channel="staging",
                 version="1.5.0",
@@ -544,7 +544,7 @@ class VerifyLinuxAppImageTests(unittest.TestCase):
             joined = "\n".join(checks.failures)
             self.assertIn("package type", joined)
             self.assertIn("anarlog-cli", joined)
-            self.assertIn("Missing /usr/lib/Anarlog Staging", joined)
+            self.assertIn("Missing /usr/lib/Wavesync Staging", joined)
 
     def test_cross_arch_unsquashfs_fallback_checks_offset_and_bundle_marker(self):
         for marker, expect_ok in [
@@ -557,7 +557,7 @@ class VerifyLinuxAppImageTests(unittest.TestCase):
                     bundle_dir = tmp_path / "bundle"
                     appimage_dir = bundle_dir / "appimage"
                     appimage_dir.mkdir(parents=True)
-                    appimage = appimage_dir / "Anarlog Staging_1.5.0_aarch64.AppImage"
+                    appimage = appimage_dir / "Wavesync Staging_1.5.0_aarch64.AppImage"
 
                     elf = bytearray(128)
                     elf[0:4] = b"\x7fELF"
@@ -572,7 +572,7 @@ class VerifyLinuxAppImageTests(unittest.TestCase):
                     payload_dir = tmp_path / "payload"
                     write_fake_appdir_contents(
                         payload_dir,
-                        product="Anarlog Staging",
+                        product="Wavesync Staging",
                         exe="anarlog-staging",
                         channel="staging",
                         version="1.5.0",
@@ -641,10 +641,10 @@ shutil.copytree({str(payload_dir)!r}, dest)
                     bundle_dir = Path(tmp) / "bundle"
                     appimage_dir = bundle_dir / "appimage"
                     appimage_dir.mkdir(parents=True)
-                    appimage = appimage_dir / "Anarlog Staging_1.5.0_amd64.AppImage"
+                    appimage = appimage_dir / "Wavesync Staging_1.5.0_amd64.AppImage"
                     write_self_extracting_appimage(
                         appimage,
-                        product="Anarlog Staging",
+                        product="Wavesync Staging",
                         exe="anarlog-staging",
                         channel="staging",
                         version="1.5.0",
@@ -680,10 +680,10 @@ shutil.copytree({str(payload_dir)!r}, dest)
             bundle_dir = Path(tmp) / "bundle"
             appimage_dir = bundle_dir / "appimage"
             appimage_dir.mkdir(parents=True)
-            appimage = appimage_dir / "Anarlog Staging_1.5.0_amd64.AppImage"
+            appimage = appimage_dir / "Wavesync Staging_1.5.0_amd64.AppImage"
             write_self_extracting_appimage(
                 appimage,
-                product="Anarlog Staging",
+                product="Wavesync Staging",
                 exe="anarlog-staging",
                 channel="staging",
                 version="1.5.0",
@@ -711,7 +711,7 @@ shutil.copytree({str(payload_dir)!r}, dest)
                 bundle_dir = tmp_path / "bundle"
                 deb_dir = bundle_dir / "deb"
                 deb_dir.mkdir(parents=True)
-                (deb_dir / "Anarlog Staging_1.5.0_amd64.deb").write_bytes(b"deb")
+                (deb_dir / "Wavesync Staging_1.5.0_amd64.deb").write_bytes(b"deb")
 
                 def fake_run(*command):
                     field_name = command[-1]
@@ -722,7 +722,7 @@ shutil.copytree({str(payload_dir)!r}, dest)
                     root = Path(cmd[-1])
                     write_fake_appdir_contents(
                         root,
-                        product="Anarlog Staging",
+                        product="Wavesync Staging",
                         exe="anarlog-staging",
                         channel="staging",
                         version="1.5.0",
@@ -764,7 +764,7 @@ class MacOsMeetingHelperBundlingTests(unittest.TestCase):
         self,
         root: Path,
         *,
-        native_host: str = "so.anarlog.staging.browser_meeting",
+        native_host: str = "app.wavesync.staging.browser_meeting",
         include_capture: bool = True,
         include_extension: bool = True,
         include_camera: bool = True,
@@ -859,7 +859,7 @@ class MacOsMeetingHelperBundlingTests(unittest.TestCase):
         for label, kwargs in [
             ("missing_camera", {"include_camera": False}),
             ("missing_capture", {"include_capture": False}),
-            ("wrong_channel", {"native_host": "so.anarlog.browser_meeting"}),
+            ("wrong_channel", {"native_host": "app.wavesync.browser_meeting"}),
         ]:
             with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
                 helpers_dir = self._stage_helpers(Path(tmp), **kwargs)
@@ -919,7 +919,7 @@ class MacOsMeetingHelperBundlingTests(unittest.TestCase):
                     {
                         "version": 1,
                         "extensionId": self.EXT_ID,
-                        "nativeHost": "so.anarlog.staging.browser_meeting",
+                        "nativeHost": "app.wavesync.staging.browser_meeting",
                     }
                 )
             )
@@ -957,7 +957,7 @@ class MacOsMeetingHelperBundlingTests(unittest.TestCase):
                 make_config(), signed_args, contents, missing
             )
             self.assertTrue(
-                any("Anarlog Camera" in failure for failure in missing.failures),
+                any("Wavesync Camera" in failure for failure in missing.failures),
                 missing.failures,
             )
 
@@ -1059,7 +1059,7 @@ int main(int argc, char **argv) {
             self.assertEqual(
                 (
                     app
-                    / "Contents/Helpers/Anarlog Camera.app/Contents/embedded.provisionprofile"
+                    / "Contents/Helpers/Wavesync Camera.app/Contents/embedded.provisionprofile"
                 ).read_bytes(),
                 b"preserved-profile",
             )
@@ -1105,8 +1105,8 @@ int main(int argc, char **argv) {
 
             signed_paths = [str(call[0]) for call in signed_calls]
             self.assertFalse(
-                any("Anarlog Camera.app" in p for p in signed_paths),
-                f"Must not re-sign Anarlog Camera.app: {signed_paths}",
+                any("Wavesync Camera.app" in p for p in signed_paths),
+                f"Must not re-sign Wavesync Camera.app: {signed_paths}",
             )
             capture_calls = [
                 c for c in signed_calls if c[0].name == bundle.MEETING_CAPTURE_BIN

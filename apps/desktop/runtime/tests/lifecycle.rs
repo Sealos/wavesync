@@ -70,7 +70,7 @@ async fn a_schema_from_a_newer_app_is_rejected_before_bootstrap() {
     assert!(
         error
             .to_string()
-            .contains("created by a newer version of Anarlog"),
+            .contains("created by a newer version of Wavesync"),
         "{error}"
     );
     assert!(blocked.shutdown().await.is_err());
@@ -95,7 +95,7 @@ async fn shipping_data_with_sqlite_sync_state_opens_in_place() {
     }
     let (runtime, ready) = RuntimeHandle::start_with(
         Profile { database },
-        Startup::shipping(dir.path().to_path_buf(), "com.hyprnote.stable"),
+        Startup::shipping(dir.path().to_path_buf(), "app.wavesync.stable"),
     )
     .unwrap();
     ready.receive().await.unwrap();
@@ -124,14 +124,14 @@ async fn shipping_data_waits_for_the_replaced_app_then_applies_its_reset() {
     let database = dir.path().join("app.db");
     std::fs::write(&database, "replaced app's database").unwrap();
     std::fs::write(dir.path().join("app.db.reset-requested"), "").unwrap();
-    let held = std::fs::File::create(dir.path().join("com.hyprnote.staging.running.lock")).unwrap();
+    let held = std::fs::File::create(dir.path().join("app.wavesync.staging.running.lock")).unwrap();
     held.try_lock().unwrap();
 
     let (runtime, ready) = RuntimeHandle::start_with(
         Profile { database },
         Startup {
             lock_wait: Duration::from_secs(30),
-            ..Startup::shipping(dir.path().to_path_buf(), "com.hyprnote.staging")
+            ..Startup::shipping(dir.path().to_path_buf(), "app.wavesync.staging")
         },
     )
     .unwrap();
@@ -170,7 +170,7 @@ async fn quitting_while_waiting_for_the_replaced_app_stops_without_opening() {
         Profile {
             database: dir.path().join("app.db"),
         },
-        Startup::shipping(dir.path().to_path_buf(), "com.hyprnote.stable"),
+        Startup::shipping(dir.path().to_path_buf(), "app.wavesync.stable"),
     )
     .unwrap();
     let mut status = runtime.startup();
@@ -217,7 +217,7 @@ async fn shipping_data_with_an_unfinished_storage_move_stays_closed_and_untouche
             },
             Startup {
                 takeover: Some(takeover.clone()),
-                ..Startup::shipping(base.clone(), "com.hyprnote.staging")
+                ..Startup::shipping(base.clone(), "app.wavesync.staging")
             },
         )
         .unwrap()

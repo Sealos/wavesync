@@ -364,14 +364,14 @@ mod tests {
             transcription_config(&ListenParams {
                 model: Some("standard".to_string()),
                 languages: vec![anlg_language::ISO639::De.into()],
-                keywords: vec!["Anarlog".to_string()],
+                keywords: vec!["Wavesync".to_string()],
                 ..ListenParams::default()
             }),
             serde_json::json!({
                 "language": "de",
                 "model": "standard",
                 "diarization": "speaker",
-                "additional_vocab": [{ "content": "Anarlog" }],
+                "additional_vocab": [{ "content": "Wavesync" }],
             })
         );
     }

@@ -41,5 +41,5 @@ pub fn helper_executable() -> Option<PathBuf> {
         .parent()?
         .parent()?
         .to_path_buf();
-    Some(contents.join("Helpers/Anarlog Camera.app/Contents/MacOS/anarlog-camera"))
+    Some(contents.join("Helpers/Wavesync Camera.app/Contents/MacOS/anarlog-camera"))
 }

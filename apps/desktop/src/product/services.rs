@@ -41,7 +41,7 @@ impl Surface {
             Self::Models => "Local models",
             Self::Calendar => "Calendar",
             Self::Developers => "Integrations",
-            Self::Onboarding => "Welcome to Anarlog",
+            Self::Onboarding => "Welcome to Wavesync",
             Self::Storage => "Storage",
         }
     }
@@ -530,7 +530,7 @@ mod tests {
         };
         assert_eq!(same.separate_database_dir(), None);
 
-        let legacy = std::path::PathBuf::from("/data/com.hyprnote.stable");
+        let legacy = std::path::PathBuf::from("/data/app.wavesync.stable");
         let fallback = StorageLocations {
             data_dir,
             database_dir: legacy.clone(),

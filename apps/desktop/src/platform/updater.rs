@@ -1,5 +1,4 @@
 mod deb;
-mod feed;
 pub mod pending;
 
 use std::{
@@ -22,8 +21,6 @@ use crate::platform::{
 };
 
 pub const NSIS_UPDATE_ARGS: [&str; 4] = ["/P", "/R", "/UPDATE", "/ARGS"];
-const LAUNCH_CHECK_TIMEOUT: Duration = Duration::from_millis(1500);
-const LAUNCH_RETRY_TIMEOUT: Duration = Duration::from_secs(5);
 const WINDOWS_INSTALLER_PREFIX: &str = "anarlog-updater-";
 const STAGE_LOCK_FILE: &str = "stage.lock";
 const STAGING_ROOT_LOCK_FILE: &str = "anarlog-updater-staging.lock";
@@ -56,7 +53,7 @@ impl ExecutableLock {
         let mut lock = Self { path, file: None };
         lock.relock(Held::Shared(open_lock_file(&lock.path)?))?
             .then_some(lock)
-            .ok_or_else(|| failure("Another Anarlog update is holding the executable lock"))
+            .ok_or_else(|| failure("Another Wavesync update is holding the executable lock"))
     }
 
     fn try_upgrade_exclusive(&mut self) -> Result<bool> {
@@ -127,7 +124,7 @@ fn ensure_sole_executable_instance() -> Result<()> {
         Ok(())
     } else {
         Err(failure(
-            "Close other Anarlog profiles before installing this update.",
+            "Close other Wavesync profiles before installing this update.",
         ))
     }
 }
@@ -245,144 +242,17 @@ impl PackageKind {
             )),
         }
     }
-
-    fn bundle(self) -> BundleType {
-        match self {
-            Self::AppImage => BundleType::AppImage,
-            Self::Deb => BundleType::Deb,
-            Self::MacBundle => BundleType::App,
-            Self::WindowsNsis => BundleType::Nsis,
-        }
-    }
 }
 
-fn arch() -> &'static str {
-    match std::env::consts::ARCH {
-        "x86" => "i686",
-        "arm" => "armv7",
-        arch => arch,
-    }
-}
-
-pub fn config(channel_run: bool) -> Result<UpdateConfig> {
-    let none = || ServiceError::Unsupported("This build doesn't update itself.".into());
-    let channel = package::channel().ok_or_else(none)?;
-    let kind = PackageKind::current()?;
-    let feed = feed::feed(
-        channel,
-        channel_run,
-        Os::CURRENT,
-        arch(),
-        kind.bundle(),
-        std::env::var(feed::ENDPOINT_OVERRIDE).ok(),
-    )
-    .ok_or_else(none)?;
-    let endpoints = feed
-        .endpoints
-        .iter()
-        .map(|endpoint| url::Url::parse(endpoint))
-        .collect::<std::result::Result<Vec<_>, _>>()
-        .map_err(|_| failure("Invalid update feed URL"))?;
-    let version = package::VERSION
-        .parse()
-        .map_err(|_| failure("Invalid app version"))?;
-    Ok(UpdateConfig::new(
-        endpoints,
-        version,
-        feed.target,
-        feed.pubkey,
+/// Wavesync is built from this repository. An upstream release must never replace it.
+pub fn config() -> Result<UpdateConfig> {
+    Err(ServiceError::Unsupported(
+        "Wavesync doesn't update itself. Build a new version from the source.".into(),
     ))
 }
 
 pub fn installs_automatically() -> bool {
-    matches!(
-        PackageKind::current(),
-        Ok(PackageKind::MacBundle | PackageKind::AppImage | PackageKind::WindowsNsis)
-    )
-}
-
-pub fn install_pending(dir: &Path, channel_run: bool, managed_settings: &Path) -> Option<Restart> {
-    let (version, path) = pending::find(dir)?;
-    let installs = version != package::VERSION
-        && installs_automatically()
-        && managed_automatic_updates(managed_settings)?;
-    let installed = if installs {
-        match install_pending_file(dir, &version, &path, channel_run) {
-            Ok(Some(restart)) => Some(restart),
-            Ok(None) => return None,
-            Err(error) => {
-                tracing::warn!(%error, %version, "the pending update was not installed");
-                None
-            }
-        }
-    } else {
-        None
-    };
-    pending::clear(dir);
-    installed
-}
-
-fn managed_automatic_updates(path: &Path) -> Option<bool> {
-    let settings = anlg_db_app::read_managed_settings(path).ok()?;
-    Some(settings.get("automatic_updates") != Some(&serde_json::Value::Bool(false)))
-}
-
-fn launch_check_limit(previous_timeouts: u32) -> Duration {
-    if previous_timeouts == 1 {
-        LAUNCH_RETRY_TIMEOUT
-    } else {
-        LAUNCH_CHECK_TIMEOUT
-    }
-}
-
-fn install_pending_file(
-    dir: &Path,
-    version: &str,
-    path: &Path,
-    channel_run: bool,
-) -> Result<Option<Restart>> {
-    let updater = NativeUpdater::new(config(channel_run)?)?;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .map_err(failure)?;
-    let timeouts = pending::launch_timeouts(dir, version);
-    let limit = launch_check_limit(timeouts);
-    let (runtime, offered) = match block_on_within(runtime, limit, updater.check_now()) {
-        Some((runtime, Ok(offered))) => (runtime, offered),
-        Some((_, Err(error))) => {
-            tracing::info!(%error, "the pending update waits for the feed");
-            return Ok(None);
-        }
-        None => {
-            tracing::info!(?limit, "the pending update waits for a slow feed");
-            if timeouts < 2 {
-                pending::record_launch_timeout(dir, version, timeouts + 1);
-            }
-            return Ok(None);
-        }
-    };
-    let Some(release) = offered.filter(|release| release.version.to_string() == version) else {
-        return Err(failure("The feed no longer offers this update"));
-    };
-    let update = updater.verify(release, fs::read(path).map_err(failure)?)?;
-    runtime
-        .block_on(NativeInstaller::current()?.install(update))
-        .map(Some)
-}
-
-fn block_on_within<T>(
-    runtime: tokio::runtime::Runtime,
-    limit: Duration,
-    future: impl Future<Output = T>,
-) -> Option<(tokio::runtime::Runtime, T)> {
-    match runtime.block_on(async { tokio::time::timeout(limit, future).await.ok() }) {
-        Some(value) => Some((runtime, value)),
-        None => {
-            runtime.shutdown_background();
-            None
-        }
-    }
+    false
 }
 
 #[derive(Clone, Debug)]
@@ -717,6 +587,12 @@ fn failure(error: impl std::fmt::Display) -> ServiceError {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn no_environment_or_build_can_turn_updates_on() {
+        assert!(super::config().is_err());
+        assert!(!super::installs_automatically());
+    }
+
     use super::*;
 
     fn alone(test: &str) -> bool {
@@ -739,85 +615,17 @@ mod tests {
     }
 
     #[test]
-    fn a_pending_update_of_the_running_version_is_dropped_and_managed_policy_can_refuse_one() {
-        let root = tempfile::tempdir().unwrap();
-        let dir = root.path().join("pending-update");
-        let policy = root.path().join("managed_settings.json");
-        pending::save(&dir, package::VERSION, b"installed").unwrap();
-        assert_eq!(install_pending(&dir, true, &policy), None);
-        assert_eq!(pending::find(&dir), None, "no feed check for this version");
-
-        assert_eq!(managed_automatic_updates(&policy), Some(true));
-        fs::write(
-            &policy,
-            r#"{"schema_version":1,"settings":{"automatic_updates":false}}"#,
-        )
-        .unwrap();
-        assert_eq!(managed_automatic_updates(&policy), Some(false));
-        fs::write(&policy, "{").unwrap();
-        assert_eq!(managed_automatic_updates(&policy), None);
-    }
-
-    #[test]
-    fn the_launch_feed_check_gives_up_after_its_time_limit_even_while_dns_is_stuck() {
-        let runtime = || {
-            tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .unwrap()
-        };
-        let silent_feed = std::future::pending::<()>();
-        assert!(block_on_within(runtime(), Duration::from_millis(10), silent_feed).is_none());
-
-        let (release, held) = std::sync::mpsc::channel::<()>();
-        let finished = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let done = finished.clone();
-        let stuck_resolver = async move {
-            tokio::task::spawn_blocking(move || {
-                let _ = held.recv_timeout(Duration::from_secs(5));
-                done.store(true, std::sync::atomic::Ordering::SeqCst);
-            })
-            .await
-        };
-        assert!(block_on_within(runtime(), Duration::from_millis(10), stuck_resolver).is_none());
-        assert!(
-            !finished.load(std::sync::atomic::Ordering::SeqCst),
-            "the launch waited for the stuck lookup"
-        );
-        let _ = release.send(());
-
-        assert_eq!(
-            block_on_within(runtime(), LAUNCH_CHECK_TIMEOUT, async { 1 }).map(|(_, value)| value),
-            Some(1)
-        );
-    }
-
-    #[test]
-    fn only_the_launch_after_a_timed_out_check_waits_longer_for_the_same_update() {
-        let limits: Vec<_> = (0..4).map(launch_check_limit).collect();
-        assert_eq!(
-            limits,
-            [
-                LAUNCH_CHECK_TIMEOUT,
-                LAUNCH_RETRY_TIMEOUT,
-                LAUNCH_CHECK_TIMEOUT,
-                LAUNCH_CHECK_TIMEOUT
-            ]
-        );
-    }
-
-    #[test]
     fn a_bundle_update_replaces_the_app_the_executable_runs_from() {
         assert_eq!(
             app_bundle(Path::new(
-                "/Applications/Anarlog.app/Contents/MacOS/anarlog"
+                "/Applications/Wavesync.app/Contents/MacOS/anarlog"
             )),
-            Some(PathBuf::from("/Applications/Anarlog.app"))
+            Some(PathBuf::from("/Applications/Wavesync.app"))
         );
         for exe in [
             "/usr/local/bin/anarlog",
-            "/Applications/Anarlog/Contents/MacOS/anarlog",
-            "/Applications/Anarlog.app/Contents/Resources/anarlog",
+            "/Applications/Wavesync/Contents/MacOS/anarlog",
+            "/Applications/Wavesync.app/Contents/Resources/anarlog",
         ] {
             assert_eq!(app_bundle(Path::new(exe)), None, "{exe}");
         }
@@ -826,10 +634,10 @@ mod tests {
     #[test]
     fn replacement_retains_one_rollback_and_rejects_unsafe_archive_paths() {
         let root = tempfile::tempdir().unwrap();
-        let old = root.path().join("Anarlog.app");
+        let old = root.path().join("Wavesync.app");
         fs::create_dir(&old).unwrap();
         fs::write(old.join("version"), b"1").unwrap();
-        let unrelated = root.path().join("Anarlog.previous-notes");
+        let unrelated = root.path().join("Wavesync.previous-notes");
         fs::write(&unrelated, b"keep").unwrap();
         let mut backup = PathBuf::new();
         for version in [b"2", b"3"] {
@@ -878,14 +686,14 @@ mod tests {
 
     #[test]
     fn admin_replace_args_accept_quotes_spaces_and_backslashes_without_nul() {
-        let installation = Path::new(r#"/Applications/Anarlog "Dev"\App.app"#);
-        let package = Path::new(r"/tmp/stage'dir/Anarlog's Update.app");
+        let installation = Path::new(r#"/Applications/Wavesync "Dev"\App.app"#);
+        let package = Path::new(r"/tmp/stage'dir/Wavesync's Update.app");
         let args = admin_replace_args(package, installation).unwrap();
         assert_eq!(
             args,
             [
-                r#"/Applications/Anarlog "Dev"\App.app"#,
-                r"/tmp/stage'dir/Anarlog's Update.app",
+                r#"/Applications/Wavesync "Dev"\App.app"#,
+                r"/tmp/stage'dir/Wavesync's Update.app",
             ]
         );
         assert!(admin_replace_args(Path::new("/tmp/bad\0.app"), installation).is_err());

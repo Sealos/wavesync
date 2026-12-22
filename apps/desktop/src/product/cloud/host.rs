@@ -128,7 +128,7 @@ impl CloudHost for NativeHost {
         Box::pin(async move {
             let file = crate::platform::os::dialog(|| {
                 crate::platform::os::file_dialog()
-                    .set_title("Save your Anarlog recovery key securely")
+                    .set_title("Save your Wavesync recovery key securely")
                     .set_file_name("anarlog-recovery-key.txt")
                     .add_filter("Text files", &["txt"])
                     .save_file()
@@ -161,7 +161,7 @@ pub fn import_recovery() -> BoxFuture<'static, Result<Zeroizing<String>>> {
     Box::pin(async {
         let file = crate::platform::os::dialog(|| {
             crate::platform::os::file_dialog()
-                .set_title("Import Anarlog recovery key")
+                .set_title("Import Wavesync recovery key")
                 .add_filter("Text files", &["txt"])
                 .pick_file()
         })

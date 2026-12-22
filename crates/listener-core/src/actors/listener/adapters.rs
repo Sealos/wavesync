@@ -215,7 +215,7 @@ pub(super) async fn spawn_rx_task(
         SmallestAI => SmallestAIAdapter,
         WisprFlow => WisprFlowAdapter,
         GoogleGenerativeAi => GoogleGenerativeAiAdapter,
-        Anarlog => AnarlogAdapter,
+        Wavesync => AnarlogAdapter,
     }, batch_only: [
         AmazonBedrock,
         AquaVoice,

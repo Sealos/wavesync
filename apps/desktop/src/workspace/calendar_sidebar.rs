@@ -1777,7 +1777,7 @@ impl CalendarSidebar {
         let colors = theme(window);
         let title = crate::i18n::t_resolved("Apple Calendar access is off", cx);
         let body = crate::i18n::t(
-            "Turn on Anarlog in System Settings → Privacy & Security → Calendars, then return here.",
+            "Turn on Wavesync in System Settings → Privacy & Security → Calendars, then return here.",
             cx,
         );
         let cancel = crate::i18n::t_resolved("Cancel", cx);

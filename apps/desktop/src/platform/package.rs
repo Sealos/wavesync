@@ -15,7 +15,7 @@ pub fn channel() -> Option<Channel> {
     crate::launch::COMPILED_CHANNEL.and_then(Channel::from_name)
 }
 
-const SANDBOX_ID: &str = "com.anarlog.gpui.sandbox";
+const SANDBOX_ID: &str = "app.wavesync.gpui.sandbox";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AppIds {
@@ -39,7 +39,7 @@ impl AppIds {
             None => Self {
                 app_user_model_id: SANDBOX_ID,
                 window_class: SANDBOX_ID,
-                name: "Anarlog GPUI",
+                name: "Wavesync GPUI",
             },
         }
     }

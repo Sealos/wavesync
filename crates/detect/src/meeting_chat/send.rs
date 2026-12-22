@@ -80,7 +80,7 @@ mod tests {
 
     use super::*;
 
-    const NOTICE: &str = "I'm using Anarlog to record and transcribe this meeting.";
+    const NOTICE: &str = "I'm using Wavesync to record and transcribe this meeting.";
 
     type Change = Box<dyn FnMut(&mut String)>;
 
