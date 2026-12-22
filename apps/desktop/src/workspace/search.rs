@@ -15,7 +15,6 @@ const SETTINGS: Page = Page {
     label: "Settings",
     icon: "product/Settings02Icon.svg",
     terms: &[],
-    requires_pro: false,
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -189,7 +188,6 @@ impl Row {
             Self::Note { note, recent } => match &note.route {
                 Route::Session(id) if *recent => format!("recent-{}", id.0),
                 Route::Session(id) => format!("session-{}", id.0),
-                Route::SharedSession(id) => format!("shared_session-{id}"),
                 _ => return None,
             },
             Self::Entity(entity) => format!("{}-{}", entity.kind.key(), entity.id),
@@ -422,7 +420,7 @@ mod tests {
         vec![
             note("a", "Weekly product sync"),
             Note {
-                route: Route::SharedSession("share".into()),
+                route: Route::Session(SessionId("d".into())),
                 title: "Shared roadmap".into(),
                 participants: "".into(),
             },

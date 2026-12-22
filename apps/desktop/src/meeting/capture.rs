@@ -4208,37 +4208,6 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         assert_eq!(row[0]["status"], "processing");
         assert_eq!(row[0]["availability"], "present");
 
-        let query_id = session_id.clone();
-        let share_attachments_processing = runtime
-            .submit(move |services| async move {
-                crate::product::cloud::shared_attachments::load_session_share_attachments(
-                    services.db.pool(),
-                    &query_id,
-                )
-                .await
-                .map_err(failure)
-            })
-            .unwrap()
-            .receive()
-            .await
-            .unwrap();
-        let share_audio_before_complete =
-            crate::product::sharing::share_audio_item(&share_attachments_processing, &[], None)
-                .expect(
-                    "cataloged recording must already qualify for Share audio while processing",
-                );
-        assert_eq!(
-            share_audio_before_complete.id.as_ref(),
-            expected_attachment_id
-        );
-        assert_eq!(
-            share_audio_before_complete.source_type.as_ref(),
-            "session_audio"
-        );
-        assert!(share_audio_before_complete.local_present);
-        assert!(share_audio_before_complete.available);
-        assert!(!share_audio_before_complete.included);
-
         let complete_state = prepare_listening_state(
             &runtime,
             &session,
@@ -4266,9 +4235,9 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         .unwrap();
 
         let query_id = session_id.clone();
-        let (status, share_attachments) = runtime
+        let status: String = runtime
             .submit(move |services| async move {
-                let status: String = sqlx::query_scalar(
+                sqlx::query_scalar(
                     "SELECT json_extract(metadata_json, '$.transcript_status')
                      FROM session_attachments
                      WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
@@ -4276,15 +4245,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
                 .bind(&query_id)
                 .fetch_one(services.db.pool())
                 .await
-                .map_err(failure)?;
-                let attachments =
-                    crate::product::cloud::shared_attachments::load_session_share_attachments(
-                        services.db.pool(),
-                        &query_id,
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok((status, attachments))
+                .map_err(failure)
             })
             .unwrap()
             .receive()
@@ -4292,23 +4253,15 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
             .unwrap();
         assert_eq!(status, "complete");
 
-        let share_audio = crate::product::sharing::share_audio_item(&share_attachments, &[], None)
-            .expect("cataloged live recording must remain in Share audio toggle");
-        assert_eq!(share_audio.id.as_ref(), expected_attachment_id);
-        assert_eq!(share_audio.source_type.as_ref(), "session_audio");
-        assert!(share_audio.local_present);
-        assert!(share_audio.available);
-        assert!(!share_audio.included);
-
         super::super::upload::delete_audio(&runtime, audio_dir, session.clone())
             .await
             .unwrap();
         assert!(!audio_file.exists());
 
         let query_id = session_id.clone();
-        let (deleted_rows, share_attachments_after) = runtime
+        let deleted_rows = runtime
             .submit(move |services| async move {
-                let rows = services
+                services
                     .executor
                     .execute(
                         "SELECT a.deleted_at IS NOT NULL AS tombstoned, l.availability
@@ -4319,15 +4272,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
                         vec![json!(query_id)],
                     )
                     .await
-                    .map_err(failure)?;
-                let attachments =
-                    crate::product::cloud::shared_attachments::load_session_share_attachments(
-                        services.db.pool(),
-                        &query_id,
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok((rows, attachments))
+                    .map_err(failure)
             })
             .unwrap()
             .receive()
@@ -4336,16 +4281,11 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         assert_eq!(deleted_rows.len(), 1);
         assert_eq!(deleted_rows[0]["tombstoned"], 1);
         assert_eq!(deleted_rows[0]["availability"], "absent");
-        assert!(
-            crate::product::sharing::share_audio_item(&share_attachments_after, &[], None)
-                .is_none()
-        );
-
         runtime.shutdown().await.unwrap();
     }
 
     #[tokio::test]
-    async fn live_capture_in_nested_vault_folder_catalogs_audio_for_sharing_and_rejects_escape() {
+    async fn live_capture_in_nested_vault_folder_catalogs_audio_and_rejects_escape() {
         let dir = tempfile::tempdir().unwrap();
         let (runtime, ready) = RuntimeHandle::start(desktop_runtime::Profile {
             database: dir.path().join("nested-audio.sqlite"),
@@ -4442,26 +4382,18 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         .unwrap();
 
         let query_id = session_id.clone();
-        let (filename, size_bytes, status, share_attachments) = runtime
+        let (filename, size_bytes, status, id) = runtime
             .submit(move |services| async move {
-                let (filename, size_bytes, status): (String, i64, String) = sqlx::query_as(
+                sqlx::query_as::<_, (String, i64, String, String)>(
                     "SELECT filename, size_bytes,
-                            json_extract(metadata_json, '$.transcript_status')
+                            json_extract(metadata_json, '$.transcript_status'), id
                      FROM session_attachments
                      WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
                 )
                 .bind(&query_id)
                 .fetch_one(services.db.pool())
                 .await
-                .map_err(failure)?;
-                let attachments =
-                    crate::product::cloud::shared_attachments::load_session_share_attachments(
-                        services.db.pool(),
-                        &query_id,
-                    )
-                    .await
-                    .map_err(failure)?;
-                Ok((filename, size_bytes, status, attachments))
+                .map_err(failure)
             })
             .unwrap()
             .receive()
@@ -4471,14 +4403,7 @@ AudioOnlyLost + AudioBack -> AudioOnly { setup: Provider, lost: None }, repair c
         assert_eq!(size_bytes, audio_bytes.len() as i64);
         assert_eq!(status, "complete");
 
-        let share_audio = crate::product::sharing::share_audio_item(&share_attachments, &[], None)
-            .expect("nested vault recording must appear in Share audio toggle");
-        assert_eq!(
-            share_audio.id.as_ref(),
-            format!("session-audio:{session_id}")
-        );
-        assert!(share_audio.local_present);
-        assert!(share_audio.available);
+        assert_eq!(id, format!("session-audio:{session_id}"));
 
         runtime.shutdown().await.unwrap();
     }

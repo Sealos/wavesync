@@ -9,21 +9,14 @@ use std::{
 
 use anlg_calendar::CalendarProviderType;
 use chrono::{DateTime, NaiveDate, Utc};
-use desktop_runtime::{Result, RuntimeHandle, ServiceError};
+use desktop_runtime::{Result, RuntimeHandle};
 use futures::future::BoxFuture;
 use gpui::{Context, Task};
-use serde_json::Value;
 
 use super::{calendar_sidebar::Provider, mutations::failure};
 use crate::{
     platform::permissions::{Permission, Status},
-    product::{
-        cloud::CloudServices,
-        local::{
-            LocalServices,
-            calendar::{CalendarSyncIssue, ServerConnection, ServerConnections},
-        },
-    },
+    product::local::{LocalServices, calendar::CalendarSyncIssue},
 };
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,32 +26,6 @@ pub struct Connection {
     pub account_identity: Option<Arc<str>>,
     pub reconnect_required: bool,
     pub error: Option<Arc<str>>,
-}
-
-pub fn connections(entries: &[Value]) -> Vec<Connection> {
-    entries
-        .iter()
-        .filter_map(|entry| {
-            let provider = match entry["integration_id"].as_str()? {
-                "google-calendar" => Provider::Google,
-                "outlook" => Provider::Outlook,
-                _ => return None,
-            };
-            Some(Connection {
-                provider,
-                id: entry["connection_id"].as_str()?.into(),
-                account_identity: entry["account_identity"]
-                    .as_str()
-                    .filter(|identity| !identity.is_empty())
-                    .map(Into::into),
-                reconnect_required: entry["status"] == "reconnect_required",
-                error: entry["last_error_description"]
-                    .as_str()
-                    .filter(|error| !error.is_empty())
-                    .map(Into::into),
-            })
-        })
-        .collect()
 }
 
 pub fn connection_key(connections: &[Connection]) -> Vec<Arc<str>> {
@@ -75,16 +42,6 @@ pub enum Flow {
     Connect,
     Reconnect,
     Disconnect,
-}
-
-impl Flow {
-    fn action(self) -> &'static str {
-        match self {
-            Self::Connect => "connect",
-            Self::Reconnect => "reconnect",
-            Self::Disconnect => "disconnect",
-        }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,20 +73,14 @@ pub trait CalendarAccounts: Send + Sync {
 pub struct HostCalendarAccounts {
     runtime: RuntimeHandle,
     local: Arc<LocalServices>,
-    cloud: Option<CloudServices>,
     apple_disconnected: Arc<AtomicBool>,
 }
 
 impl HostCalendarAccounts {
-    pub fn new(
-        runtime: RuntimeHandle,
-        local: Arc<LocalServices>,
-        cloud: Option<CloudServices>,
-    ) -> Self {
+    pub fn new(runtime: RuntimeHandle, local: Arc<LocalServices>) -> Self {
         Self {
             runtime,
             local,
-            cloud,
             apple_disconnected: Arc::default(),
         }
     }
@@ -152,58 +103,14 @@ fn system_apple_access() -> AppleAccess {
 
 impl CalendarAccounts for HostCalendarAccounts {
     fn connections(&self) -> BoxFuture<'static, Result<Vec<Connection>>> {
-        let cloud = self.cloud.clone();
-        let runtime = self.runtime.clone();
-        let calendar = self.local.calendar.clone();
-        Box::pin(async move {
-            let cloud = cloud.ok_or_else(|| failure("Cloud sign-in is not configured"))?;
-            let (account_id, entries) = cloud.integration_connections_with_account().await?;
-            let parsed = connections(&entries);
-            let snapshot = ServerConnections {
-                account_id: Some(account_id.to_string()),
-                connections: parsed
-                    .iter()
-                    .filter_map(|conn| {
-                        let provider = match conn.provider {
-                            Provider::Google => CalendarProviderType::Google,
-                            Provider::Outlook => CalendarProviderType::Outlook,
-                            Provider::Apple => return None,
-                        };
-                        Some(ServerConnection {
-                            provider,
-                            connection_id: conn.id.to_string(),
-                            account_identity: conn.account_identity.as_deref().map(str::to_owned),
-                        })
-                    })
-                    .collect(),
-            };
-            let _ = calendar.record_connection_owners(&runtime, &snapshot).await;
-            Ok(parsed)
-        })
+        Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn open(
-        &self,
-        provider: Provider,
-        flow: Flow,
-        connection: Option<Arc<str>>,
-    ) -> BoxFuture<'static, Result<()>> {
-        let cloud = self.cloud.clone();
-        Box::pin(async move {
-            let integration = match provider {
-                Provider::Google => "google-calendar",
-                Provider::Outlook => "outlook",
-                Provider::Apple => return Err(ServiceError::Conflict),
-            };
-            cloud
-                .ok_or_else(|| failure("Cloud sign-in is not configured"))?
-                .open_integration(
-                    integration.into(),
-                    flow.action(),
-                    connection.map(|id| id.to_string()),
-                    Some("calendar"),
-                )
-                .await
+    fn open(&self, _: Provider, _: Flow, _: Option<Arc<str>>) -> BoxFuture<'static, Result<()>> {
+        Box::pin(async {
+            Err(failure(
+                "Wavesync has no cloud account, so only Apple Calendar can be connected.",
+            ))
         })
     }
 
@@ -268,35 +175,18 @@ impl CalendarAccounts for HostCalendarAccounts {
     ) -> BoxFuture<'static, Result<()>> {
         let calendar = self.local.calendar.clone();
         let runtime = self.runtime.clone();
-        let cloud = self.cloud.is_some();
         let apple = !self.apple_disconnected.load(Ordering::Acquire)
             && system_apple_access() == AppleAccess::Authorized;
-        let job =
-            self.runtime.service(move |services| async move {
-                let cancel = services.shutdown_requested;
-                let mut accounts = Vec::new();
-                if apple {
-                    accounts.push((CalendarProviderType::Apple, "apple".to_owned(), None));
-                }
-                if cloud && let Ok(snapshot) = calendar.server_connections(cancel.clone()).await {
-                    let (ready, deferred) = calendar
-                        .retire_missing_and_filter_connections(&runtime, &snapshot)
-                        .await?;
-                    for (provider, error) in deferred {
-                        tracing::warn!(
-                            ?provider,
-                            %error,
-                            "deferring calendar discovery until connection retirement succeeds"
-                        );
-                    }
-                    accounts.extend(ready.into_iter().map(|entry| {
-                        (entry.provider, entry.connection_id, entry.account_identity)
-                    }));
-                }
-                calendar
-                    .sync_accounts_with_identities(&runtime, accounts, range, cancel)
-                    .await
-            });
+        let job = self.runtime.service(move |services| async move {
+            let cancel = services.shutdown_requested;
+            let mut accounts = Vec::new();
+            if apple {
+                accounts.push((CalendarProviderType::Apple, "apple".to_owned(), None));
+            }
+            calendar
+                .sync_accounts_with_identities(&runtime, accounts, range, cancel)
+                .await
+        });
         Box::pin(async move { job?.receive().await })
     }
 
@@ -518,42 +408,8 @@ impl CalendarSync {
 #[cfg(test)]
 mod tests {
     use gpui::AppContext;
-    use serde_json::json;
 
     use super::*;
-
-    #[test]
-    fn calendar_accounts_keep_only_calendar_integrations_and_their_status() {
-        let parsed = connections(&[
-            json!({"integration_id":"google-calendar","connection_id":"g1","account_identity":"me@example.com","status":"reconnect_required","last_error_description":"Token expired"}),
-            json!({"integration_id":"outlook","connection_id":"o1","status":"ok","last_error_description":""}),
-            json!({"integration_id":"slack","connection_id":"s1"}),
-            json!({"integration_id":"google-calendar"}),
-        ]);
-        assert_eq!(
-            parsed,
-            [
-                Connection {
-                    provider: Provider::Google,
-                    id: "g1".into(),
-                    account_identity: Some("me@example.com".into()),
-                    reconnect_required: true,
-                    error: Some("Token expired".into()),
-                },
-                Connection {
-                    provider: Provider::Outlook,
-                    id: "o1".into(),
-                    account_identity: None,
-                    reconnect_required: false,
-                    error: None,
-                },
-            ]
-        );
-        assert_eq!(
-            connection_key(&parsed),
-            connection_key(&[parsed[1].clone(), parsed[0].clone()])
-        );
-    }
 
     type Range = Option<(DateTime<Utc>, DateTime<Utc>)>;
 

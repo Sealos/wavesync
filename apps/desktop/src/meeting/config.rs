@@ -31,8 +31,6 @@ impl ProviderKind {
     }
 }
 
-pub(crate) const SIGN_IN_FOR_AI: &str = "Sign in to use Wavesync AI";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Setup {
     Provider,
@@ -82,12 +80,6 @@ impl From<Setup> for ServiceError {
     }
 }
 
-pub struct CloudAccess {
-    pub access_token: String,
-    pub user_id: String,
-    pub is_paid: bool,
-}
-
 pub struct LocalRequest {
     pub model: String,
     pub file: Option<PathBuf>,
@@ -105,7 +97,6 @@ pub struct OnDeviceStatus {
 
 pub type OnDeviceResolver = Arc<dyn Fn() -> BoxFuture<'static, OnDeviceStatus> + Send + Sync>;
 
-pub type CloudResolver = Arc<dyn Fn() -> BoxFuture<'static, Result<CloudAccess>> + Send + Sync>;
 pub type LocalResolver =
     Arc<dyn Fn(LocalRequest) -> BoxFuture<'static, Result<String>> + Send + Sync>;
 pub type SecretResolver =
@@ -114,8 +105,6 @@ pub type SecretResolver =
 #[derive(Clone)]
 pub struct ProviderServices {
     pub runtime: RuntimeHandle,
-    pub api_url: String,
-    pub cloud: CloudResolver,
     pub local: LocalResolver,
     pub on_device: OnDeviceResolver,
     pub secret: SecretResolver,
@@ -130,7 +119,6 @@ pub struct Connection {
     pub model: String,
     pub base_url: String,
     pub api_key: String,
-    pub self_human_id: Option<String>,
 }
 
 pub struct Preferences {
@@ -248,10 +236,7 @@ impl ProviderServices {
         batch: bool,
     ) -> Result<Connection> {
         let provider = preferences.text(&format!("current_{}_provider", kind.key()));
-        let mut model = preferences.text(&format!("current_{}_model", kind.key()));
-        if matches!(kind, ProviderKind::Stt) {
-            model = crate::product::provider_catalog::stt_model(&provider, &model).into();
-        }
+        let model = preferences.text(&format!("current_{}_model", kind.key()));
         if provider.is_empty() || model.is_empty() {
             return Err(provider_needed(kind));
         }
@@ -275,7 +260,6 @@ impl ProviderServices {
             model,
             base_url: String::new(),
             api_key: String::new(),
-            self_human_id: None,
         };
         let local = stt && is_local(&connection.provider, &connection.model)
             || !stt && connection.provider == "local";
@@ -314,15 +298,10 @@ impl ProviderServices {
             return Ok(connection);
         }
         if connection.provider == "anarlog" || connection.provider == "hyprnote" {
-            let access = (self.cloud)().await.map_err(|_| provider_needed(kind))?;
-            if access.access_token.is_empty() || !access.is_paid {
-                return Err(provider_needed(kind));
-            }
-            connection.base_url = format!("{}/{}", self.api_url.trim_end_matches('/'), kind.key());
-            connection.api_key = access.access_token;
-            connection.self_human_id = Some(access.user_id);
-            connection.provider = "anarlog".into();
-        } else if connection.provider == super::openrouter::PROVIDER {
+            // Settings written by an older build can still name the hosted service, which is gone.
+            return Err(provider_needed(kind));
+        }
+        if connection.provider == super::openrouter::PROVIDER {
             let llm_row = preferences.provider(ProviderKind::Llm, &connection.provider);
             let stt_row = preferences.provider(ProviderKind::Stt, &connection.provider);
             connection.base_url = super::openrouter::base(kind, llm_row, stt_row);
@@ -442,8 +421,7 @@ impl ProviderServices {
             .submit(|services| async move { super::speaker::load_self_identity(&services).await })?
             .receive()
             .await?
-            .human_id
-            .or(connection.self_human_id);
+            .human_id;
         keywords.extend(preferences.strings("personalization_dictionary_terms")?);
         normalize_keywords(&mut keywords);
         let languages = transcription_languages(
@@ -745,7 +723,6 @@ pub(crate) fn batch_provider(provider: &str, model: &str) -> Result<BatchProvide
     }
     match provider {
         "custom" | "cloudflare_workers_ai" => Ok(BatchProvider::Deepgram),
-        "hyprnote" => Ok(BatchProvider::Wavesync),
         provider => provider.parse().map_err(failure),
     }
 }

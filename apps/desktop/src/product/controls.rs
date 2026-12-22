@@ -210,17 +210,6 @@ pub fn lock_banner(text: impl Into<SharedString>, colors: &Theme) -> Stateful<Di
         .child(div().flex_1().min_w_0().child(text))
 }
 
-pub fn nested(colors: &Theme) -> Div {
-    div()
-        .ml_3()
-        .pl_4()
-        .border_l_2()
-        .border_color(colors.muted)
-        .flex()
-        .flex_col()
-        .gap_4()
-}
-
 const DISCLOSURE_ICON_SIZE: f32 = 14.;
 const DISCLOSURE_GAP: f32 = 6.;
 
@@ -506,17 +495,6 @@ struct DropdownState {
     trigger: Pixels,
     focus: FocusHandle,
     restore: Option<Option<FocusHandle>>,
-}
-
-pub fn dropdown<T: 'static>(
-    id: impl Into<ElementId>,
-    menu: Option<impl IntoElement>,
-    align_end: bool,
-    close: impl Fn(&mut T) + 'static,
-    window: &mut Window,
-    cx: &mut Context<T>,
-) -> AnyElement {
-    dropdown_focusing(id, menu, align_end, None, close, window, cx)
 }
 
 pub fn dropdown_focusing<T: 'static>(

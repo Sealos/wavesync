@@ -5,13 +5,9 @@ use desktop_gpui::{
         MeetingServices, ai,
         ai_view::AiViewServices,
         automation::apps::MicApp,
-        config, context,
+        context,
         schedule::apps::{self, Reply},
         tools,
-    },
-    product::{
-        account::{self, Account, Claims, User},
-        processing::{self, ProcessingRegion},
     },
     workspace::navigation::Route,
 };
@@ -22,99 +18,15 @@ use serde_json::{Value, json};
 
 use crate::Harness;
 
-const ACCOUNT: &str = "6f0c2a8e-3b1d-4e57-9a64-0d2b7c5e1f93";
 const SPOKEN: &str = "Globex offered net sixty payment terms for the annual contract. Support moves to a shared Slack channel next month, and Maya sends the signed order form by Friday so legal can approve the reseller terms.";
 const SUMMARY: &str = "## Vendor terms\n\n- Globex offered net-60 payment terms for the annual contract.\n- Support moves to a shared Slack channel next month.\n\n## Next steps\n\n- Maya sends the signed order form by Friday.";
 
 #[test]
-fn eu_trial_asks_before_processing_then_a_recorded_note_reaches_summary_and_markdown_export() {
+fn a_recorded_note_reaches_summary_and_markdown_export() {
     let stt = FakeStt::start();
     let exports = tempfile::tempdir().unwrap();
     let app = Harness::start();
     use_model(&app, FakeModel::ready());
-
-    futures::executor::block_on(processing::pin_sign_in(&app.runtime, ACCOUNT, Some("DE")))
-        .unwrap();
-    let now = account::now();
-    app.app.update(|cx| {
-        account::set(
-            Account {
-                user: Some(User {
-                    id: ACCOUNT.into(),
-                    email: Some("lena@example.eu".into()),
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    subscription_status: Some("trialing".into()),
-                    trial_end: Some(now + 14 * 86_400),
-                    has_payment_method: Some(true),
-                    ..Claims::default()
-                }),
-                workspaces: Some(vec![].into()),
-                trial_eligible: false,
-                devices: None,
-            },
-            cx,
-        )
-    });
-    let got_it = app.until("the trial-started dialog", |tree| {
-        let dialog = tree.try_find(Role::Dialog, "Your Pro trial just started")?;
-        Some(dialog.find(Role::Button, "Got it").id)
-    });
-    app.press(got_it);
-
-    let own_provider = app.until("the processing choice", |tree| {
-        let dialog = tree.try_find(Role::Dialog, "Where should your meetings be processed?")?;
-        assert!(
-            dialog
-                .raw()
-                .description()
-                .is_some_and(|text| text.contains("United States")),
-            "{}",
-            dialog.outline()
-        );
-        let mut focused = Some(tree.focused());
-        while focused.is_some_and(|node| node.id != dialog.id) {
-            focused = focused.and_then(|node| node.parent());
-        }
-        assert!(
-            focused.is_some(),
-            "focus left the dialog:\n{}",
-            tree.outline()
-        );
-        let choices = dialog.items(Role::Button);
-        let names: Vec<_> = choices.iter().map(|choice| choice.label()).collect();
-        assert_eq!(names, ["Wavesync Cloud (US)", "Use my own provider"]);
-        assert!(
-            choices
-                .iter()
-                .all(|choice| choice.clickable() && choice.raw().description().is_some()),
-            "{}",
-            dialog.outline()
-        );
-        Some(choices[1].id)
-    });
-    app.press(own_provider);
-
-    let stored =
-        futures::executor::block_on(processing::pin(&app.runtime, ACCOUNT, ProcessingRegion::Us))
-            .unwrap();
-    assert_eq!(stored, Some(ProcessingRegion::OwnProvider));
-    let preferences = futures::executor::block_on(config::preferences(&app.runtime)).unwrap();
-    assert_eq!(preferences.text("current_stt_provider"), "");
-    assert_eq!(preferences.text("current_llm_provider"), "ollama");
-    let tree = app.tree();
-    assert!(
-        tree.try_find(Role::Dialog, "Where should your meetings be processed?")
-            .is_none()
-    );
-    tree.find(Role::Heading, "Voice");
-    assert_eq!(
-        tree.find(Role::Navigation, "Settings")
-            .find(Role::Button, "Voice")
-            .selected(),
-        Some(true)
-    );
 
     use_local_providers(&app, &stt, &exports);
 
@@ -123,7 +35,6 @@ fn eu_trial_asks_before_processing_then_a_recorded_note_reaches_summary_and_mark
             Arc::new(InCall(None)),
         ))
     });
-    app.press(tree.find(Role::Button, "Go home").id);
     app.press(app.tree().find(Role::Button, "New").id);
     until_transcribed(&app);
 
@@ -266,7 +177,7 @@ fn use_model(app: &Harness, model: Arc<FakeModel>) {
                         let model = model.clone();
                         Box::pin(async move { Ok(model as Arc<dyn ai::ProviderAdapter>) })
                     }),
-                    tools::executor(app.runtime.clone(), approvals.clone(), None),
+                    tools::executor(app.runtime.clone(), approvals.clone()),
                     Arc::new(|_| false),
                 )
                 .unwrap(),

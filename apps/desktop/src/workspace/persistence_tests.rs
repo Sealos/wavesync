@@ -141,40 +141,17 @@ fn pins_use_cas_and_malformed_storage_cannot_become_empty_success() {
 }
 
 #[test]
-fn picker_scopes_shared_cache_to_viewer_and_deduplicates_managed_local_notes() {
+fn picker_lists_live_notes_newest_first_and_ignores_the_unused_shared_note_cache() {
     block_on(async {
         let (_directory, runtime) = start().await;
-        execute(&runtime,"INSERT INTO sessions(id,title,created_at) VALUES ('local','Local','2024-01-01'),('older','Older','2023-01-01T00:00:00Z')",vec![]).await;
-        for (share, viewer, session, managed) in [
-            ("duplicate", "viewer", "local", 1),
-            ("shared", "viewer", "remote", 0),
-            ("other-account", "other", "remote2", 0),
-        ] {
-            execute(&runtime,"INSERT INTO shared_session_cache(share_id,viewer_user_id,workspace_id,session_id,content_revision,access_version,published_at,title,manage_access) VALUES (?,?,'workspace',?,1,1,'2025-01-01',?,?)",
-                vec![json!(share),json!(viewer),json!(session),json!(share),json!(managed)]).await;
-        }
-        let ids = |rows: Vec<Value>| {
+        execute(&runtime,"INSERT INTO sessions(id,title,created_at,deleted_at) VALUES ('local','Local','2024-01-01',NULL),('older','Older','2023-01-01T00:00:00Z',NULL),('gone','Gone','2024-06-01','deleted')",vec![]).await;
+        execute(&runtime,"INSERT INTO shared_session_cache(share_id,viewer_user_id,workspace_id,session_id,content_revision,access_version,published_at,title,manage_access) VALUES ('shared','viewer','workspace','remote',1,1,'2025-01-01','Shared',0)",vec![]).await;
+        let rows = execute(&runtime, NOTES_QUERY, vec![]).await;
+        assert_eq!(
             rows.iter()
-                .map(|row| row["id"].as_str().unwrap().to_owned())
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            ids(execute(&runtime, NOTES_QUERY, vec![json!("viewer")]).await),
-            ["shared", "local", "older"]
-        );
-        assert_eq!(
-            ids(execute(&runtime, NOTES_QUERY, vec![Value::Null]).await),
+                .map(|row| row["id"].as_str().unwrap())
+                .collect::<Vec<_>>(),
             ["local", "older"]
-        );
-        execute(
-            &runtime,
-            "UPDATE sessions SET deleted_at='deleted' WHERE id='local'",
-            vec![],
-        )
-        .await;
-        assert_eq!(
-            ids(execute(&runtime, NOTES_QUERY, vec![json!("viewer")]).await),
-            ["duplicate", "shared", "older"]
         );
         runtime.shutdown().await.unwrap();
     });
@@ -191,7 +168,7 @@ fn picker_finds_notes_by_their_participants_names_and_emails() {
             ('p2','guest','','Mina Castell','mina.castell@example.net','auto',NULL),
             ('p3','left','omar','','','excluded',NULL),
             ('p4','left','','Sam Ortiz','','','deleted')", vec![]).await;
-        let notes = execute(&runtime, NOTES_QUERY, vec![Value::Null])
+        let notes = execute(&runtime, NOTES_QUERY, vec![])
             .await
             .iter()
             .map(picker::note)
@@ -456,7 +433,7 @@ fn note_picker_finds_each_note_body_through_its_session() {
         let plan = execute(
             &runtime,
             &format!("EXPLAIN QUERY PLAN {NOTES_QUERY}"),
-            vec![json!("viewer")],
+            vec![],
         )
         .await;
         assert!(!plan.is_empty());

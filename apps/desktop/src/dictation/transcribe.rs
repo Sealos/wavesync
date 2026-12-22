@@ -59,7 +59,6 @@ pub fn choose(selected: Selected, fallback: Option<Target>) -> Result<Target> {
                 "{} is not available for batch transcription. Using {} instead.",
                 selected.label,
                 match fallback.provider {
-                    BatchProvider::Wavesync => "cloud transcription",
                     BatchProvider::Soniqo => "Soniqo batch transcription",
                     _ => "on-device transcription",
                 }
@@ -201,35 +200,13 @@ pub(crate) async fn target(services: &ProviderServices, request: &Request) -> Re
     } else if setup == Some(Setup::Provider) || provider == "zoom_scribe" {
         on_device(services, preferences).await
     } else {
-        let cloud = (services.cloud)()
-            .await
-            .ok()
-            .filter(|access| access.is_paid && !access.access_token.is_empty());
-        match cloud {
-            Some(access) => Some(Target {
-                provider: BatchProvider::Wavesync,
-                model: "cloud".into(),
-                base_url: format!("{}/stt", services.api_url.trim_end_matches('/')),
-                api_key: access.access_token,
-                replaced: None,
-            }),
-            // A downloaded Soniqo model the user picked still runs for languages it doesn't list.
-            None => on_device(services, preferences).await.or_else(|| {
-                target
-                    .clone()
-                    .filter(|target| matches!(target.provider, BatchProvider::Soniqo))
-            }),
-        }
+        // A downloaded Soniqo model the user picked still runs for languages it doesn't list.
+        on_device(services, preferences).await.or_else(|| {
+            target
+                .clone()
+                .filter(|target| matches!(target.provider, BatchProvider::Soniqo))
+        })
     };
-    if setup == Some(Setup::Model)
-        && is_local(&provider, &model)
-        && languages_supported
-        && fallback
-            .as_ref()
-            .is_some_and(|fallback| matches!(fallback.provider, BatchProvider::Wavesync))
-    {
-        return Err(Setup::Model.into());
-    }
     choose(
         Selected {
             target,
@@ -362,25 +339,28 @@ mod tests {
     #[test]
     fn the_selected_provider_is_used_only_when_it_supports_the_languages() {
         let deepgram = target(BatchProvider::Deepgram, "nova-3");
-        let cloud = target(BatchProvider::Wavesync, "cloud");
+        let local = target(BatchProvider::Soniqo, "soniqo-parakeet-batch");
         let model = |target: Result<Target>| target.unwrap().model;
         assert_eq!(
             model(choose(
                 selected(Some(deepgram.clone()), true),
-                Some(cloud.clone())
+                Some(local.clone())
             )),
             "nova-3"
         );
         let replaced =
-            choose(selected(Some(deepgram.clone()), false), Some(cloud.clone())).unwrap();
-        assert_eq!(replaced.model, "cloud");
+            choose(selected(Some(deepgram.clone()), false), Some(local.clone())).unwrap();
+        assert_eq!(replaced.model, "soniqo-parakeet-batch");
         assert_eq!(
             replaced.replaced.as_deref(),
             Some(
-                "nova-3 is not available for batch transcription. Using cloud transcription instead."
+                "nova-3 is not available for batch transcription. Using Soniqo batch transcription instead."
             )
         );
-        assert_eq!(model(choose(selected(None, false), Some(cloud))), "cloud");
+        assert_eq!(
+            model(choose(selected(None, false), Some(local))),
+            "soniqo-parakeet-batch"
+        );
         let error = choose(selected(Some(deepgram), false), None).unwrap_err();
         assert!(error.to_string().contains(
             "nova-3 is not available for batch transcription with the selected languages"

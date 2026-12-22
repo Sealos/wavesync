@@ -2427,8 +2427,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -2754,8 +2752,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -3065,8 +3061,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -3320,8 +3314,6 @@ mod tests {
         };
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: super::super::config::store_secrets(make_store()),
@@ -3431,8 +3423,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -3644,8 +3634,6 @@ mod tests {
         let fail_secret_writes = Arc::new(AtomicBool::new(false));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -3907,8 +3895,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -4034,8 +4020,6 @@ mod tests {
         let fail_secret_writes = Arc::new(AtomicBool::new(true));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -4323,8 +4307,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -4421,8 +4403,6 @@ mod tests {
     ) -> ProviderServices {
         ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -4632,8 +4612,6 @@ mod tests {
             Arc::new(Mutex::new(HashMap::new()));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {

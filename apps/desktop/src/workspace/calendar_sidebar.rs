@@ -761,10 +761,7 @@ impl CalendarSidebar {
                 if let Err(error) = result
                     && !matches!(error, desktop_runtime::ServiceError::Cancelled)
                 {
-                    if crate::product::integrations::is_pro_required(&error) {
-                        crate::product::account::notify_plan_required(cx);
-                    }
-                    this.message = crate::product::integrations::setup_error_message(&error, cx);
+                    this.message = error.to_string();
                 }
                 cx.notify();
             });

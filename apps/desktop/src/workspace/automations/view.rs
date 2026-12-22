@@ -14,7 +14,6 @@ use super::{
 };
 use crate::ui::a11y::Accessible;
 use crate::{
-    product::{cloud::resources::ResourceKind, sharing::shared_library::SharedLibrary},
     ui::{
         components::floating,
         input::{InputEvent, TextInput},
@@ -64,7 +63,6 @@ pub struct AutomationsView {
     show_preview: bool,
     pending: bool,
     filenames: HashMap<Arc<str>, (Entity<TextInput>, Subscription)>,
-    shared_library: Entity<SharedLibrary>,
     cancel: CancellationToken,
     focus: FocusHandle,
     _subscriptions: Vec<Subscription>,
@@ -88,14 +86,6 @@ impl AutomationsView {
             });
             cx.notify();
         });
-        let shared_library = cx.new(|cx| {
-            SharedLibrary::new(
-                runtime.clone(),
-                ResourceKind::Automation,
-                search.clone(),
-                cx,
-            )
-        });
         Self {
             runtime,
             settings: Arc::default(),
@@ -107,7 +97,6 @@ impl AutomationsView {
             show_preview: false,
             pending: false,
             filenames: HashMap::new(),
-            shared_library,
             cancel: CancellationToken::new(),
             focus: cx.focus_handle(),
             _subscriptions: vec![subscription, locale_subscription],
@@ -626,7 +615,6 @@ impl AutomationsView {
                                     }),
                                 ))
                             })
-                            .child(self.shared_library.clone())
                         }
                     })),
             )

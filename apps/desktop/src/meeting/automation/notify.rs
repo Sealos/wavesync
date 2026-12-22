@@ -192,46 +192,6 @@ pub fn summary_ready_for_locale(
         .build()
 }
 
-pub fn cloudsync_complete(user: &str) -> Notification {
-    cloudsync_complete_for_locale(user, crate::i18n::active_locale())
-}
-
-pub fn cloudsync_complete_for_locale(user: &str, locale: &str) -> Notification {
-    Notification::builder()
-        .key(format!("cloudsync-initial-sync-complete-{user}"))
-        .title(crate::i18n::t_static(locale, "Cloud sync complete"))
-        .message("Your Wavesync data is ready on this device.")
-        .action_label(crate::i18n::t_static(locale, "Open Wavesync"))
-        .build()
-}
-
-pub const TEAM_INVITATION: &str = "team-invitation:";
-
-pub fn team_invitation(id: &str, workspace: &str, invited_by: Option<&str>) -> Notification {
-    team_invitation_for_locale(id, workspace, invited_by, crate::i18n::active_locale())
-}
-
-pub fn team_invitation_for_locale(
-    id: &str,
-    workspace: &str,
-    invited_by: Option<&str>,
-    locale: &str,
-) -> Notification {
-    Notification::builder()
-        .key(format!("{TEAM_INVITATION}{id}"))
-        .title(crate::i18n::tf_for(
-            locale,
-            "You've been invited to join {0}",
-            &[("0", workspace)],
-        ))
-        .message(invited_by.map_or_else(String::new, |email| {
-            crate::i18n::tf_for(locale, "Invited by {0}", &[("0", email)])
-        }))
-        .timeout(BRIEF)
-        .action_label(crate::i18n::t_static(locale, "View"))
-        .build()
-}
-
 #[derive(Clone, Debug, Default)]
 pub struct ReminderEvent {
     pub id: String,
@@ -313,7 +273,6 @@ impl Reminders {
 pub enum Step {
     Nothing,
     OpenSession(SessionId),
-    TeamSettings,
     Listen {
         event: Option<String>,
         triggers: Vec<String>,
@@ -349,23 +308,19 @@ pub fn respond(action: Action, context: &NotificationContext) -> (bool, Step) {
             (false, step)
         }
         (Action::Confirm, _) | (Action::Accept, None) => {
-            let step = if context.key.starts_with(TEAM_INVITATION) {
-                Step::TeamSettings
-            } else {
-                match source {
-                    Some(NotificationSource::Session { session_id }) => {
-                        Step::OpenSession(SessionId(session_id.as_str().into()))
-                    }
-                    Some(
-                        NotificationSource::CalendarEvent { .. }
-                        | NotificationSource::MicDetected { .. },
-                    ) => Step::Listen {
-                        event: event_of(0),
-                        listen: (!triggers.is_empty()).then_some(true),
-                        triggers,
-                    },
-                    None => Step::Nothing,
+            let step = match source {
+                Some(NotificationSource::Session { session_id }) => {
+                    Step::OpenSession(SessionId(session_id.as_str().into()))
                 }
+                Some(
+                    NotificationSource::CalendarEvent { .. }
+                    | NotificationSource::MicDetected { .. },
+                ) => Step::Listen {
+                    event: event_of(0),
+                    listen: (!triggers.is_empty()).then_some(true),
+                    triggers,
+                },
+                None => Step::Nothing,
             };
             (true, step)
         }
@@ -525,25 +480,13 @@ mod tests {
             (false, Step::OpenMeeting("event-1".into()))
         );
         assert_eq!(
-            respond(Action::Accept, &context("team-invitation:1", None, None)),
-            (true, Step::TeamSettings)
-        );
-        assert_eq!(
             respond(Action::Timeout, &context("auto-stop-ended:s", None, None)),
             (false, Step::Nothing)
         );
     }
 
     #[test]
-    fn notifications_format_placeholders_and_localize_actions() {
-        let invite_ko = team_invitation_for_locale("1", "Acme", Some("a@b.co"), "ko");
-        assert_eq!(invite_ko.title, "You've been invited to join Acme");
-        assert_eq!(invite_ko.message, "Invited by a@b.co");
-        assert_eq!(invite_ko.action_label.as_deref(), Some("보기"));
-
-        let invite_es = team_invitation_for_locale("1", "Acme", Some("a@b.co"), "es");
-        assert_eq!(invite_es.action_label.as_deref(), Some("Ver"));
-
+    fn notifications_format_placeholders() {
         let summary = summary_ready_for_locale(&SessionId("s1".into()), "Weekly Sync", "n1", "en");
         assert_eq!(summary.message, "\"Weekly Sync\" is ready to read.");
     }

@@ -39,7 +39,6 @@ use crate::{
 #[derive(Clone)]
 pub enum WorkspaceAction {
     SidebarChanged,
-    OpenShared(Arc<str>),
     OpenNoteWindow(SessionId),
     PinnedChanged(Arc<[Route]>),
     OpenFloatingPanel,
@@ -129,7 +128,6 @@ pub struct WorkspaceView {
     viewer: Option<Arc<str>>,
     auto_start: Option<SessionId>,
     pub(super) route_content: Option<(Route, AnyView)>,
-    pub(super) title_bar: Option<AnyView>,
     pub(super) native_startup: Option<Result<(), SharedString>>,
     pub(crate) startup_retry: FocusHandle,
     pub(super) pin_persistence: bool,
@@ -358,7 +356,6 @@ impl WorkspaceView {
         let folders = cx.new(|cx| FoldersView::new(context.runtime.clone(), cx));
         let templates_subscription = cx.subscribe(&templates, |this, _, event, cx| match event {
             TemplatesEvent::Back => this.leave_overlay(cx),
-            TemplatesEvent::Product(route) => cx.emit(WorkspaceEvent::Product(route.clone())),
         });
         let automations = cx.new(|cx| AutomationsView::new(context.runtime.clone(), cx));
         let automations_subscription =
@@ -379,7 +376,6 @@ impl WorkspaceView {
             .into();
         note.update(cx, |note, _| note.set_title_bar(leading.clone()));
         folders.update(cx, |folders, _| folders.set_title_bar(leading.clone()));
-        let title_bar = Some(leading);
         let chat = cx.new(|cx| ChatView::new(context.runtime.clone(), workspace, cx));
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -596,7 +592,6 @@ impl WorkspaceView {
             viewer: None,
             auto_start: None,
             route_content: None,
-            title_bar,
             native_startup: None,
             startup_retry: cx.focus_handle().tab_stop(true),
             pin_persistence: false,
@@ -859,10 +854,6 @@ impl WorkspaceView {
             .update(cx, |note, cx| note.set_content(session_id, content, cx));
     }
 
-    pub(crate) fn title_bar(&self) -> Option<AnyView> {
-        self.title_bar.clone()
-    }
-
     pub fn set_route_content(&mut self, route: Route, content: AnyView, cx: &mut Context<Self>) {
         if self
             .navigation
@@ -908,12 +899,6 @@ impl WorkspaceView {
             .update(cx, |calendar, _| calendar.viewer = viewer.clone());
         self.calendar_sidebar
             .update(cx, |sidebar, cx| sidebar.set_viewer(viewer.clone(), cx));
-        self.templates.update(cx, |templates, cx| {
-            templates.set_signed_in(viewer.is_some(), cx)
-        });
-        self.folders.update(cx, |folders, cx| {
-            folders.set_signed_in(viewer.is_some(), cx)
-        });
         if let Some(contacts) = &self.contacts {
             contacts.update(cx, |contacts, cx| contacts.set_viewer(viewer.clone(), cx));
         }
@@ -1199,14 +1184,11 @@ impl WorkspaceView {
             .update(cx, |folders, cx| folders.set_route(folder, cx));
         match &route {
             Route::Settings(section) => cx.emit(WorkspaceEvent::Product(match section.as_ref() {
-                "billing" => ProductRoute::Billing,
                 "permissions" => ProductRoute::Permissions,
-                "sync" => ProductRoute::CloudSync,
                 "imports" => ProductRoute::Import,
                 _ => ProductRoute::Settings,
             })),
             Route::Onboarding => cx.emit(WorkspaceEvent::Product(ProductRoute::Onboarding)),
-            Route::SharedSession(id) => cx.emit(WorkspaceAction::OpenShared(id.clone())),
             _ => {}
         }
         self.titles.retain(|id, _| {

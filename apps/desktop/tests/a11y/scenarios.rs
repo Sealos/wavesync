@@ -2570,87 +2570,7 @@ fn assert_named(tree: &crate::tree::Tree, place: &str) {
 }
 
 #[test]
-fn scheduled_recording_row_toggles_only_for_plans_that_include_it() {
-    use desktop_gpui::product::account::{self, Account, Claims, User};
-
-    let app = Harness::start();
-    let set_pro = |pro: bool| {
-        app.app.update(|cx| {
-            account::set(
-                Account {
-                    user: Some(User {
-                        id: "user-pro".into(),
-                        email: None,
-                        created_at: None,
-                    }),
-                    claims: Some(Claims {
-                        entitlements: if pro {
-                            vec!["hyprnote_pro".into()]
-                        } else {
-                            vec![]
-                        },
-                        ..Claims::default()
-                    }),
-                    ..Account::default()
-                },
-                cx,
-            )
-        });
-        app.settle();
-    };
-    let label = "Record scheduled meetings automatically";
-    let row = || {
-        let tree = app.tree();
-        let bounds = tree.find(Role::Group, label).raw().bounds().unwrap();
-        let toggled = tree.find(Role::Switch, label).toggled();
-        (
-            gpui::point(gpui::px(bounds.x0 as f32 - 8.), center(bounds).y),
-            toggled,
-        )
-    };
-    app.open(Route::Settings("meetings".into()));
-    set_pro(true);
-    let (_, saved) = row();
-
-    set_pro(false);
-    app.click(row().0);
-    app.settle();
-    set_pro(true);
-    assert_eq!(row().1, saved, "a free account can't toggle from the row");
-
-    app.click(row().0);
-    app.settle();
-    assert_ne!(row().1, saved, "a Pro row click flips its switch");
-}
-
-#[test]
-fn privacy_consent_rows_change_only_from_their_own_switch() {
-    let app = Harness::start();
-    app.open(Route::Settings("privacy".into()));
-    for label in ["Share usage data", "Share error reports"] {
-        let tree = app.tree();
-        let row = tree.find(Role::Group, label).raw().bounds().unwrap();
-        let switch = tree.find(Role::Switch, label);
-        let (saved, target) = (switch.toggled(), center(switch.raw().bounds().unwrap()));
-
-        app.click(gpui::point(gpui::px(row.x0 as f32 - 8.), center(row).y));
-        app.settle();
-        assert_eq!(
-            app.tree().find(Role::Switch, label).toggled(),
-            saved,
-            "{label} must not change from a row click"
-        );
-
-        app.click(target);
-        app.settle();
-        assert_ne!(app.tree().find(Role::Switch, label).toggled(), saved);
-    }
-}
-
-#[test]
 fn dictation_shortcut_capture_starts_only_from_its_own_button() {
-    use desktop_gpui::product::account::{self, Account, Claims, User};
-
     let app = Harness::start();
     let button = |prefix: &str| {
         app.tree()
@@ -2667,33 +2587,6 @@ fn dictation_shortcut_capture_starts_only_from_its_own_button() {
             .is_some()
     };
     app.open(Route::Settings("shortcuts".into()));
-    app.focus(button("Dictation shortcut, "));
-    app.key_press("enter");
-    assert!(!capturing(), "a plan-gated button ignores Enter");
-    app.focus(button("Recording shortcut, "));
-    app.key_press("shift-tab");
-    assert!(
-        !focused().starts_with("Dictation shortcut, "),
-        "Tab skips a plan-gated button"
-    );
-
-    app.app.update(|cx| {
-        account::set(
-            Account {
-                user: Some(User {
-                    id: "user-pro".into(),
-                    email: None,
-                    created_at: None,
-                }),
-                claims: Some(Claims {
-                    entitlements: vec!["hyprnote_pro".into()],
-                    ..Claims::default()
-                }),
-                ..Account::default()
-            },
-            cx,
-        )
-    });
     app.app.update(|cx| {
         app.window
             .update(cx, |_, window, cx| {
@@ -2898,7 +2791,7 @@ fn onboarding_steps_have_headings_and_named_actions() {
         preview(Step::Login, granted.clone());
         app.open(Route::Onboarding);
     }
-    for step in [Step::Login, Step::Calendar, Step::Imports, Step::Final] {
+    for step in [Step::Login, Step::Calendar, Step::Final] {
         preview(step, granted.clone());
         app.settle();
         let tree = app.tree();
@@ -2915,31 +2808,22 @@ fn onboarding_steps_have_headings_and_named_actions() {
     );
     app.settle();
     let done = app.tree();
-    for claim in ["Calendar connected", "Meeting history imported"] {
-        assert!(
-            done.try_find(Role::Heading, claim).is_none(),
-            "{}",
-            done.outline()
-        );
-    }
+    assert!(
+        done.try_find(Role::Heading, "Calendar connected").is_none(),
+        "{}",
+        done.outline()
+    );
     let skipped = done
         .root()
         .items(Role::Heading)
         .into_iter()
         .filter(|heading| heading.label() == "Skipped")
         .count();
-    assert_eq!(skipped, 3, "{}", done.outline());
-    preview(
-        Step::Final,
-        State {
-            imported: Some("Meetings imported".into()),
-            ..granted.clone()
-        },
-    );
+    assert_eq!(skipped, 2, "{}", done.outline());
+    preview(Step::Final, granted.clone());
     app.settle();
     let done = app.tree();
     done.find(Role::Heading, "Calendar connected");
-    done.find(Role::Heading, "Meeting history imported");
     preview(
         Step::Calendar,
         State {
@@ -2953,7 +2837,6 @@ fn onboarding_steps_have_headings_and_named_actions() {
                 color: "".into(),
                 connection: "google-1".into(),
             }],
-            google_connected: true,
             ..granted
         },
     );
@@ -3840,117 +3723,14 @@ fn a11y_disabled_language_and_onboarding_localized_root() {
         tree.outline()
     );
     assert_eq!(
-        tree.find(Role::Button, "Wavesync 열기").effective_language(),
+        tree.find(Role::Button, "Wavesync 열기")
+            .effective_language(),
         Some("ko")
     );
     assert_eq!(
         tree.find(Role::Heading, "Ready to go").effective_language(),
         Some("en")
     );
-}
-
-fn developers_view_tree(
-    locale: &str,
-    account: desktop_gpui::product::account::Account,
-) -> (gpui::ApplicationHandle, crate::tree::Tree) {
-    use desktop_gpui::{i18n, product::local::developers_view::DevelopersView, ui::theme::UiFonts};
-    use gpui::{AppContext as _, Bounds, WindowBounds, WindowOptions, point, px, size};
-
-    let platform = crate::platform::A11yPlatform::new();
-    platform.dispatcher.allow_parking();
-    let app = gpui::Application::with_platform(platform.clone())
-        .with_assets(desktop_gpui::workspace::assets::Assets)
-        .run_embedded(|_| {});
-    app.update(|cx| {
-        UiFonts::init(cx);
-        cx.set_global(i18n::LocaleState::new(locale));
-        cx.set_global(account);
-    });
-    let window = app.update(|cx| {
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds::new(
-                    point(px(0.), px(0.)),
-                    size(px(800.), px(600.)),
-                ))),
-                focus: false,
-                show: false,
-                ..Default::default()
-            },
-            |_, cx| {
-                let view = cx.new(DevelopersView::new);
-                cx.new(|cx| i18n::LocalizedRoot::new(view, cx))
-            },
-        )
-        .unwrap()
-    });
-    let handle: gpui::AnyWindowHandle = window.into();
-    for _ in 0..2 {
-        app.update(|cx| {
-            cx.update_window(handle, |_, window, cx| window.draw(cx).clear(cx))
-                .unwrap()
-        });
-        platform.dispatcher.run_until_parked();
-    }
-    let tree = {
-        let state = platform.window(handle);
-        let state = state.borrow();
-        crate::tree::Tree::new(state.tree.as_ref().expect("an accessibility tree update"))
-    };
-    (app, tree)
-}
-
-#[test]
-fn disabled_cloud_api_switch_preserves_disabled_state_and_language() {
-    use desktop_gpui::{
-        i18n,
-        product::account::{Account, Claims, User},
-    };
-    use gpui::accesskit;
-
-    let (app, tree) = developers_view_tree(
-        "ko",
-        Account {
-            user: Some(User {
-                id: "user-pro".into(),
-                email: Some("pro@example.com".into()),
-                created_at: None,
-            }),
-            claims: Some(Claims {
-                entitlements: vec!["hyprnote_pro".into()],
-                ..Claims::default()
-            }),
-            ..Account::default()
-        },
-    );
-
-    let expected = app.update(|cx| i18n::t_resolved("Enable Cloud API & Connectors", cx));
-    let switch = tree.find(Role::Switch, expected.text);
-    assert!(
-        switch.raw().is_disabled(),
-        "pending Cloud API switch must preserve AccessKit disabled state:\n{}",
-        tree.outline()
-    );
-    assert_eq!(switch.raw().language(), Some(expected.locale));
-    assert_eq!(switch.effective_language(), Some(expected.locale));
-    assert_eq!(
-        switch.raw().text_direction(),
-        Some(accesskit::TextDirection::LeftToRight)
-    );
-}
-
-#[test]
-fn signed_out_cloud_api_offers_sign_in_instead_of_loading_forever() {
-    let (_app, tree) =
-        developers_view_tree("en", desktop_gpui::product::account::Account::default());
-
-    let sign_in = tree.try_find(Role::Button, "Sign in").unwrap_or_else(|| {
-        panic!(
-            "signed-out Cloud API must offer Sign in, not a spinner:\n{}",
-            tree.outline()
-        )
-    });
-    assert!(!sign_in.raw().is_disabled());
 }
 
 #[test]

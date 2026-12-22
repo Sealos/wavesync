@@ -588,7 +588,7 @@ fn revealing_locked_note_resumes_deferred_recovery_and_unblocks_recording() {
         meeting::{
             MeetingServices,
             capture::{CAPTURE_TEST_LOCK, CaptureConfig, CaptureService, StartResolver},
-            config::{CloudAccess, ProviderServices},
+            config::ProviderServices,
             model::Retention,
             playback::Playback,
             recovery,
@@ -801,16 +801,6 @@ fn revealing_locked_note_resumes_deferred_recovery_and_unblocks_recording() {
 
     let providers = ProviderServices {
         runtime: runtime.clone(),
-        api_url: server_url.clone(),
-        cloud: Arc::new(|| {
-            Box::pin(async {
-                Ok(CloudAccess {
-                    access_token: "fixture-token".into(),
-                    user_id: "fixture-owner".into(),
-                    is_paid: true,
-                })
-            })
-        }),
         local: {
             let url = server_url.clone();
             Arc::new(move |_| {
@@ -1035,7 +1025,7 @@ fn permanent_unlock_keeps_discard_toast_across_app_relock() {
         meeting::{
             MeetingServices,
             capture::{CAPTURE_TEST_LOCK, CaptureConfig, CaptureService, StartResolver},
-            config::{CloudAccess, ProviderServices},
+            config::ProviderServices,
             model::Retention,
             playback::Playback,
             retention::session_directory,
@@ -1145,16 +1135,6 @@ fn permanent_unlock_keeps_discard_toast_across_app_relock() {
 
     let providers = ProviderServices {
         runtime: runtime.clone(),
-        api_url: "http://127.0.0.1:1".into(),
-        cloud: Arc::new(|| {
-            Box::pin(async {
-                Ok(CloudAccess {
-                    access_token: "fixture-token".into(),
-                    user_id: "fixture-owner".into(),
-                    is_paid: true,
-                })
-            })
-        }),
         local: Arc::new(|_| Box::pin(async { Ok("http://127.0.0.1:1".into()) })),
         on_device: Arc::new(|| Box::pin(async { Default::default() })),
         secret: Arc::new(|_, _| Box::pin(async { Ok(Some("fixture-key".into())) })),

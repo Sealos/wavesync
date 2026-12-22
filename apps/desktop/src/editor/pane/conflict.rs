@@ -240,7 +240,7 @@ impl EditorPane {
         self.list_count = model.document.root.children.render_blocks();
         self.model = Some(model);
         self.brief_preview_base_model = None;
-        self.reset_list(cx);
+        self.reset_list();
         self.adopt_document_snapshot(remote);
         self.pending_composition_publish = false;
         self.enter(SyncState::Dirty { external: None });
@@ -2396,7 +2396,6 @@ mod tests {
                 mime: "image/png".into(),
                 size: 16,
                 path: Arc::new(directory.path().join("stale.png")),
-                backup: None,
             };
             editor.update(cx, |editor, cx| {
                 assert!(!editor.is_attachment_importing());

@@ -302,12 +302,9 @@ mod tests {
             Channel::Nightly,
             Channel::Stable,
         ] {
-            let shipping = anlg_storage::global::compute_default_base_in(
-                data.path(),
-                channel.identifier(),
-            );
-            let locations =
-                Locations::resolve_in(data.path(), local.path(), channel.identifier());
+            let shipping =
+                anlg_storage::global::compute_default_base_in(data.path(), channel.identifier());
+            let locations = Locations::resolve_in(data.path(), local.path(), channel.identifier());
             let storage = Storage::channel(channel, &locations);
             assert_eq!(storage.root, shipping, "{channel:?}");
             assert_eq!(storage.database_dir, locations.database_dir, "{channel:?}");

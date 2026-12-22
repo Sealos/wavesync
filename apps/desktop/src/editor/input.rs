@@ -70,10 +70,6 @@ impl EditorPane {
             return;
         }
 
-        if self.is_attachment_backup_focused(window) {
-            return;
-        }
-
         if let Some((start, id)) = self.selected_image {
             match raw_key {
                 "escape" => {
@@ -645,13 +641,6 @@ impl EditorPane {
                     model.table_move(!modifiers.shift)
                 } else if model.is_in_list() {
                     model.indent_list(modifiers.shift)
-                } else if !modifiers.control
-                    && !modifiers.alt
-                    && !modifiers.platform
-                    && self.focus_entry_attachment_backup(!modifiers.shift, window, cx)
-                {
-                    cx.stop_propagation();
-                    return;
                 } else {
                     Ok(())
                 }

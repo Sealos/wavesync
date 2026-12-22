@@ -5,85 +5,6 @@ mod view;
 
 pub use view::{OnboardingPreview, OnboardingView, State};
 
-pub const PRO_TRIAL_DAYS: u32 = 7;
-pub const WORK_EMAIL_TRIAL_DAYS: u32 = 30;
-pub const REFERRAL_TRIAL_DAYS: u32 = 30;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TrialOffer {
-    Referral,
-    WorkEmail,
-    PersonalEmail,
-}
-
-impl TrialOffer {
-    pub fn parse(value: &str) -> Option<Self> {
-        match value {
-            "referral" => Some(Self::Referral),
-            "work_email" => Some(Self::WorkEmail),
-            "personal_email" => Some(Self::PersonalEmail),
-            _ => None,
-        }
-    }
-
-    pub fn days(self) -> u32 {
-        match self {
-            Self::Referral => REFERRAL_TRIAL_DAYS,
-            Self::WorkEmail => WORK_EMAIL_TRIAL_DAYS,
-            Self::PersonalEmail => PRO_TRIAL_DAYS,
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct TrialEligibility {
-    pub can_start_trial: bool,
-    pub offer: Option<TrialOffer>,
-    pub trial_days: Option<u32>,
-}
-
-pub fn parse_trial_eligibility(value: &serde_json::Value) -> TrialEligibility {
-    let can_start_trial = value["canStartTrial"].as_bool().unwrap_or(false);
-    let offer = value["offer"].as_str().and_then(TrialOffer::parse);
-    let trial_days = value["trialDays"]
-        .as_u64()
-        .and_then(|days| u32::try_from(days).ok())
-        .or_else(|| offer.map(TrialOffer::days));
-    TrialEligibility {
-        can_start_trial,
-        offer,
-        trial_days,
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TrialStartOutcome {
-    Started {
-        offer: Option<TrialOffer>,
-        trial_days: Option<u32>,
-    },
-    NotEligible,
-}
-
-pub fn parse_trial_start(value: &serde_json::Value) -> Option<TrialStartOutcome> {
-    let started = value["started"].as_bool().unwrap_or(false);
-    let reason = value["reason"].as_str();
-    if started || reason == Some("started") {
-        let offer = value["offer"].as_str().and_then(TrialOffer::parse);
-        let trial_days = value["trialDays"]
-            .as_u64()
-            .and_then(|days| u32::try_from(days).ok())
-            .or_else(|| offer.map(TrialOffer::days));
-        Some(TrialStartOutcome::Started { offer, trial_days })
-    } else if reason == Some("not_eligible")
-        || value.get("started") == Some(&serde_json::json!(false))
-    {
-        Some(TrialStartOutcome::NotEligible)
-    } else {
-        None
-    }
-}
-
 pub const WELCOME_TRACKING_ID: &str = "wavesync-welcome-v1";
 pub const NEEDED_KEY: &str = "onboarding_needed";
 
@@ -568,41 +489,5 @@ mod tests {
             Authorized,
             NeverRequested
         ));
-    }
-
-    #[test]
-    fn trial_offer_parsing_matches_shipping_policy() {
-        let personal = parse_trial_eligibility(&serde_json::json!({
-            "canStartTrial": true,
-            "reason": "eligible",
-            "offer": "personal_email"
-        }));
-        assert_eq!(
-            personal,
-            TrialEligibility {
-                can_start_trial: true,
-                offer: Some(TrialOffer::PersonalEmail),
-                trial_days: Some(7),
-            }
-        );
-        let work_start = parse_trial_start(&serde_json::json!({
-            "started": true,
-            "reason": "started",
-            "offer": "work_email"
-        }));
-        assert_eq!(
-            work_start,
-            Some(TrialStartOutcome::Started {
-                offer: Some(TrialOffer::WorkEmail),
-                trial_days: Some(30),
-            })
-        );
-        assert_eq!(
-            parse_trial_start(&serde_json::json!({
-                "started": false,
-                "reason": "not_eligible"
-            })),
-            Some(TrialStartOutcome::NotEligible)
-        );
     }
 }

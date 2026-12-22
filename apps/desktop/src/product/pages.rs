@@ -1298,14 +1298,8 @@ impl PreferencesView {
                 cx,
             ));
         }
-        let gated = |(row, toggle): (AnyElement, Option<controls::Handler>),
-                     cx: &mut Context<Self>| {
-            (
-                plan_gate(pro, div().w_full().child(row), cx)
-                    .w_full()
-                    .into_any_element(),
-                toggle,
-            )
+        let gated = |(row, toggle): (AnyElement, Option<controls::Handler>)| {
+            (div().w_full().child(row).into_any_element(), toggle)
         };
         let upcoming = vec![
             self.grouped_switch_row(
@@ -1330,8 +1324,7 @@ impl PreferencesView {
                 &colors,
                 cx,
             ),
-            gated(
-                self.grouped_gated_switch_row(
+            gated(self.grouped_gated_switch_row(
                     "auto_start_scheduled_meetings",
                     i18n::t_resolved("Record scheduled meetings automatically", cx),
                     None,
@@ -1339,11 +1332,8 @@ impl PreferencesView {
                     true,
                     &colors,
                     cx,
-                ),
-                cx,
-            ),
-            gated(
-                self.grouped_gated_switch_row(
+                )),
+            gated(self.grouped_gated_switch_row(
                     "auto_join_scheduled_meetings",
                     i18n::t_resolved("Open the meeting link when recording starts", cx),
                     None,
@@ -1351,9 +1341,7 @@ impl PreferencesView {
                     automatic,
                     &colors,
                     cx,
-                ),
-                cx,
-            ),
+                )),
         ];
         let mut recording = Vec::new();
         if !windows {
@@ -1780,8 +1768,7 @@ impl PreferencesView {
             (self.dictation_model_row(&colors, cx), None),
         ];
         page(32.)
-            .child(plan_gate(
-                pro,
+            .child(
                 div()
                     .flex()
                     .flex_col()
@@ -1826,8 +1813,7 @@ impl PreferencesView {
                             )
                     })
                     .children(self.last_dictation(&colors, cx)),
-                cx,
-            ))
+            )
             .into_any_element()
     }
 
@@ -1889,14 +1875,11 @@ impl PreferencesView {
         });
         let keys = self.dictation_keys(cx);
         let capturing = self.shortcut_capture == Some(ShortcutCapture::Dictation);
-        let enabled = super::account::is_pro(cx) && self.writable("dictation_shortcut");
+        let enabled = self.writable("dictation_shortcut");
         let shortcut_label = i18n::t_resolved("Dictation shortcut", cx);
         let press_shortcut = i18n::t_resolved("Press shortcut…", cx);
         let retry = status.zip(unavailable).filter(|_| {
-            !capturing
-                && self.section == "shortcuts"
-                && super::account::is_pro(cx)
-                && self.flag("dictation_enabled")
+            !capturing && self.section == "shortcuts" && self.flag("dictation_enabled")
         });
         let a11y = if capturing {
             (press_shortcut.text.to_owned(), press_shortcut.locale)
@@ -2025,7 +2008,6 @@ impl PreferencesView {
 
     pub(super) fn shortcuts(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let colors = theme(window);
-        let pro = super::account::is_pro(cx);
         let section = |title, group| div().child(section_title(title).mb_4()).child(group);
         let query = self.shortcut_query.trim().to_lowercase();
         let capture = self.shortcut_capture;
@@ -2036,7 +2018,7 @@ impl PreferencesView {
         let mut global = Vec::new();
         if dictation {
             global.push((
-                plan_gate(pro, self.dictation_shortcut_control(&colors, cx), cx)
+                self.dictation_shortcut_control(&colors, cx)
                     .w_full()
                     .into_any_element(),
                 None,
@@ -2301,15 +2283,13 @@ impl PreferencesView {
     pub(super) fn vocabulary(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let colors = theme(window);
         let terms = stored_terms(&self.text("personalization_dictionary_terms"));
-        let enabled =
-            super::account::is_pro(cx) && self.writable("personalization_dictionary_terms");
+        let enabled = self.writable("personalization_dictionary_terms");
         div()
             .flex()
             .flex_col()
             .gap_4()
             .child(section_title(i18n::t_resolved("Vocabulary", cx)))
-            .child(plan_gate(
-                super::account::is_pro(cx),
+            .child(
                 div()
                     .flex()
                     .flex_col()
@@ -2468,8 +2448,7 @@ impl PreferencesView {
                                 })),
                         )
                     }),
-                cx,
-            ))
+            )
             .into_any_element()
     }
 
@@ -2604,8 +2583,7 @@ impl PreferencesView {
 
     pub(super) fn save_recording_shortcut(&mut self, shortcut: String, cx: &mut Context<Self>) {
         self.set_shortcut_capture(None, cx);
-        if super::account::is_pro(cx)
-            && self.flag("dictation_enabled")
+        if self.flag("dictation_enabled")
             && crate::recording_shortcut::hotkeys_conflict(
                 &shortcut,
                 &self.text("dictation_shortcut"),
@@ -2907,7 +2885,6 @@ fn preview_sound(name: &str) {
 }
 
 fn dictation_model_label(provider: &str, model: &str) -> Option<String> {
-    let model = super::provider_catalog::stt_model(provider, model);
     if provider.is_empty() || model.is_empty() {
         return None;
     }
@@ -2938,14 +2915,6 @@ fn dictation_status_label(
     }
 }
 
-fn plan_gate(allowed: bool, content: Div, cx: &mut Context<PreferencesView>) -> Div {
-    super::account_view::plan_gate(
-        allowed,
-        content,
-        cx.listener(|_, _, _, cx| cx.emit(super::PlanRequired)),
-    )
-}
-
 pub(super) fn stored_terms(stored: &str) -> Vec<String> {
     normalize_terms(serde_json::from_str::<Vec<String>>(stored).unwrap_or_default())
 }
@@ -2966,8 +2935,8 @@ mod tests {
     #[test]
     fn dictation_names_the_model_a_start_would_use() {
         assert_eq!(
-            dictation_model_label("anarlog", "").as_deref(),
-            Some("Wavesync · Pro (Cloud)")
+            dictation_model_label("deepgram", "nova-3-general").as_deref(),
+            Some("Deepgram · Nova 3 General")
         );
         assert_eq!(dictation_model_label("deepgram", ""), None);
         assert_eq!(dictation_model_label("", "nova-3"), None);

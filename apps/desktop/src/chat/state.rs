@@ -42,9 +42,7 @@ impl ChatMode {
             return self;
         }
         match to {
-            Route::Settings(_) | Route::SharedSession(_) | Route::SharedPreview(_) => {
-                Self::FloatingClosed
-            }
+            Route::Settings(_) => Self::FloatingClosed,
             Route::Session(_) if from != to => Self::FloatingClosed,
             _ => self,
         }

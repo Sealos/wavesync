@@ -352,19 +352,6 @@ impl ProviderAdapter for HttpProvider {
         {
             builder = builder.header("Origin", url.origin().ascii_serialization());
         }
-        if self.connection.provider == "anarlog" {
-            builder = builder.header(
-                "x-char-task",
-                if request.tools_allowed {
-                    "chat"
-                } else {
-                    "enhance"
-                },
-            );
-            if let Some((name, value)) = anlg_host::usage_data_header() {
-                builder = builder.header(name, value);
-            }
-        }
         let subscription_provider = subscription
             .is_some()
             .then(|| self.connection.provider.clone());
@@ -896,7 +883,7 @@ fn structured_output(
     match protocol {
         Protocol::OpenAi => {
             body["max_tokens"] = json!(tokens);
-            body["response_format"] = if matches!(provider, "anarlog" | "openrouter") {
+            body["response_format"] = if provider == super::openrouter::PROVIDER {
                 json!({"type": "json_schema", "json_schema": {"schema": schema, "strict": true, "name": "response"}})
             } else {
                 json!({"type": "json_object"})
@@ -1342,7 +1329,6 @@ mod tests {
             model: "test-model".into(),
             base_url: format!("{}/v1", server.uri()),
             api_key: "test-key".into(),
-            self_human_id: None,
         })
         .unwrap();
 
@@ -1391,7 +1377,6 @@ mod tests {
                 model: "gpt-test".into(),
                 base_url: format!("{}/v1", server.uri()),
                 api_key: plan.clone(),
-                self_human_id: None,
             })
             .unwrap()
         };
@@ -1560,7 +1545,6 @@ mod tests {
                 model: "test-model".into(),
                 base_url: format!("{}/v1", server.uri()),
                 api_key: "test-key".into(),
-                self_human_id: None,
             })
             .unwrap()
         };
@@ -1698,7 +1682,6 @@ mod tests {
             model: "anthropic/claude-sonnet-4".into(),
             base_url: format!("{}/openai/v1///?api-version=2024-06-01", server.uri()),
             api_key: "   ".into(),
-            self_human_id: None,
         })
         .unwrap();
 
@@ -1743,7 +1726,6 @@ mod tests {
                 model: "test-model".into(),
                 base_url: base_url.into(),
                 api_key: String::new(),
-                self_human_id: None,
             })
             .unwrap()
             .timeout
@@ -1869,7 +1851,6 @@ mod tests {
             model: "qwen3:8b".into(),
             base_url: format!("http://{addr}/v1"),
             api_key: String::new(),
-            self_human_id: None,
         })
         .unwrap();
         assert_eq!(provider.timeout, LOCAL_TIMEOUT);
@@ -1897,7 +1878,6 @@ mod tests {
             model: "qwen3:8b".into(),
             base_url: format!("http://{addr}/v1"),
             api_key: String::new(),
-            self_human_id: None,
         })
         .unwrap()
         .with_timeout(Duration::from_millis(60))
@@ -1944,7 +1924,6 @@ mod tests {
                 model: model.into(),
                 base_url: format!("{}/v1", server.uri()),
                 api_key: "sk-virtual-fixture".into(),
-                self_human_id: None,
             })
             .unwrap();
             async move {

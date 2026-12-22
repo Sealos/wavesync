@@ -301,11 +301,6 @@ impl MeetingSchedule {
         self.brief_epoch = self.brief_epoch.wrapping_add(1);
         self.brief_scheduler.reset_attempts();
     }
-
-    pub(super) fn reset_skipped_brief_attempts(&mut self) {
-        self.brief_epoch = self.brief_epoch.wrapping_add(1);
-        self.brief_scheduler.reset_skipped_attempts();
-    }
 }
 
 impl ApplicationView {
@@ -705,13 +700,6 @@ impl ApplicationView {
         }
     }
 
-    pub(super) fn refresh_brief_after_integrations_changed(&mut self, cx: &mut Context<Self>) {
-        self.schedule.reset_skipped_brief_attempts();
-        if self.schedule.started {
-            self.brief_tick(cx);
-        }
-    }
-
     fn refresh_brief_schedule(&mut self, cx: &mut Context<Self>) {
         let Ok(reply) = automation_runner::brief_automation_schedule(&self.runtime) else {
             return;
@@ -1003,11 +991,9 @@ impl ApplicationView {
         .map_err(|_| closed())?
     }
 
+    /// Wavesync has no accounts, so nothing here is scoped to one.
     fn viewer(&self) -> Option<Arc<str>> {
-        self.native
-            .as_ref()
-            .and_then(|native| native.cloud.service.as_ref())
-            .and_then(|cloud| cloud.scope().account_id)
+        None
     }
 
     pub fn meeting_mic_started(&mut self, apps: &[MicApp], cx: &mut Context<Self>) {

@@ -1716,9 +1716,6 @@ impl ProviderView {
     }
 
     fn discovery_base(&self, provider: &str) -> String {
-        if provider == "anarlog" {
-            return self.services.api_url.clone();
-        }
         let kind = litellm::connection_kind(self.kind, provider);
         if kind == self.kind {
             return self.stored_base(provider);
@@ -1731,7 +1728,7 @@ impl ProviderView {
             .to_owned()
     }
 
-    fn discovery_signature(&self, provider: &str, cx: &gpui::App) -> String {
+    fn discovery_signature(&self, provider: &str) -> String {
         let base_url = self.discovery_base(provider);
         let kind = litellm::connection_kind(self.kind, provider);
         let key_marker = self
@@ -1744,16 +1741,15 @@ impl ProviderView {
             })
             .cloned()
             .unwrap_or_default();
-        let cloud_paid = provider == "anarlog" && super::account::is_paid(cx);
         let secret_rev = self
             .secret_revisions
             .get(&(kind, provider.to_owned()))
             .copied()
             .unwrap_or(0);
         let mut signature = if secret_rev == 0 {
-            format!("{base_url}|{key_marker}|{cloud_paid}")
+            format!("{base_url}|{key_marker}")
         } else {
-            format!("{base_url}|{key_marker}|{cloud_paid}|{secret_rev}")
+            format!("{base_url}|{key_marker}|{secret_rev}")
         };
         if provider == litellm::PROVIDER {
             signature.push_str(&format!(
@@ -1781,11 +1777,11 @@ impl ProviderView {
         signature
     }
 
-    fn has_fresh_models(&self, provider: &str, cx: &gpui::App) -> bool {
+    fn has_fresh_models(&self, provider: &str) -> bool {
         if !super::provider_models::supports_live_models(self.kind, provider) {
             return true;
         }
-        let signature = self.discovery_signature(provider, cx);
+        let signature = self.discovery_signature(provider);
         self.fetched_models
             .get(&(self.kind, provider.to_owned()))
             .is_some_and(|slot| slot.loaded && slot.signature == signature)
@@ -1793,12 +1789,12 @@ impl ProviderView {
 
     fn next_model(&self, provider: &str, cx: &gpui::App) -> String {
         let models = self.models(provider, cx);
-        let allow_unlisted = self.has_fresh_models(provider, cx)
+        let allow_unlisted = self.has_fresh_models(provider)
             && models.is_empty()
             && (self.kind == ProviderKind::Llm
                 || matches!(provider, "custom" | "nvidia" | litellm::PROVIDER))
             && self
-                .openrouter_listed(provider, &self.discovery_signature(provider, cx))
+                .openrouter_listed(provider, &self.discovery_signature(provider))
                 .is_none();
         if self.kind == ProviderKind::Stt && provider == litellm::PROVIDER {
             return self
@@ -1827,7 +1823,7 @@ impl ProviderView {
                 (self.kind == ProviderKind::Stt
                     && !is_local_stt_provider(self.kind, provider)
                     && self
-                        .openrouter_listed(provider, &self.discovery_signature(provider, cx))
+                        .openrouter_listed(provider, &self.discovery_signature(provider))
                         .is_none())
                 .then(|| provider_catalog::default_stt_model(provider))
                 .flatten()
@@ -1859,7 +1855,7 @@ impl ProviderView {
             .filter(|_| provider != litellm::PROVIDER)
             .and_then(|snapshot| snapshot.provider_api_key(kind, &provider));
         let openrouter_rows = self.openrouter_rows();
-        let signature = self.discovery_signature(&provider, cx);
+        let signature = self.discovery_signature(&provider);
         if let Some(existing) = self.fetched_models.get(&(kind, provider.clone()))
             && !force
             && existing.signature == signature
@@ -1889,22 +1885,15 @@ impl ProviderView {
             .services
             .runtime
             .abandonable_service(move |runtime_services| async move {
-                let (api_key, cloud_token, reauth_reason, retryable_failure) = if provider_for_task
-                    == "anarlog"
+                let (api_key, reauth_reason, retryable_failure) = if provider_for_task
+                    == openrouter::PROVIDER
                 {
-                    let token = (services.cloud)()
-                        .await
-                        .ok()
-                        .map(|access| access.access_token)
-                        .filter(|token| !token.is_empty());
-                    (None, token, None, false)
-                } else if provider_for_task == openrouter::PROVIDER {
                     let (llm, stt) = &openrouter_rows;
                     let key = openrouter::key(kind, llm, stt, &services.secret)
                         .await
                         .ok()
                         .filter(|key| !key.is_empty());
-                    (key, None, None, false)
+                    (key, None, false)
                 } else {
                     let stored = (services.secret)(key_kind, provider_for_task.clone())
                         .await
@@ -1934,7 +1923,7 @@ impl ProviderView {
                                 )
                                 .await
                                 {
-                                    Ok(resolved) => (Some(resolved), None, None, false),
+                                    Ok(resolved) => (Some(resolved), None, false),
                                     Err(_) => {
                                         let reauth =
                                             (services.secret)(kind, provider_for_task.clone())
@@ -1943,14 +1932,14 @@ impl ProviderView {
                                                 .flatten()
                                                 .and_then(|s| subscription::is_reauth_required(&s));
                                         let transient = reauth.is_none();
-                                        (None, None, reauth, transient)
+                                        (None, reauth, transient)
                                     }
                                 }
                             }
-                            None => (None, None, None, false),
+                            None => (None, None, false),
                         }
                     } else {
-                        (raw_key, None, None, false)
+                        (raw_key, None, false)
                     }
                 };
                 if provider_for_task == openrouter::PROVIDER {
@@ -1971,7 +1960,6 @@ impl ProviderView {
                         &provider_for_task,
                         &base_for_task,
                         api_key.as_deref(),
-                        cloud_token.as_deref(),
                     )
                     .await
                 };
@@ -2020,7 +2008,7 @@ impl ProviderView {
         provider: &str,
         cx: &gpui::App,
     ) -> Vec<(String, String, Option<SharedString>)> {
-        let signature = self.discovery_signature(provider, cx);
+        let signature = self.discovery_signature(provider);
         match self.kind {
             ProviderKind::Stt => {
                 let mut entries = match self.openrouter_listed(provider, &signature) {
@@ -2041,12 +2029,7 @@ impl ProviderView {
                 entries
                     .into_iter()
                     .map(|entry| {
-                        let disabled_reason = if provider == "anarlog"
-                            && entry.id == "cloud"
-                            && !super::account::is_paid(cx)
-                        {
-                            Some(SharedString::from(crate::i18n::t("Upgrade to use", cx)))
-                        } else if self.downloads_on_pick(provider, &entry.id) {
+                        let disabled_reason = if self.downloads_on_pick(provider, &entry.id) {
                             Some(SharedString::from(match self.download_percent(&entry.id) {
                                 Some(percent) => {
                                     format!("{} {percent}%", crate::i18n::t("Downloading", cx))
@@ -5563,9 +5546,7 @@ fn field(
 
 impl ProviderView {
     fn effort_applies(&self, provider: &str) -> bool {
-        self.kind == ProviderKind::Llm
-            && !provider.is_empty()
-            && !matches!(provider, "anarlog" | "apple_foundation")
+        self.kind == ProviderKind::Llm && !provider.is_empty() && provider != "apple_foundation"
     }
 
     fn model_efforts(&self, provider: &str, model: &str) -> Vec<(&'static str, &'static str)> {
@@ -5598,7 +5579,7 @@ impl ProviderView {
     }
 
     fn allows_manual(&self, provider: &str, cx: &gpui::App) -> bool {
-        (self.kind == ProviderKind::Llm && !matches!(provider, "anarlog" | "apple_foundation"))
+        (self.kind == ProviderKind::Llm && provider != "apple_foundation")
             || self.needs_model_id(provider, cx)
     }
 
@@ -5627,8 +5608,7 @@ impl ProviderView {
                     return false;
                 }
                 if info.built_in {
-                    info.id == "anarlog"
-                        || self.provider_unavailable_reason(self.kind, info).is_none()
+                    self.provider_unavailable_reason(self.kind, info).is_none()
                 } else if info.subscription {
                     self.subscription_visible_in_menu(info.id, &current)
                 } else {
@@ -5732,9 +5712,7 @@ impl ProviderView {
     }
 
     fn model_source(&self, info: &ProviderInfo, cx: &gpui::App) -> SharedString {
-        let source = if info.id == "anarlog" {
-            "Cloud"
-        } else if info.subscription {
+        let source = if info.subscription {
             "Subscription"
         } else if info.built_in {
             "On device"
@@ -5983,7 +5961,7 @@ impl ProviderView {
                         .unwrap_or_else(|| kept.clone());
                     let unlisted = from_catalog
                         && self
-                            .openrouter_listed(info.id, &self.discovery_signature(info.id, cx))
+                            .openrouter_listed(info.id, &self.discovery_signature(info.id))
                             .is_some();
                     models.insert(
                         0,
@@ -6007,15 +5985,13 @@ impl ProviderView {
     }
 
     fn picker_options(&self, cx: &gpui::App) -> Vec<(&'static str, String)> {
-        let paid = super::account::is_paid(cx);
         self.picker_groups(cx)
             .into_iter()
             .flat_map(|(info, models, _)| {
-                let locked = self.kind == ProviderKind::Llm && info.id == "anarlog" && !paid;
                 models
                     .into_iter()
                     .filter(move |(model, _, disabled)| {
-                        !locked && (disabled.is_none() || self.downloads_on_pick(info.id, model))
+                        disabled.is_none() || self.downloads_on_pick(info.id, model)
                     })
                     .map(move |(model, ..)| (info.id, model))
             })
@@ -6124,7 +6100,6 @@ impl ProviderView {
     ) -> Stateful<Div> {
         let current_provider = self.provider();
         let current_model = self.model.read(cx).buffer.text.clone();
-        let paid = super::account::is_paid(cx);
         let groups = self.picker_groups(cx);
         let searching = !self.picker_search.read(cx).buffer.text.trim().is_empty();
         let show_rail = !searching && groups.len() > 1;
@@ -6134,12 +6109,8 @@ impl ProviderView {
         let mut highlighted_index = None;
         for (index, (info, models, manual)) in groups.into_iter().enumerate() {
             let provider = info.id;
-            let locked = self.kind == ProviderKind::Llm && provider == "anarlog" && !paid;
             let source = self.model_source(info, cx);
-            let shared_source = provider != "anarlog"
-                && !info.subscription
-                && !info.built_in
-                && !info.needs_api_key;
+            let shared_source = !info.subscription && !info.built_in && !info.needs_api_key;
             headers.push((info, items.len()));
             items.push(
                 div()
@@ -6183,8 +6154,7 @@ impl ProviderView {
                 })
             });
             for (model, label, disabled_reason) in models {
-                let offered = !locked
-                    && (disabled_reason.is_none() || self.downloads_on_pick(provider, &model));
+                let offered = disabled_reason.is_none() || self.downloads_on_pick(provider, &model);
                 let selected = provider == current_provider && model == current_model;
                 let active = highlighted
                     .as_ref()
@@ -6192,8 +6162,6 @@ impl ProviderView {
                 if active {
                     highlighted_index = Some(items.len());
                 }
-                let pro =
-                    provider == "anarlog" && (self.kind == ProviderKind::Llm || model == "cloud");
                 let efforts = offered && !self.model_efforts(provider, &model).is_empty();
                 let option = SharedString::from(format!("model-option-{provider}:{model}"));
                 let effort_id = SharedString::from(format!("model-effort-{provider}:{model}"));
@@ -6263,7 +6231,6 @@ impl ProviderView {
                                     .child(tag),
                             )
                         })
-                        .when(pro, |view| view.child(row_tag("Pro", colors)))
                         .when(efforts, |view| {
                             view.child(
                                 div()
@@ -6829,30 +6796,6 @@ mod tests {
         _directory: tempfile::TempDir,
     }
 
-    fn set_paid(cx: &mut TestAppContext) {
-        use super::super::account::{self, Account, Claims, User};
-        cx.update(|cx| {
-            account::set(
-                Account {
-                    user: Some(User {
-                        id: "user".into(),
-                        email: None,
-                        created_at: None,
-                    }),
-                    claims: Some(Claims {
-                        entitlements: vec!["hyprnote_pro".into()],
-                        subscription_status: Some("active".into()),
-                        current_period_end: Some(account::now() + 86_400),
-                        ..Claims::default()
-                    }),
-                    workspaces: Some(vec![].into()),
-                    ..Account::default()
-                },
-                cx,
-            )
-        });
-    }
-
     fn fixture(cx: &mut TestAppContext) -> Fixture {
         cx.executor().allow_parking();
         let directory = tempfile::tempdir().unwrap();
@@ -6878,8 +6821,6 @@ mod tests {
         let keyring_write = keyring.clone();
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(move || {
                 let status = on_device_state.lock().unwrap().clone();
@@ -7240,8 +7181,8 @@ mod tests {
                         .contains(&(openrouter::PROVIDER, model.to_owned()))
                 };
                 let listing =
-                    |view: &mut ProviderView, loaded: bool, cx: &mut Context<ProviderView>| {
-                        let signature = view.discovery_signature(openrouter::PROVIDER, cx);
+                    |view: &mut ProviderView, loaded: bool, _: &mut Context<ProviderView>| {
+                        let signature = view.discovery_signature(openrouter::PROVIDER);
                         view.fetched_models.insert(
                             (kind, openrouter::PROVIDER.into()),
                             FetchedModels {
@@ -7757,7 +7698,7 @@ mod tests {
         fixture.settle(cx);
 
         fixture.view.update(cx, |view, cx| {
-            let signature = view.discovery_signature("lmstudio", cx);
+            let signature = view.discovery_signature("lmstudio");
             view.discovery_seq = view.discovery_seq.wrapping_add(1);
             let request_id = view.discovery_seq;
             view.fetched_models.insert(
@@ -7790,8 +7731,8 @@ mod tests {
             .view
             .update(cx, |view, cx| view.select_kind(ProviderKind::Llm, cx));
         fixture.settle(cx);
-        fixture.view.update(cx, |view, cx| {
-            let signature = view.discovery_signature("lmstudio", cx);
+        fixture.view.update(cx, |view, _| {
+            let signature = view.discovery_signature("lmstudio");
             view.discovery_seq = view.discovery_seq.wrapping_add(1);
             let request_id = view.discovery_seq;
             view.fetched_models.insert(
@@ -7834,7 +7775,7 @@ mod tests {
         }
         reopened.update(cx, |view, cx| {
             view.select_kind(ProviderKind::Llm, cx);
-            let signature = view.discovery_signature("lmstudio", cx);
+            let signature = view.discovery_signature("lmstudio");
             view.discovery_seq = view.discovery_seq.wrapping_add(1);
             let request_id = view.discovery_seq;
             view.fetched_models.insert(
@@ -8962,23 +8903,6 @@ mod tests {
     }
 
     #[gpui::test]
-    fn picking_anarlog_saves_its_hosted_model(cx: &mut TestAppContext) {
-        let fixture = fixture(cx);
-        fixture.pick("anarlog", cx);
-        assert_eq!(fixture.setting("current_stt_model").unwrap(), "cloud");
-        fixture.pick("deepgram", cx);
-        set_paid(cx);
-        fixture.pick("anarlog", cx);
-        assert_eq!(fixture.setting("current_stt_model").unwrap(), "cloud");
-        fixture
-            .view
-            .update(cx, |view, cx| view.select_kind(ProviderKind::Llm, cx));
-        fixture.pick("anarlog", cx);
-        assert_eq!(fixture.setting("current_llm_model").unwrap(), "Auto");
-        fixture.shutdown();
-    }
-
-    #[gpui::test]
     fn picking_on_device_providers_saves_soniqo_and_apple_foundation(cx: &mut TestAppContext) {
         let fixture = fixture(cx);
         fixture.pick("deepgram", cx);
@@ -9023,15 +8947,14 @@ mod tests {
             "soniqo-parakeet-batch"
         );
 
-        set_paid(cx);
         fixture
             .view
             .update(cx, |view, cx| view.select_kind(ProviderKind::Llm, cx));
         fixture.settle(cx);
-        fixture.pick("anarlog", cx);
-        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "anarlog");
+        fixture.pick("lmstudio", cx);
+        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "lmstudio");
         fixture.pick("apple_foundation", cx);
-        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "anarlog");
+        assert_eq!(fixture.setting("current_llm_provider").unwrap(), "lmstudio");
         fixture.view.read_with(cx, |view, _| {
             assert!(
                 view.status.contains("Enable Apple Intelligence"),
@@ -9432,7 +9355,6 @@ mod tests {
                 super::super::LaneContext { runtime },
                 super::super::ProductRoute::Models,
                 models,
-                None,
                 Default::default(),
                 window,
                 cx,
@@ -9532,7 +9454,6 @@ mod tests {
                 super::super::LaneContext { runtime },
                 super::super::ProductRoute::Models,
                 Arc::new(ModelToDownload),
-                None,
                 Default::default(),
                 window,
                 cx,
@@ -11600,8 +11521,6 @@ mod tests {
         let delete_release = Arc::new(Notify::new());
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| {
                 Box::pin(async {
@@ -11862,8 +11781,6 @@ mod tests {
         let notify_read = Arc::new(AtomicBool::new(false));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| {
                 Box::pin(async {
@@ -12099,8 +12016,6 @@ mod tests {
         let fail_writes = Arc::new(AtomicBool::new(false));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {
@@ -12540,7 +12455,6 @@ mod tests {
         );
 
         fixture.pick("google_vertex_ai", cx);
-        set_paid(cx);
         fixture.view.update(cx, |view, cx| view.refresh(cx));
         fixture.settle(cx);
         fixture.pick("custom", cx);
@@ -12659,8 +12573,6 @@ mod tests {
         let fail_writes = Arc::new(AtomicBool::new(true));
         let services = ProviderServices {
             runtime: runtime.clone(),
-            api_url: String::new(),
-            cloud: Arc::new(|| Box::pin(async { Err(ServiceError::Closed) })),
             local: Arc::new(|_| Box::pin(async { Err(ServiceError::Closed) })),
             on_device: Arc::new(|| Box::pin(async { Default::default() })),
             secret: {

@@ -339,7 +339,7 @@ impl AnalyticsCore {
             .unwrap_or_else(|poison| poison.into_inner())
             .session_id(SystemTime::now());
         let (distinct_id, account) = self.sender();
-        let now = crate::product::account::now();
+        let now = chrono::Utc::now().timestamp();
         let plan = match &account {
             Some(account) => account
                 .profile
@@ -1205,7 +1205,7 @@ mod tests {
         open();
         assert!(core.track("upgrade_clicked".into(), &[("target_plan", json!("pro"))]));
         assert!(core.flush(Duration::from_secs(5)));
-        let now = crate::product::account::now();
+        let now = chrono::Utc::now().timestamp();
         assert!(core.identify("user-1", false, "trial", Some(now + 86_400), None));
         open();
         assert!(core.identify("user-1", false, "trial", Some(now - 1), None));
