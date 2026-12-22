@@ -18,6 +18,7 @@ use futures::future::BoxFuture;
 use serde_json::json;
 use tokio::sync::Mutex;
 
+use super::capture::needs_batch_model;
 use super::model::{Interval, MAX_TEXT, MAX_WORDS, TranscriptionError, Word, failure};
 use super::retention::{Activities, Activity, session_directory};
 use super::store::TranscriptStore;
@@ -175,6 +176,7 @@ struct ParsedMarker {
     inherited: Vec<CaptureTarget>,
     archive: ArchiveOwner,
     untranscribed: bool,
+    awaiting_model: bool,
     earliest: i64,
     failed_build: Option<String>,
     notice_pending: bool,
@@ -307,6 +309,7 @@ fn parse_marker_row(row: &serde_json::Value) -> Result<ParsedMarker> {
         inherited,
         archive,
         untranscribed,
+        awaiting_model: marker[AWAITING_MODEL] == true,
         earliest,
         failed_build: marker["repairFailure"]["appVersion"]
             .as_str()
@@ -738,6 +741,7 @@ async fn recover_marker_row(
         inherited,
         archive,
         untranscribed,
+        awaiting_model,
         earliest,
         failed_build,
         notice_pending,
@@ -910,7 +914,8 @@ async fn recover_marker_row(
         return Ok(None);
     }
     let mut failed_kind = None;
-    let result = async {
+    let mut needs_model = false;
+    let mut result = async {
         let directory = session_directory(vault, &session)?;
         remove_derived_audio(&directory).await?;
         let store = TranscriptStore(runtime.clone());
@@ -992,6 +997,7 @@ async fn recover_marker_row(
                             .await
                             .map_err(|failed| {
                                 failed_kind = failed.kind;
+                                needs_model |= needs_batch_model(&failed.error);
                                 failed.error
                             })?;
                     }
@@ -1032,6 +1038,7 @@ async fn recover_marker_row(
                             deleted_targets.insert(target_transcript);
                         }
                         if let Err(error) = outcome {
+                            needs_model |= needs_batch_model(&error.error);
                             deferred_error.get_or_insert(error);
                             failed_chunks.insert(chunk_id);
                         }
@@ -1148,6 +1155,16 @@ async fn recover_marker_row(
                         }
                     }
                 }
+                if awaiting_model
+                    && !untranscribed
+                    && inherited
+                        .iter()
+                        .chain(std::iter::once(&primary))
+                        .all(|target| target.audio_only.is_none())
+                {
+                    super::upload::clear_session_audio_untranscribed(runtime, session.clone())
+                        .await?;
+                }
                 super::upload::mark_session_audio_transcription_complete(runtime, session.clone())
                     .await?;
             }
@@ -1209,6 +1226,35 @@ async fn recover_marker_row(
         .await
     }
     .await;
+    if needs_model && result.is_err() {
+        let retains = retained || inherited.iter().any(|target| target.retained);
+        let saved = retains
+            && match save_audio_awaiting_model(runtime, vault, activities, &session, &transcript)
+                .await
+            {
+                Ok(saved) => saved,
+                Err(error) => {
+                    tracing::error!(
+                        session_id = %session.0,
+                        %error,
+                        "failed to catalog audio that is waiting for a transcription model"
+                    );
+                    false
+                }
+            };
+        if result.as_ref().is_err_and(needs_batch_model) {
+            let model = super::config::missing_batch_model(runtime).await;
+            result = Err(failure(if saved {
+                format!(
+                    "Download {model} in Settings to transcribe it. The audio is saved in the note, so you can also re-transcribe it there."
+                )
+            } else {
+                format!(
+                    "Download {model} in Settings to transcribe it. The audio is kept until then."
+                )
+            }));
+        }
+    }
     let retries_next_launch = match failed_kind
         .filter(|kind: &BatchFailureKind| !crate::telemetry::is_retryable(kind.as_str()))
     {
@@ -1223,6 +1269,48 @@ async fn recover_marker_row(
         retries_next_launch,
         result,
     }))
+}
+
+/// Set on a capture marker when recovery, not an earlier recording, flagged the note's audio as
+/// untranscribed. Only then may a later successful recovery clear the flag.
+const AWAITING_MODEL: &str = "awaitingModel";
+
+/// Attaches the interrupted recording to its note while its recovery chunks wait for a model.
+async fn save_audio_awaiting_model(
+    runtime: &RuntimeHandle,
+    vault: &Path,
+    activities: &Activities,
+    session: &SessionId,
+    transcript: &Arc<str>,
+) -> Result<bool> {
+    let directory = session_directory(vault, session)?;
+    let _audio_guard = activities.lock_session_audio(session.0.as_ref()).await;
+    let (marked_session, marked_transcript) = (session.clone(), transcript.clone());
+    runtime
+        .submit(move |services| async move {
+            services
+                .executor
+                .execute_transaction(vec![statement(
+                    &format!(
+                        "UPDATE app_settings SET value_json = json_set(value_json, '$.{AWAITING_MODEL}', json('true')) \
+                         WHERE id = ? AND json_valid(value_json) AND json_extract(value_json, '$.transcriptId') = ? \
+                         AND NOT ({})",
+                        super::upload::HAS_UNTRANSCRIBED_AUDIO
+                    ),
+                    vec![
+                        json!(format!("capture_lifecycle_pending:{}", marked_session.0)),
+                        json!(marked_transcript),
+                        json!(marked_session),
+                    ],
+                    None,
+                )])
+                .await
+                .map_err(failure)?;
+            Ok(())
+        })?
+        .receive()
+        .await?;
+    catalog_retained_archive(runtime, vault, session, &directory, true).await
 }
 
 async fn remove_derived_audio(directory: &Path) -> Result<usize> {

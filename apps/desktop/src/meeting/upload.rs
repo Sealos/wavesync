@@ -500,6 +500,55 @@ pub(crate) async fn mark_session_audio_transcription_complete(
         .await
 }
 
+pub(super) async fn mark_session_audio_untranscribed(
+    runtime: &RuntimeHandle,
+    session: SessionId,
+) -> Result<()> {
+    set_session_audio_untranscribed(
+        runtime,
+        session,
+        "UPDATE session_attachments SET metadata_json = json_set(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, '$.transcript_status', 'processing', '$.untranscribed_audio', json('true')), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = 'session-audio:' || ? AND deleted_at IS NULL",
+        true,
+    )
+    .await
+}
+
+pub(super) async fn clear_session_audio_untranscribed(
+    runtime: &RuntimeHandle,
+    session: SessionId,
+) -> Result<()> {
+    set_session_audio_untranscribed(
+        runtime,
+        session,
+        "UPDATE session_attachments SET metadata_json = json_remove(metadata_json, '$.untranscribed_audio'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = 'session-audio:' || ? AND deleted_at IS NULL AND json_valid(metadata_json)",
+        false,
+    )
+    .await
+}
+
+async fn set_session_audio_untranscribed(
+    runtime: &RuntimeHandle,
+    session: SessionId,
+    update: &'static str,
+    require_archive: bool,
+) -> Result<()> {
+    runtime
+        .submit(move |services| async move {
+            let updated = sqlx::query(update)
+                .bind(session.0.as_ref())
+                .execute(services.db.pool())
+                .await
+                .map_err(failure)?
+                .rows_affected();
+            if require_archive && updated != 1 {
+                return Err(failure("audio session is unavailable"));
+            }
+            Ok(())
+        })?
+        .receive()
+        .await
+}
+
 const MARK_ARCHIVE_TRANSCRIBED: &str = "UPDATE session_attachments SET metadata_json = json_remove(json_set(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, '$.transcript_status', 'complete'), '$.untranscribed_audio'), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = 'session-audio:' || ? AND session_id = ? AND source_type = 'session_audio' AND source_id = 'primary' AND deleted_at IS NULL AND (sha256 = ? OR COALESCE(json_extract(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, '$.untranscribed_audio'), 0) <> 1)";
 
 async fn mark_session_audio_archive_transcribed(
@@ -528,7 +577,7 @@ async fn mark_session_audio_archive_transcribed(
     Ok(!archived)
 }
 
-const HAS_UNTRANSCRIBED_AUDIO: &str = "SELECT EXISTS (SELECT 1 FROM session_attachments WHERE id = 'session-audio:' || ? AND deleted_at IS NULL AND COALESCE(json_extract(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, '$.untranscribed_audio'), 0) = 1)";
+pub(super) const HAS_UNTRANSCRIBED_AUDIO: &str = "SELECT EXISTS (SELECT 1 FROM session_attachments WHERE id = 'session-audio:' || ? AND deleted_at IS NULL AND COALESCE(json_extract(CASE WHEN json_valid(metadata_json) THEN metadata_json ELSE '{}' END, '$.untranscribed_audio'), 0) = 1)";
 
 pub(crate) async fn resolve_session_audio_eviction_sha(
     runtime: &RuntimeHandle,

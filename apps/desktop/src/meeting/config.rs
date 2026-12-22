@@ -69,6 +69,20 @@ impl Setup {
     }
 }
 
+/// The model to download before the selected on-device model can transcribe saved audio.
+pub(super) async fn missing_batch_model(runtime: &RuntimeHandle) -> String {
+    let selected = match preferences(runtime).await {
+        Ok(preferences) => preferences.text("current_stt_model"),
+        Err(error) => {
+            tracing::warn!(%error, "could not read the selected transcription model");
+            String::new()
+        }
+    };
+    crate::product::local::models::ModelService::resolve(&selected)
+        .map(|model| crate::product::local::models::batch_model(model).display_name())
+        .unwrap_or_else(|_| "your on-device transcription model".into())
+}
+
 fn provider_needed(kind: ProviderKind) -> ServiceError {
     match kind {
         ProviderKind::Stt => Setup::Provider.into(),

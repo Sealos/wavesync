@@ -4767,6 +4767,134 @@ async fn non_retryable_repair_failure_is_not_retried_on_next_launch() {
 }
 
 #[tokio::test]
+async fn recovery_without_the_batch_model_saves_the_audio_and_finishes_later() {
+    for flagged_before in [false, true] {
+        let fixture = Fixture::new().await;
+        let server = provider_fixture().await;
+        for (key, value) in [
+            ("current_stt_provider", json!("soniqo")),
+            ("current_stt_model", json!("soniqo-parakeet-streaming")),
+            ("spoken_languages", json!("[\"en\"]")),
+        ] {
+            fixture.setting(key, value).await;
+        }
+        let directory =
+            super::retention::session_directory(&fixture.directory, &fixture.session).unwrap();
+        let chunks = directory.join("audio-recovery");
+        std::fs::create_dir_all(&chunks).unwrap();
+        let archive = directory.join("audio.wav");
+        let chunk = chunks.join("1000-0-1000-0.mp3");
+        silent_chunk(&archive);
+        silent_chunk(&chunk);
+        if flagged_before {
+            super::upload::catalog_session_audio_file(
+                &fixture.runtime,
+                archive.clone(),
+                fixture.session.clone(),
+                true,
+            )
+            .await
+            .unwrap();
+        }
+        let marker = format!("capture_lifecycle_pending:{}", fixture.session.0);
+        fixture
+            .setting(
+                &marker,
+                json!({
+                    "version": 1, "sessionId": fixture.session, "transcriptId": fixture.transcript,
+                    "retainAudio": true, "startedAt": 1000, "exactChunkStamp": true,
+                }),
+            )
+            .await;
+        let recover = async |resolver| {
+            super::recovery::recover_startup(
+                &fixture.runtime,
+                fixture.directory.clone(),
+                Activities::default(),
+                resolver,
+            )
+            .await
+            .unwrap()
+        };
+        let audio = async || {
+            fixture
+                .sql(
+                    "SELECT json_extract(metadata_json, '$.transcript_status') AS status,
+                            json_extract(metadata_json, '$.untranscribed_audio') AS untranscribed
+                     FROM session_attachments
+                     WHERE session_id = ? AND source_type = 'session_audio' AND deleted_at IS NULL",
+                    vec![json!(fixture.session)],
+                )
+                .await
+        };
+        let mut without_model = fixture.providers(&server.url);
+        without_model.local = Arc::new(|_| {
+            Box::pin(async {
+                Err(crate::product::local::failure(
+                    crate::product::local::models::MODEL_NOT_DOWNLOADED,
+                ))
+            })
+        });
+
+        for _ in 0..2 {
+            let reports = recover(without_model.recovery_resolver()).await;
+            assert_eq!(reports.len(), 1);
+            assert!(reports[0].retries_next_launch);
+            let error = reports[0].result.as_ref().unwrap_err().to_string();
+            assert!(error.contains("Download Parakeet Batch"), "{error}");
+            assert!(error.contains("saved in the note"), "{error}");
+            assert!(chunk.exists());
+            let rows = audio().await;
+            assert_eq!(rows.len(), 1);
+            assert_eq!(rows[0]["status"], "processing");
+            assert_eq!(rows[0]["untranscribed"], 1);
+        }
+        super::retention::cleanup(
+            &fixture.runtime,
+            fixture.directory.clone(),
+            Activities::default(),
+            super::model::Retention::Days(1),
+            i64::MAX,
+        )
+        .await
+        .unwrap();
+        assert!(archive.exists());
+
+        fixture
+            .setting("current_stt_provider", json!("deepgram"))
+            .await;
+        fixture.setting("current_stt_model", json!("nova-3")).await;
+        fixture
+            .setting("ai_provider:stt:deepgram", json!({"base_url": server.url}))
+            .await;
+        let reports = recover(fixture.providers(&server.url).recovery_resolver()).await;
+        assert!(reports[0].result.is_ok(), "{:?}", reports[0].result);
+        assert!(!chunk.exists() && archive.exists());
+        assert!(
+            fixture
+                .sql(
+                    "SELECT id FROM app_settings WHERE id = ?",
+                    vec![json!(marker)]
+                )
+                .await
+                .is_empty()
+        );
+        let rows = audio().await;
+        if flagged_before {
+            assert_eq!(rows[0]["status"], "processing");
+            assert_eq!(
+                rows[0]["untranscribed"], 1,
+                "an earlier recording owns the flag"
+            );
+        } else {
+            assert_eq!(rows[0]["status"], "complete");
+            assert!(rows[0]["untranscribed"].is_null());
+        }
+        fixture.close().await;
+    }
+}
+
+#[tokio::test]
 async fn recovery_transcribes_a_configured_attempt_after_an_audio_only_one() {
     let fixture = Fixture::new().await;
     let server = provider_fixture().await;
