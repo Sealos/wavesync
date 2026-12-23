@@ -53,6 +53,29 @@ pub fn escape_literal_query(input: &str) -> String {
     out
 }
 
+/// Turns text into a query with no operators except `"quoted phrases"`, so any input is safe to parse.
+/// Brackets, sentence punctuation and `*` around a word are dropped, since they would have to match too, and so are
+/// the words `AND` and `OR`. Plain words already match by prefix and are optional.
+pub fn escape_text_query(input: &str) -> String {
+    let (phrases, terms) = if input.matches('"').count().is_multiple_of(2) {
+        parse_query_parts(input)
+    } else {
+        // An unpaired quote is part of the text, as in `6" pipe`.
+        let terms = input.split(|ch: char| ch.is_whitespace() || ch == '"');
+        (Vec::new(), terms.collect())
+    };
+    let terms = terms
+        .into_iter()
+        .map(|term| term.trim_matches(|ch| "()[]{}<>*,;:?!".contains(ch)))
+        .filter(|term| !matches!(*term, "" | "AND" | "OR"));
+    phrases
+        .into_iter()
+        .chain(terms)
+        .map(|part| format!("\"{}\"", part.replace('\\', r"\\")))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn create_index_writer(index: &Index) -> tantivy::Result<tantivy::IndexWriter> {
     index.writer_with_options(
         IndexWriterOptions::builder()
@@ -199,71 +222,6 @@ fn escape_field_colons(query: &str) -> String {
     out
 }
 
-/// Keeps queries written for tantivy 0.25 working with the 0.26 parser:
-/// - Words that start with `/` are quoted, because they would be read as a regex and rejected or dropped.
-/// - `*^2` becomes `(*)^2`, because a boosted `*` would panic.
-///
-/// `field_syntax` says whether an unescaped `:` separates a field name from its value.
-fn adapt_query_syntax(query: &str, field_syntax: bool) -> String {
-    let mut out = String::with_capacity(query.len() + 4);
-    let mut quote = None;
-    let mut in_slash_word = false;
-    let mut in_brackets = false;
-    let mut escaped = false;
-    let mut at_start = true;
-    let mut chars = query.char_indices().peekable();
-    while let Some((index, ch)) = chars.next() {
-        let next = chars.peek().map(|(_, next)| *next);
-        if in_slash_word && !escaped && (ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"'))
-        {
-            out.push('"');
-            in_slash_word = false;
-        }
-        if escaped {
-            escaped = false;
-            at_start = false;
-        } else if ch == '\\' {
-            escaped = true;
-            // Inside quotes the parser drops a lone backslash; in a bare word it keeps it.
-            if in_slash_word && !matches!(next, Some('"' | '\\')) {
-                out.push('\\');
-            }
-        } else if in_slash_word {
-            at_start = false;
-        } else if quote.is_some() {
-            if quote == Some(ch) {
-                quote = None;
-            }
-        } else if ch == '"' || (ch == '\'' && at_start) {
-            quote = Some(ch);
-            at_start = false;
-        } else if in_brackets {
-            // Sets and ranges never contain a regex.
-            in_brackets = !matches!(ch, ']' | '}');
-        } else if matches!(ch, '[' | '{') && query[index..].contains([']', '}']) {
-            in_brackets = true;
-            at_start = false;
-        } else if ch == '/' && at_start {
-            out.push('"');
-            in_slash_word = true;
-        } else if ch == '*' && at_start && next == Some('^') {
-            out.push_str("(*)");
-            at_start = false;
-            continue;
-        } else {
-            at_start = ch.is_whitespace()
-                || ch == '('
-                || (ch == ':' && field_syntax)
-                || (at_start && matches!(ch, '+' | '-'));
-        }
-        out.push(ch);
-    }
-    if in_slash_word {
-        out.push('"');
-    }
-    out
-}
-
 fn build_text_query(
     index: &Index,
     fields: &SchemaFields,
@@ -355,10 +313,10 @@ fn build_text_query(
         Ok(Box::new(BooleanQuery::new(term_queries)))
     } else if include_content {
         let query_parser = QueryParser::for_index(index, vec![fields.title, fields.content]);
-        Ok(query_parser.parse_query(&adapt_query_syntax(query, true))?)
+        Ok(query_parser.parse_query(query)?)
     } else {
         let query_parser = QueryParser::for_index(index, vec![fields.title]);
-        let sanitized = escape_field_colons(&adapt_query_syntax(query, false));
+        let sanitized = escape_field_colons(query);
         Ok(query_parser.parse_query_lenient(&sanitized).0)
     }
 }
@@ -1249,81 +1207,27 @@ mod tests {
     }
 
     #[test]
-    fn adapt_query_syntax_leaves_other_syntax_alone() {
+    fn escape_text_query_keeps_phrases_and_escapes_everything_else() {
         for (query, expected) in [
-            ("/api/", r#""/api/""#),
-            ("a /b:c/ d", r#"a "/b:c/" d"#),
-            ("(/api/)^2 -/x", r#"("/api/")^2 -"/x""#),
-            ("and/or title:x", "and/or title:x"),
-            (r#""say /api/ now""#, r#""say /api/ now""#),
-            ("'say /api/ now' /x", r#"'say /api/ now' "/x""#),
-            ("and-/or c+/d", "and-/or c+/d"),
-            (r"a\:/b/", r"a\:/b/"),
-        ] {
-            assert_eq!(adapt_query_syntax(query, true), expected);
-            assert_eq!(adapt_query_syntax(query, false), expected);
-        }
-        assert_eq!(adapt_query_syntax("title:/x/", true), r#"title:"/x/""#);
-        assert_eq!(adapt_query_syntax("http://x/", false), "http://x/");
-    }
-
-    #[test]
-    fn adapt_query_syntax_keeps_backslashes_and_skips_sets_and_ranges() {
-        for (query, expected) in [
-            (r"/foo\bar", r#""/foo\\bar""#),
-            (r#"/foo\"bar x"#, r#""/foo\"bar" x"#),
-            (r"/foo\\ x", r#""/foo\\" x"#),
-            (r"/foo\", r#""/foo\\""#),
+            ("launch review", r#""launch" "review""#),
             (
-                "facets: IN [/work /home] /x",
-                r#"facets: IN [/work /home] "/x""#,
+                r#"launch "exact phrase" x"#,
+                r#""exact phrase" "launch" "x""#,
             ),
-            ("facets:[/a TO /z}", "facets:[/a TO /z}"),
-            ("*^2 a*^2 -*^3", "(*)^2 a*^2 -(*)^3"),
-            ("a [b /x/", r#"a [b "/x/""#),
+            (r#"a 6" pipe fitting"#, r#""a" "6" "pipe" "fitting""#),
+            ("budg* AND hiring OR NOTES", r#""budg" "hiring" "NOTES""#),
+            (r"C:\x /api/", r#""C:\\x" "/api/""#),
+            (r#""a\" b"#, r#""a\\" "b""#),
+            ("(budget)? [x], C++ .NET", r#""budget" "x" "C++" ".NET""#),
+            ("*", ""),
+            ("", ""),
         ] {
-            assert_eq!(adapt_query_syntax(query, true), expected, "{query}");
+            assert_eq!(escape_text_query(query), expected, "{query}");
         }
     }
 
     #[tokio::test]
-    async fn queries_that_worked_before_tantivy_0_26_still_do() {
-        let dir = tempfile::tempdir().unwrap();
-        let state = IndexState::new();
-        state
-            .register_collection_in(dir.path(), CollectionConfig::default_collection())
-            .await
-            .unwrap();
-        let mut doc = sample_doc("s1", r"open /foo\bar today", "", 1_000);
-        doc.facets = vec!["/work".to_string()];
-        state.add_document(None, doc).await.unwrap();
-
-        for query in [
-            "*",
-            "*^2",
-            "(*^2)",
-            "+*^2 -missing",
-            r"/foo\bar",
-            "facets: IN [/work /home]",
-            "facets:/work",
-        ] {
-            let request = SearchRequest {
-                query: query.to_string(),
-                collection: None,
-                filters: SearchFilters::default(),
-                limit: 10,
-                options: SearchOptions::default(),
-            };
-            let result = state
-                .search(request)
-                .await
-                .unwrap_or_else(|error| panic!("{query:?} failed: {error}"));
-            assert_eq!(result.count, 1, "{query:?}");
-        }
-    }
-
-    #[tokio::test]
-    async fn slash_delimited_text_is_searched_as_words() {
+    async fn escaped_text_never_reaches_the_query_syntax() {
         let dir = tempfile::tempdir().unwrap();
         let state = IndexState::new();
         state
@@ -1335,41 +1239,63 @@ mod tests {
                 None,
                 sample_doc(
                     "s1",
-                    "the /api/ input / output / errors and-/or title:/api/",
+                    r"the /api/ input / output C++/CLI and-/or title:/api/ C:\foo\bar",
                     "",
                     1_000,
                 ),
             )
             .await
             .unwrap();
+        state
+            .add_document(None, sample_doc("s2", "zzz", "", 2_000))
+            .await
+            .unwrap();
 
-        for query in [
-            "/api/",
-            "/api",
-            "the /api/ input",
-            "(/api/)",
-            "+/api/",
-            "/api/^2",
-            "input / output / errors",
-            "\"/api/\"",
-            "'the /api/ input'",
-            "title:/api/",
-            "the and-/or",
-        ] {
-            // A locked session is matched by its title through the lenient parser.
-            for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
-                let request = SearchRequest {
-                    query: query.to_string(),
-                    collection: None,
-                    filters: SearchFilters::default(),
-                    limit: 10,
-                    options: SearchOptions::default(),
-                };
-                let result = state
-                    .search_with_locked_sessions(request, &locked)
-                    .await
-                    .unwrap_or_else(|error| panic!("{query:?} failed: {error}"));
-                assert_eq!(result.count, 1, "{query:?}, locked: {locked:?}");
+        let search = async |query: &str, locked: &HashSet<String>| {
+            let request = SearchRequest {
+                query: escape_text_query(query),
+                collection: None,
+                filters: SearchFilters::default(),
+                limit: 10,
+                options: SearchOptions::default(),
+            };
+            state
+                .search_with_locked_sessions(request, locked)
+                .await
+                .unwrap_or_else(|error| panic!("{query:?} failed: {error}"))
+        };
+        // A locked session is matched by its title through the lenient parser.
+        for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
+            for query in [
+                "/api/",
+                "/api",
+                "the /api/ input",
+                "input / output",
+                "\"input / output\"",
+                "C++/CLI",
+                "title:/api/",
+                r"C:\foo\bar",
+                "inp*",
+                "(input)?",
+            ] {
+                let result = search(query, &locked).await;
+                let ids = result.hits.iter().map(|hit| hit.document.id.as_str());
+                assert_eq!(ids.collect::<Vec<_>>(), ["s1"], "{query:?}, {locked:?}");
+            }
+            assert_eq!(search("*", &locked).await.count, 2);
+            assert_eq!(search("\"output input\"", &locked).await.count, 0);
+
+            // Every short combination of characters with a meaning in the query syntax.
+            let parts = [
+                "*", "^2", "/", "\\", "\"", "'", "(", ")", "[", "]", "{", "+", "-", ":", ">", "~",
+                " ", "a", "IN ", "NOT ",
+            ];
+            for a in parts {
+                for b in parts {
+                    for c in parts {
+                        search(&format!("{a}{b}{c}"), &locked).await;
+                    }
+                }
             }
         }
     }

@@ -13,8 +13,8 @@ use tokio::sync::RwLock;
 
 pub use error::{Error, Result};
 pub use ext::{
-    detect_language, escape_literal_query, is_index_corruption, parse_query_parts,
-    truncate_utf8_boundary,
+    detect_language, escape_literal_query, escape_text_query, is_index_corruption,
+    parse_query_parts, truncate_utf8_boundary,
 };
 pub use query::build_created_at_range_query;
 pub use schema::{SchemaFields, build_schema, extract_search_document, get_fields, try_get_fields};

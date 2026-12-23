@@ -8,7 +8,7 @@ use desktop_runtime::{
 use serde_json::{Value, json};
 
 use super::model::failure;
-use crate::chat::search::{normalize, session_timestamp};
+use crate::chat::search::session_timestamp;
 
 pub(crate) const DEFAULT_MEETINGS_LIMIT: u32 = 5;
 pub(crate) const MAX_MEETINGS_LIMIT: usize = 10;
@@ -232,11 +232,10 @@ pub async fn search_meetings(
         results.truncate(limit);
         return Ok(json!({"results": results}));
     }
-    let normalized = normalize(&query);
     let hits = crate::chat::search::query(
         runtime,
         SearchRequest {
-            query: normalized,
+            query: desktop_runtime::escape_text_query(&query),
             collection: None,
             filters: SearchFilters {
                 created_at: bounds.map(Bounds::into_filter),
@@ -848,6 +847,19 @@ mod tests {
         let results = filtered["results"].as_array().unwrap();
         assert_eq!(results.len(), 1);
         assert_eq!(results[0]["id"], "recent");
+
+        // The model's text is not query syntax; this once panicked the parser.
+        let symbols = search_meetings(
+            &runtime,
+            "(retrospective)? *^2 /x/ [".into(),
+            None,
+            5,
+            &[],
+            CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(symbols["results"][0]["id"], "old");
 
         runtime.shutdown().await.unwrap();
     }
