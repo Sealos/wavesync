@@ -84,12 +84,12 @@ ractor = "0.15.10"
 regex = "1.12"
 reqwest = "0.13"
 rodio = { version = "0.22", features = ["tracing"] }
-rsa = { version = "0.9", default-features = false, features = ["std", "sha2"] }
+rsa = { version = "0.10", default-features = false, features = ["std", "pkcs1v15"] }
 serde = "1"
 serde_json = "1"
 serde_qs = "1"
 sha2 = "0.11"
-sqlx = { version = "=0.9.0-alpha.1", default-features = false }
+sqlx = { version = "=0.9.1", default-features = false }
 swift-rs = "1.0.9"
 sys-locale = "0.3.2"
 tempfile = "3"
@@ -205,6 +205,7 @@ anlg-audio-mock = { workspace = true }
 gpui = { git = "https://github.com/fastrepl/zed", rev = "8f2f1337a96cbe87af8ba3da9fb50b2c27308ce6", features = ["test-support"] }
 gpui_platform = { git = "https://github.com/fastrepl/zed", rev = "8f2f1337a96cbe87af8ba3da9fb50b2c27308ce6", features = ["font-kit", "test-support"] }
 raw-window-handle = "0.6"
+rsa = { workspace = true, features = ["getrandom"] }
 tempfile = { workspace = true }
 futures-util = { workspace = true }
 tokio-tungstenite = { workspace = true }

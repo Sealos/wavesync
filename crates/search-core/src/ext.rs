@@ -199,6 +199,51 @@ fn escape_field_colons(query: &str) -> String {
     out
 }
 
+/// Quotes words that start with `/`, which tantivy would otherwise read as a regex and reject or drop.
+/// `field_syntax` says whether an unescaped `:` separates a field name from its value.
+fn quote_slash_words(query: &str, field_syntax: bool) -> String {
+    let mut out = String::with_capacity(query.len() + 4);
+    let mut quote = None;
+    let mut in_slash_word = false;
+    let mut escaped = false;
+    let mut at_start = true;
+    for ch in query.chars() {
+        if in_slash_word && !escaped && (ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"'))
+        {
+            out.push('"');
+            in_slash_word = false;
+        }
+        if escaped {
+            escaped = false;
+            at_start = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if in_slash_word {
+            at_start = false;
+        } else if quote.is_some() {
+            if quote == Some(ch) {
+                quote = None;
+            }
+        } else if ch == '"' || (ch == '\'' && at_start) {
+            quote = Some(ch);
+            at_start = false;
+        } else if ch == '/' && at_start {
+            out.push('"');
+            in_slash_word = true;
+        } else {
+            at_start = ch.is_whitespace()
+                || ch == '('
+                || (ch == ':' && field_syntax)
+                || (at_start && matches!(ch, '+' | '-'));
+        }
+        out.push(ch);
+    }
+    if in_slash_word {
+        out.push('"');
+    }
+    out
+}
+
 fn build_text_query(
     index: &Index,
     fields: &SchemaFields,
@@ -290,10 +335,10 @@ fn build_text_query(
         Ok(Box::new(BooleanQuery::new(term_queries)))
     } else if include_content {
         let query_parser = QueryParser::for_index(index, vec![fields.title, fields.content]);
-        Ok(query_parser.parse_query(query)?)
+        Ok(query_parser.parse_query(&quote_slash_words(query, true))?)
     } else {
         let query_parser = QueryParser::for_index(index, vec![fields.title]);
-        let sanitized = escape_field_colons(query);
+        let sanitized = escape_field_colons(&quote_slash_words(query, false));
         Ok(query_parser.parse_query_lenient(&sanitized).0)
     }
 }
@@ -596,9 +641,12 @@ impl IndexState {
             let mut tie_overflow = false;
             if top_docs.len() == request.limit
                 && count > request.limit
-                && let Some((boundary_ts, _)) = top_docs.last().copied()
+                && let Some((Some(boundary_ts), _)) = top_docs.last().copied()
             {
-                let boundary_in_top = top_docs.iter().filter(|(ts, _)| *ts == boundary_ts).count();
+                let boundary_in_top = top_docs
+                    .iter()
+                    .filter(|(ts, _)| *ts == Some(boundary_ts))
+                    .count();
                 if let Some(eq_query) = build_created_at_range_query(
                     fields.created_at,
                     &CreatedAtFilter {
@@ -614,7 +662,7 @@ impl IndexState {
                     if boundary_total > boundary_in_top {
                         tie_overflow = true;
                         for (ts, doc_address) in &top_docs {
-                            if *ts > boundary_ts {
+                            if *ts > Some(boundary_ts) {
                                 let retrieved_doc: TantivyDocument = searcher.doc(*doc_address)?;
                                 if let Some(hit) = make_hit(1.0, &retrieved_doc) {
                                     hits.push(hit);
@@ -623,7 +671,7 @@ impl IndexState {
                         }
                         let boundary_docs = searcher.search(
                             &boundary_query,
-                            &TopDocs::with_limit(boundary_total.min(100_000)),
+                            &TopDocs::with_limit(boundary_total.min(100_000)).order_by_score(),
                         )?;
                         let mut boundary_hits = Vec::with_capacity(boundary_docs.len());
                         for (_, doc_address) in boundary_docs {
@@ -660,7 +708,7 @@ impl IndexState {
 
         let (top_docs, count) = searcher.search(
             &combined_query,
-            &(TopDocs::with_limit(request.limit), Count),
+            &(TopDocs::with_limit(request.limit).order_by_score(), Count),
         )?;
 
         let mut hits = Vec::with_capacity(top_docs.len());
@@ -1178,6 +1226,77 @@ mod tests {
             .map(|hit| hit.document.id.as_str())
             .collect();
         assert_eq!(ids, vec!["newest-top", "tie-a", "tie-b"]);
+    }
+
+    #[test]
+    fn quote_slash_words_leaves_other_syntax_alone() {
+        for (query, expected) in [
+            ("/api/", r#""/api/""#),
+            ("a /b:c/ d", r#"a "/b:c/" d"#),
+            ("(/api/)^2 -/x", r#"("/api/")^2 -"/x""#),
+            ("and/or title:x", "and/or title:x"),
+            (r#""say /api/ now""#, r#""say /api/ now""#),
+            ("'say /api/ now' /x", r#"'say /api/ now' "/x""#),
+            ("and-/or c+/d", "and-/or c+/d"),
+            (r"a\:/b/", r"a\:/b/"),
+        ] {
+            assert_eq!(quote_slash_words(query, true), expected);
+            assert_eq!(quote_slash_words(query, false), expected);
+        }
+        assert_eq!(quote_slash_words("title:/x/", true), r#"title:"/x/""#);
+        assert_eq!(quote_slash_words("http://x/", false), "http://x/");
+    }
+
+    #[tokio::test]
+    async fn slash_delimited_text_is_searched_as_words() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = IndexState::new();
+        state
+            .register_collection_in(dir.path(), CollectionConfig::default_collection())
+            .await
+            .unwrap();
+        state
+            .add_document(
+                None,
+                sample_doc(
+                    "s1",
+                    "the /api/ input / output / errors and-/or title:/api/",
+                    "",
+                    1_000,
+                ),
+            )
+            .await
+            .unwrap();
+
+        for query in [
+            "/api/",
+            "/api",
+            "the /api/ input",
+            "(/api/)",
+            "+/api/",
+            "/api/^2",
+            "input / output / errors",
+            "\"/api/\"",
+            "'the /api/ input'",
+            "title:/api/",
+            "the and-/or",
+        ] {
+            // A locked session is matched by its title through the lenient parser.
+            for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
+                let request = SearchRequest {
+                    query: query.to_string(),
+                    collection: None,
+                    filters: SearchFilters::default(),
+                    limit: 10,
+                    options: SearchOptions::default(),
+                };
+                let result = state
+                    .search_with_locked_sessions(request, &locked)
+                    .await
+                    .unwrap_or_else(|error| panic!("{query:?} failed: {error}"));
+                assert_eq!(result.count, 1, "{query:?}, locked: {locked:?}");
+            }
+        }
     }
 
     #[tokio::test]

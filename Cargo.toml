@@ -202,7 +202,7 @@ async-stripe = { version = "1.0.0-rc.0" }
 async-stripe-billing = { version = "1.0.0-rc.1", default-features = false }
 async-stripe-core = { version = "1.0.0-rc.1", default-features = false }
 
-jsonwebtoken = { version = "10", features = ["rust_crypto"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 sentry = "=0.42.0"
 
 askama = "0.15"
@@ -264,6 +264,6 @@ xcap = "0.9.3"
 
 rmcp = "3.2"
 rustls = { version = "0.23", default-features = false }
-sqlx = { version = "=0.9.0-alpha.1", default-features = false }
+sqlx = { version = "=0.9.1", default-features = false }
 sys-locale = "0.3.2"
 sysinfo = "0.38"
