@@ -54,23 +54,36 @@ pub fn escape_literal_query(input: &str) -> String {
 }
 
 /// Turns text into a query with no operators except `"quoted phrases"`, so any input is safe to parse.
-/// Brackets, sentence punctuation and `*` around a word are dropped, since they would have to match too, and so are
-/// the words `AND` and `OR`. Plain words already match by prefix and are optional.
+///
+/// Punctuation around a word or phrase is dropped, because the index would require it to match too.
+/// So are the words `AND`, `OR` and `NOT`, unless there is nothing else to search for.
+/// Text without letters or digits, such as `*`, gives an empty query, which matches everything.
 pub fn escape_text_query(input: &str) -> String {
-    let (phrases, terms) = if input.matches('"').count().is_multiple_of(2) {
-        parse_query_parts(input)
+    let input = input.replace(['“', '”'], "\"");
+    let (phrases, words) = if input.matches('"').count().is_multiple_of(2) {
+        parse_query_parts(&input)
     } else {
         // An unpaired quote is part of the text, as in `6" pipe`.
-        let terms = input.split(|ch: char| ch.is_whitespace() || ch == '"');
-        (Vec::new(), terms.collect())
+        let words = input.split(|ch: char| ch.is_whitespace() || ch == '"');
+        (Vec::new(), words.collect())
     };
-    let terms = terms
-        .into_iter()
-        .map(|term| term.trim_matches(|ch| "()[]{}<>*,;:?!".contains(ch)))
-        .filter(|term| !matches!(*term, "" | "AND" | "OR"));
+    let trim = |parts: Vec<&str>| {
+        let parts = parts.into_iter().map(|part| {
+            part.trim_start_matches(|ch: char| !ch.is_alphanumeric())
+                // `C++` and `C#` are not `C`.
+                .trim_end_matches(|ch: char| !ch.is_alphanumeric() && !matches!(ch, '+' | '#'))
+                .to_string()
+        });
+        parts.filter(|part| !part.is_empty()).collect::<Vec<_>>()
+    };
+    let (phrases, mut words) = (trim(phrases), trim(words));
+    let is_operator = |word: &String| matches!(word.as_str(), "AND" | "OR" | "NOT");
+    if !phrases.is_empty() || !words.iter().all(is_operator) {
+        words.retain(|word| !is_operator(word));
+    }
     phrases
-        .into_iter()
-        .chain(terms)
+        .iter()
+        .chain(&words)
         .map(|part| format!("\"{}\"", part.replace('\\', r"\\")))
         .collect::<Vec<_>>()
         .join(" ")
@@ -1211,15 +1224,23 @@ mod tests {
         for (query, expected) in [
             ("launch review", r#""launch" "review""#),
             (
-                r#"launch "exact phrase" x"#,
+                r#"launch "exact phrase." x"#,
                 r#""exact phrase" "launch" "x""#,
             ),
+            ("“exact phrase”", r#""exact phrase""#),
+            ("'launch review' `x` _y_", r#""launch" "review" "x" "y""#),
             (r#"a 6" pipe fitting"#, r#""a" "6" "pipe" "fitting""#),
-            ("budg* AND hiring OR NOTES", r#""budg" "hiring" "NOTES""#),
-            (r"C:\x /api/", r#""C:\\x" "/api/""#),
-            (r#""a\" b"#, r#""a\\" "b""#),
-            ("(budget)? [x], C++ .NET", r#""budget" "x" "C++" ".NET""#),
-            ("*", ""),
+            (
+                "budg* AND hiring OR NOT NOTES",
+                r#""budg" "hiring" "NOTES""#,
+            ),
+            ("(budget)?. [x], e.g. - &", r#""budget" "x" "e.g""#),
+            ("C++ C#, node.js. it's", r#""C++" "C#" "node.js" "it's""#),
+            ("「予算」 予算。 ¿qué?", r#""予算" "予算" "qué""#),
+            (r"C:\x\y /api/", r#""C:\\x\\y" "api""#),
+            (r#""a\" b"#, r#""a" "b""#),
+            ("OR", r#""OR""#),
+            ("* ()", ""),
             ("", ""),
         ] {
             assert_eq!(escape_text_query(query), expected, "{query}");
@@ -1277,6 +1298,10 @@ mod tests {
                 r"C:\foo\bar",
                 "inp*",
                 "(input)?",
+                "'input'",
+                "“input / output”",
+                "input.",
+                "input - missing",
             ] {
                 let result = search(query, &locked).await;
                 let ids = result.hits.iter().map(|hit| hit.document.id.as_str());
