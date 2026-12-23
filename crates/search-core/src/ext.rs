@@ -199,15 +199,21 @@ fn escape_field_colons(query: &str) -> String {
     out
 }
 
-/// Quotes words that start with `/`, which tantivy would otherwise read as a regex and reject or drop.
+/// Keeps queries written for tantivy 0.25 working with the 0.26 parser:
+/// - Words that start with `/` are quoted, because they would be read as a regex and rejected or dropped.
+/// - `*^2` becomes `(*)^2`, because a boosted `*` would panic.
+///
 /// `field_syntax` says whether an unescaped `:` separates a field name from its value.
-fn quote_slash_words(query: &str, field_syntax: bool) -> String {
+fn adapt_query_syntax(query: &str, field_syntax: bool) -> String {
     let mut out = String::with_capacity(query.len() + 4);
     let mut quote = None;
     let mut in_slash_word = false;
+    let mut in_brackets = false;
     let mut escaped = false;
     let mut at_start = true;
-    for ch in query.chars() {
+    let mut chars = query.char_indices().peekable();
+    while let Some((index, ch)) = chars.next() {
+        let next = chars.peek().map(|(_, next)| *next);
         if in_slash_word && !escaped && (ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"'))
         {
             out.push('"');
@@ -218,6 +224,10 @@ fn quote_slash_words(query: &str, field_syntax: bool) -> String {
             at_start = false;
         } else if ch == '\\' {
             escaped = true;
+            // Inside quotes the parser drops a lone backslash; in a bare word it keeps it.
+            if in_slash_word && !matches!(next, Some('"' | '\\')) {
+                out.push('\\');
+            }
         } else if in_slash_word {
             at_start = false;
         } else if quote.is_some() {
@@ -227,9 +237,19 @@ fn quote_slash_words(query: &str, field_syntax: bool) -> String {
         } else if ch == '"' || (ch == '\'' && at_start) {
             quote = Some(ch);
             at_start = false;
+        } else if in_brackets {
+            // Sets and ranges never contain a regex.
+            in_brackets = !matches!(ch, ']' | '}');
+        } else if matches!(ch, '[' | '{') && query[index..].contains([']', '}']) {
+            in_brackets = true;
+            at_start = false;
         } else if ch == '/' && at_start {
             out.push('"');
             in_slash_word = true;
+        } else if ch == '*' && at_start && next == Some('^') {
+            out.push_str("(*)");
+            at_start = false;
+            continue;
         } else {
             at_start = ch.is_whitespace()
                 || ch == '('
@@ -335,10 +355,10 @@ fn build_text_query(
         Ok(Box::new(BooleanQuery::new(term_queries)))
     } else if include_content {
         let query_parser = QueryParser::for_index(index, vec![fields.title, fields.content]);
-        Ok(query_parser.parse_query(&quote_slash_words(query, true))?)
+        Ok(query_parser.parse_query(&adapt_query_syntax(query, true))?)
     } else {
         let query_parser = QueryParser::for_index(index, vec![fields.title]);
-        let sanitized = escape_field_colons(&quote_slash_words(query, false));
+        let sanitized = escape_field_colons(&adapt_query_syntax(query, false));
         Ok(query_parser.parse_query_lenient(&sanitized).0)
     }
 }
@@ -1229,7 +1249,7 @@ mod tests {
     }
 
     #[test]
-    fn quote_slash_words_leaves_other_syntax_alone() {
+    fn adapt_query_syntax_leaves_other_syntax_alone() {
         for (query, expected) in [
             ("/api/", r#""/api/""#),
             ("a /b:c/ d", r#"a "/b:c/" d"#),
@@ -1240,11 +1260,66 @@ mod tests {
             ("and-/or c+/d", "and-/or c+/d"),
             (r"a\:/b/", r"a\:/b/"),
         ] {
-            assert_eq!(quote_slash_words(query, true), expected);
-            assert_eq!(quote_slash_words(query, false), expected);
+            assert_eq!(adapt_query_syntax(query, true), expected);
+            assert_eq!(adapt_query_syntax(query, false), expected);
         }
-        assert_eq!(quote_slash_words("title:/x/", true), r#"title:"/x/""#);
-        assert_eq!(quote_slash_words("http://x/", false), "http://x/");
+        assert_eq!(adapt_query_syntax("title:/x/", true), r#"title:"/x/""#);
+        assert_eq!(adapt_query_syntax("http://x/", false), "http://x/");
+    }
+
+    #[test]
+    fn adapt_query_syntax_keeps_backslashes_and_skips_sets_and_ranges() {
+        for (query, expected) in [
+            (r"/foo\bar", r#""/foo\\bar""#),
+            (r#"/foo\"bar x"#, r#""/foo\"bar" x"#),
+            (r"/foo\\ x", r#""/foo\\" x"#),
+            (r"/foo\", r#""/foo\\""#),
+            (
+                "facets: IN [/work /home] /x",
+                r#"facets: IN [/work /home] "/x""#,
+            ),
+            ("facets:[/a TO /z}", "facets:[/a TO /z}"),
+            ("*^2 a*^2 -*^3", "(*)^2 a*^2 -(*)^3"),
+            ("a [b /x/", r#"a [b "/x/""#),
+        ] {
+            assert_eq!(adapt_query_syntax(query, true), expected, "{query}");
+        }
+    }
+
+    #[tokio::test]
+    async fn queries_that_worked_before_tantivy_0_26_still_do() {
+        let dir = tempfile::tempdir().unwrap();
+        let state = IndexState::new();
+        state
+            .register_collection_in(dir.path(), CollectionConfig::default_collection())
+            .await
+            .unwrap();
+        let mut doc = sample_doc("s1", r"open /foo\bar today", "", 1_000);
+        doc.facets = vec!["/work".to_string()];
+        state.add_document(None, doc).await.unwrap();
+
+        for query in [
+            "*",
+            "*^2",
+            "(*^2)",
+            "+*^2 -missing",
+            r"/foo\bar",
+            "facets: IN [/work /home]",
+            "facets:/work",
+        ] {
+            let request = SearchRequest {
+                query: query.to_string(),
+                collection: None,
+                filters: SearchFilters::default(),
+                limit: 10,
+                options: SearchOptions::default(),
+            };
+            let result = state
+                .search(request)
+                .await
+                .unwrap_or_else(|error| panic!("{query:?} failed: {error}"));
+            assert_eq!(result.count, 1, "{query:?}");
+        }
     }
 
     #[tokio::test]
