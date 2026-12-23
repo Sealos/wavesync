@@ -200,33 +200,43 @@ fn escape_field_colons(query: &str) -> String {
 }
 
 /// Quotes words that start with `/`, which tantivy would otherwise read as a regex and reject or drop.
-fn quote_slash_words(query: &str) -> String {
+/// `field_syntax` says whether an unescaped `:` separates a field name from its value.
+fn quote_slash_words(query: &str, field_syntax: bool) -> String {
     let mut out = String::with_capacity(query.len() + 4);
-    let mut in_quotes = false;
+    let mut quote = None;
     let mut in_slash_word = false;
     let mut escaped = false;
-    let mut previous = None;
+    let mut at_start = true;
     for ch in query.chars() {
-        let starts_word =
-            previous.is_none_or(|p: char| p.is_whitespace() || matches!(p, '(' | '+' | '-'));
+        if in_slash_word && !escaped && (ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"'))
+        {
+            out.push('"');
+            in_slash_word = false;
+        }
         if escaped {
             escaped = false;
+            at_start = false;
         } else if ch == '\\' {
             escaped = true;
         } else if in_slash_word {
-            if ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"') {
-                out.push('"');
-                in_slash_word = false;
-                in_quotes = ch == '"';
+            at_start = false;
+        } else if quote.is_some() {
+            if quote == Some(ch) {
+                quote = None;
             }
-        } else if ch == '"' {
-            in_quotes = !in_quotes;
-        } else if ch == '/' && !in_quotes && starts_word {
+        } else if ch == '"' || (ch == '\'' && at_start) {
+            quote = Some(ch);
+            at_start = false;
+        } else if ch == '/' && at_start {
             out.push('"');
             in_slash_word = true;
+        } else {
+            at_start = ch.is_whitespace()
+                || ch == '('
+                || (ch == ':' && field_syntax)
+                || (at_start && matches!(ch, '+' | '-'));
         }
         out.push(ch);
-        previous = Some(ch);
     }
     if in_slash_word {
         out.push('"');
@@ -325,10 +335,10 @@ fn build_text_query(
         Ok(Box::new(BooleanQuery::new(term_queries)))
     } else if include_content {
         let query_parser = QueryParser::for_index(index, vec![fields.title, fields.content]);
-        Ok(query_parser.parse_query(&quote_slash_words(query))?)
+        Ok(query_parser.parse_query(&quote_slash_words(query, true))?)
     } else {
         let query_parser = QueryParser::for_index(index, vec![fields.title]);
-        let sanitized = escape_field_colons(&quote_slash_words(query));
+        let sanitized = escape_field_colons(&quote_slash_words(query, false));
         Ok(query_parser.parse_query_lenient(&sanitized).0)
     }
 }
@@ -1226,9 +1236,15 @@ mod tests {
             ("(/api/)^2 -/x", r#"("/api/")^2 -"/x""#),
             ("and/or title:x", "and/or title:x"),
             (r#""say /api/ now""#, r#""say /api/ now""#),
+            ("'say /api/ now' /x", r#"'say /api/ now' "/x""#),
+            ("and-/or c+/d", "and-/or c+/d"),
+            (r"a\:/b/", r"a\:/b/"),
         ] {
-            assert_eq!(quote_slash_words(query), expected);
+            assert_eq!(quote_slash_words(query, true), expected);
+            assert_eq!(quote_slash_words(query, false), expected);
         }
+        assert_eq!(quote_slash_words("title:/x/", true), r#"title:"/x/""#);
+        assert_eq!(quote_slash_words("http://x/", false), "http://x/");
     }
 
     #[tokio::test]
@@ -1242,7 +1258,12 @@ mod tests {
         state
             .add_document(
                 None,
-                sample_doc("s1", "the /api/ input / output / errors", "", 1_000),
+                sample_doc(
+                    "s1",
+                    "the /api/ input / output / errors and-/or title:/api/",
+                    "",
+                    1_000,
+                ),
             )
             .await
             .unwrap();
@@ -1256,6 +1277,9 @@ mod tests {
             "/api/^2",
             "input / output / errors",
             "\"/api/\"",
+            "'the /api/ input'",
+            "title:/api/",
+            "the and-/or",
         ] {
             // A locked session is matched by its title through the lenient parser.
             for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
