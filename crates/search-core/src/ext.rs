@@ -59,6 +59,7 @@ pub fn escape_literal_query(input: &str) -> String {
 /// So are the words `AND`, `OR` and `NOT`, unless there is nothing else to search for.
 /// Text without letters or digits, such as `*`, gives an empty query, which matches everything.
 pub fn escape_text_query(input: &str) -> String {
+    let input = input.split_whitespace().collect::<Vec<_>>().join(" ");
     let input = input.replace(['“', '”'], "\"");
     let (phrases, words) = if input.matches('"').count().is_multiple_of(2) {
         parse_query_parts(&input)
@@ -1227,6 +1228,7 @@ mod tests {
                 r#"launch "exact phrase." x"#,
                 r#""exact phrase" "launch" "x""#,
             ),
+            ("\"exact\n  phrase\"", r#""exact phrase""#),
             ("“exact phrase”", r#""exact phrase""#),
             ("'launch review' `x` _y_", r#""launch" "review" "x" "y""#),
             (r#"a 6" pipe fitting"#, r#""a" "6" "pipe" "fitting""#),
