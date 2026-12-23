@@ -53,6 +53,43 @@ pub fn escape_literal_query(input: &str) -> String {
     out
 }
 
+/// Turns text into a query with no operators except `"quoted phrases"`, so any input is safe to parse.
+///
+/// Punctuation around a word or phrase is dropped, because the index would require it to match too.
+/// So are the words `AND`, `OR` and `NOT`, unless there is nothing else to search for.
+/// Text without letters or digits, such as `*`, gives an empty query, which matches everything.
+pub fn escape_text_query(input: &str) -> String {
+    let input = input.split_whitespace().collect::<Vec<_>>().join(" ");
+    let input = input.replace(['“', '”'], "\"");
+    let (phrases, words) = if input.matches('"').count().is_multiple_of(2) {
+        parse_query_parts(&input)
+    } else {
+        // An unpaired quote is part of the text, as in `6" pipe`.
+        let words = input.split(|ch: char| ch.is_whitespace() || ch == '"');
+        (Vec::new(), words.collect())
+    };
+    let trim = |parts: Vec<&str>| {
+        let parts = parts.into_iter().map(|part| {
+            part.trim_start_matches(|ch: char| !ch.is_alphanumeric())
+                // `C++` and `C#` are not `C`.
+                .trim_end_matches(|ch: char| !ch.is_alphanumeric() && !matches!(ch, '+' | '#'))
+                .to_string()
+        });
+        parts.filter(|part| !part.is_empty()).collect::<Vec<_>>()
+    };
+    let (phrases, mut words) = (trim(phrases), trim(words));
+    let is_operator = |word: &String| matches!(word.as_str(), "AND" | "OR" | "NOT");
+    if !phrases.is_empty() || !words.iter().all(is_operator) {
+        words.retain(|word| !is_operator(word));
+    }
+    phrases
+        .iter()
+        .chain(&words)
+        .map(|part| format!("\"{}\"", part.replace('\\', r"\\")))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 fn create_index_writer(index: &Index) -> tantivy::Result<tantivy::IndexWriter> {
     index.writer_with_options(
         IndexWriterOptions::builder()
@@ -199,51 +236,6 @@ fn escape_field_colons(query: &str) -> String {
     out
 }
 
-/// Quotes words that start with `/`, which tantivy would otherwise read as a regex and reject or drop.
-/// `field_syntax` says whether an unescaped `:` separates a field name from its value.
-fn quote_slash_words(query: &str, field_syntax: bool) -> String {
-    let mut out = String::with_capacity(query.len() + 4);
-    let mut quote = None;
-    let mut in_slash_word = false;
-    let mut escaped = false;
-    let mut at_start = true;
-    for ch in query.chars() {
-        if in_slash_word && !escaped && (ch.is_whitespace() || matches!(ch, '(' | ')' | '^' | '"'))
-        {
-            out.push('"');
-            in_slash_word = false;
-        }
-        if escaped {
-            escaped = false;
-            at_start = false;
-        } else if ch == '\\' {
-            escaped = true;
-        } else if in_slash_word {
-            at_start = false;
-        } else if quote.is_some() {
-            if quote == Some(ch) {
-                quote = None;
-            }
-        } else if ch == '"' || (ch == '\'' && at_start) {
-            quote = Some(ch);
-            at_start = false;
-        } else if ch == '/' && at_start {
-            out.push('"');
-            in_slash_word = true;
-        } else {
-            at_start = ch.is_whitespace()
-                || ch == '('
-                || (ch == ':' && field_syntax)
-                || (at_start && matches!(ch, '+' | '-'));
-        }
-        out.push(ch);
-    }
-    if in_slash_word {
-        out.push('"');
-    }
-    out
-}
-
 fn build_text_query(
     index: &Index,
     fields: &SchemaFields,
@@ -335,10 +327,10 @@ fn build_text_query(
         Ok(Box::new(BooleanQuery::new(term_queries)))
     } else if include_content {
         let query_parser = QueryParser::for_index(index, vec![fields.title, fields.content]);
-        Ok(query_parser.parse_query(&quote_slash_words(query, true))?)
+        Ok(query_parser.parse_query(query)?)
     } else {
         let query_parser = QueryParser::for_index(index, vec![fields.title]);
-        let sanitized = escape_field_colons(&quote_slash_words(query, false));
+        let sanitized = escape_field_colons(query);
         Ok(query_parser.parse_query_lenient(&sanitized).0)
     }
 }
@@ -1229,26 +1221,36 @@ mod tests {
     }
 
     #[test]
-    fn quote_slash_words_leaves_other_syntax_alone() {
+    fn escape_text_query_keeps_phrases_and_escapes_everything_else() {
         for (query, expected) in [
-            ("/api/", r#""/api/""#),
-            ("a /b:c/ d", r#"a "/b:c/" d"#),
-            ("(/api/)^2 -/x", r#"("/api/")^2 -"/x""#),
-            ("and/or title:x", "and/or title:x"),
-            (r#""say /api/ now""#, r#""say /api/ now""#),
-            ("'say /api/ now' /x", r#"'say /api/ now' "/x""#),
-            ("and-/or c+/d", "and-/or c+/d"),
-            (r"a\:/b/", r"a\:/b/"),
+            ("launch review", r#""launch" "review""#),
+            (
+                r#"launch "exact phrase." x"#,
+                r#""exact phrase" "launch" "x""#,
+            ),
+            ("\"exact\n  phrase\"", r#""exact phrase""#),
+            ("“exact phrase”", r#""exact phrase""#),
+            ("'launch review' `x` _y_", r#""launch" "review" "x" "y""#),
+            (r#"a 6" pipe fitting"#, r#""a" "6" "pipe" "fitting""#),
+            (
+                "budg* AND hiring OR NOT NOTES",
+                r#""budg" "hiring" "NOTES""#,
+            ),
+            ("(budget)?. [x], e.g. - &", r#""budget" "x" "e.g""#),
+            ("C++ C#, node.js. it's", r#""C++" "C#" "node.js" "it's""#),
+            ("「予算」 予算。 ¿qué?", r#""予算" "予算" "qué""#),
+            (r"C:\x\y /api/", r#""C:\\x\\y" "api""#),
+            (r#""a\" b"#, r#""a" "b""#),
+            ("OR", r#""OR""#),
+            ("* ()", ""),
+            ("", ""),
         ] {
-            assert_eq!(quote_slash_words(query, true), expected);
-            assert_eq!(quote_slash_words(query, false), expected);
+            assert_eq!(escape_text_query(query), expected, "{query}");
         }
-        assert_eq!(quote_slash_words("title:/x/", true), r#"title:"/x/""#);
-        assert_eq!(quote_slash_words("http://x/", false), "http://x/");
     }
 
     #[tokio::test]
-    async fn slash_delimited_text_is_searched_as_words() {
+    async fn escaped_text_never_reaches_the_query_syntax() {
         let dir = tempfile::tempdir().unwrap();
         let state = IndexState::new();
         state
@@ -1260,41 +1262,67 @@ mod tests {
                 None,
                 sample_doc(
                     "s1",
-                    "the /api/ input / output / errors and-/or title:/api/",
+                    r"the /api/ input / output C++/CLI and-/or title:/api/ C:\foo\bar",
                     "",
                     1_000,
                 ),
             )
             .await
             .unwrap();
+        state
+            .add_document(None, sample_doc("s2", "zzz", "", 2_000))
+            .await
+            .unwrap();
 
-        for query in [
-            "/api/",
-            "/api",
-            "the /api/ input",
-            "(/api/)",
-            "+/api/",
-            "/api/^2",
-            "input / output / errors",
-            "\"/api/\"",
-            "'the /api/ input'",
-            "title:/api/",
-            "the and-/or",
-        ] {
-            // A locked session is matched by its title through the lenient parser.
-            for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
-                let request = SearchRequest {
-                    query: query.to_string(),
-                    collection: None,
-                    filters: SearchFilters::default(),
-                    limit: 10,
-                    options: SearchOptions::default(),
-                };
-                let result = state
-                    .search_with_locked_sessions(request, &locked)
-                    .await
-                    .unwrap_or_else(|error| panic!("{query:?} failed: {error}"));
-                assert_eq!(result.count, 1, "{query:?}, locked: {locked:?}");
+        let search = async |query: &str, locked: &HashSet<String>| {
+            let request = SearchRequest {
+                query: escape_text_query(query),
+                collection: None,
+                filters: SearchFilters::default(),
+                limit: 10,
+                options: SearchOptions::default(),
+            };
+            state
+                .search_with_locked_sessions(request, locked)
+                .await
+                .unwrap_or_else(|error| panic!("{query:?} failed: {error}"))
+        };
+        // A locked session is matched by its title through the lenient parser.
+        for locked in [HashSet::new(), HashSet::from(["s1".to_string()])] {
+            for query in [
+                "/api/",
+                "/api",
+                "the /api/ input",
+                "input / output",
+                "\"input / output\"",
+                "C++/CLI",
+                "title:/api/",
+                r"C:\foo\bar",
+                "inp*",
+                "(input)?",
+                "'input'",
+                "“input / output”",
+                "input.",
+                "input - missing",
+            ] {
+                let result = search(query, &locked).await;
+                let ids = result.hits.iter().map(|hit| hit.document.id.as_str());
+                assert_eq!(ids.collect::<Vec<_>>(), ["s1"], "{query:?}, {locked:?}");
+            }
+            assert_eq!(search("*", &locked).await.count, 2);
+            assert_eq!(search("\"output input\"", &locked).await.count, 0);
+
+            // Every short combination of characters with a meaning in the query syntax.
+            let parts = [
+                "*", "^2", "/", "\\", "\"", "'", "(", ")", "[", "]", "{", "+", "-", ":", ">", "~",
+                " ", "a", "IN ", "NOT ",
+            ];
+            for a in parts {
+                for b in parts {
+                    for c in parts {
+                        search(&format!("{a}{b}{c}"), &locked).await;
+                    }
+                }
             }
         }
     }

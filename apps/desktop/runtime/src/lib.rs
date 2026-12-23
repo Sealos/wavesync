@@ -32,7 +32,7 @@ pub use abandon::shielded;
 pub use anlg_db_core::report_cloudsync_initialization_failures;
 pub use anlg_search_core::{
     CreatedAtFilter, HighlightRange, SearchDocument, SearchFilters, SearchHit, SearchOptions,
-    SearchRequest, SearchResult, Snippet, escape_literal_query,
+    SearchRequest, SearchResult, Snippet, escape_literal_query, escape_text_query,
 };
 pub use library::has_note_body_content;
 pub use metrics::RuntimeMetrics;
